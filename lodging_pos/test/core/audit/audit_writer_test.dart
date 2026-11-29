@@ -953,4 +953,40 @@ void main() {
       });
     },
   );
+
+  test('a note on an insert goes into its audit entry only, never into the '
+      'business row or its outbox payload (v2 PR 7b)', () async {
+    final room = await audit.writeWithAudit(
+      action: 'room.create',
+      userId: adminId,
+      body: (w) => w.insert(
+        db.rooms,
+        RoomsCompanion.insert(roomNumber: '9'),
+        auditNote: {'present_user': 'u-1'},
+      ),
+    );
+    final entry = await (db.select(
+      db.auditLog,
+    )..where((a) => a.entityId.equals(room.id))).getSingle();
+    final after = jsonDecode(entry.afterJson) as Map<String, Object?>;
+    expect(after['present_user'], 'u-1');
+    expect(after['room_number'], '9');
+    final payload = (await outbox()).firstWhere(
+      (o) => o.targetTable == 'rooms',
+    );
+    expect(jsonDecode(payload.payloadJson), isNot(contains('present_user')));
+    // A note can't hide a column: its keys must be new.
+    await expectLater(
+      audit.writeWithAudit(
+        action: 'room.create',
+        userId: adminId,
+        body: (w) => w.insert(
+          db.rooms,
+          RoomsCompanion.insert(roomNumber: '10'),
+          auditNote: {'room_number': 'x'},
+        ),
+      ),
+      throwsArgumentError,
+    );
+  });
 }

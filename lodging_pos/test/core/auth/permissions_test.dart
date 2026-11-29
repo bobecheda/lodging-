@@ -111,11 +111,20 @@ void main() {
       Permission.registerGuests,
       Permission.printReceipts,
     };
+    const receptionistOnly = {
+      // v2 PR 7b (decision 5): the receptionist who takes over the float
+      // co-signs the starting cash.
+      Permission.cosignStartingCash,
+    };
+    for (final p in receptionistOnly) {
+      expect(permissionMap[p], {Role.receptionist}, reason: '$p');
+    }
     expect({
       ...ownerOnly,
       ...ownerAndSupervisor,
       ...supervisorOnly,
       ...desk,
+      ...receptionistOnly,
     }, Permission.values.toSet());
     for (final p in ownerOnly) {
       expect(permissionMap[p], {Role.owner}, reason: '$p');

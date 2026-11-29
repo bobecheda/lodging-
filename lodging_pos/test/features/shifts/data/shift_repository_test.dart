@@ -50,43 +50,11 @@ void main() {
       },
     );
 
-    test(
-      'counted by the supervisor or owner, once; a receptionist can’t',
-      () async {
-        await expectLater(
-          shifts.startDrawer(desk, counted: 2000),
-          throwsA(isA<NotPermitted>()),
-        );
-        await expectLater(
-          shifts.startDrawer(supervisor, counted: -1),
-          throwsA(isA<DrawerRefused>()),
-        );
-        await shifts.startDrawer(supervisor, counted: 2000);
-        final row = (await drawerRows()).single;
-        expect(
-          (row.kind, row.counted, row.countedBy, row.presentUser, row.expected),
-          ('start', 2000, supervisor.id, null, null),
-        );
-        expect(
-          (await env.auditFor('drawer.start')).single.userId,
-          supervisor.id,
-        );
-        await expectLater(
-          shifts.startDrawer(owner, counted: 5000),
-          throwsA(
-            isA<DrawerRefused>().having(
-              (e) => e.message,
-              'message',
-              'The starting cash was already counted.',
-            ),
-          ),
-        );
-      },
-    );
+    // Counting it: test/features/shifts/data/starting_cash_test.dart.
   });
 
   group('opening a shift: the float comes from the drawer', () {
-    setUp(() => shifts.startDrawer(supervisor, counted: 2000));
+    setUp(() => env.startDrawer(counted: 2000, by: supervisor));
 
     test('the starting cash, never typed; audited shift.open', () async {
       final opened = await shifts.openShift(user: desk);
@@ -122,7 +90,7 @@ void main() {
     late RoomSummary room;
 
     setUp(() async {
-      await shifts.startDrawer(supervisor, counted: 2000);
+      await env.startDrawer(counted: 2000, by: supervisor);
       shiftId = (await shifts.openShift(user: desk)).id;
       room = await RoomsRepository(env.db, env.audit).createRoom(
         supervisor,

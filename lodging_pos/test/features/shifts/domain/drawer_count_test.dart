@@ -245,4 +245,51 @@ void main() {
       expect(week.recountMatches, 0);
     });
   });
+
+  group('an interrupted count resumes where it stopped (decision 6)', () {
+    // The audit log's order: the last count is entry 8.
+    const anchor = 8;
+    ({int order, int count}) miss(int order, int count) =>
+        (order: order, count: count);
+
+    test('no miss since the last count: a fresh first count', () {
+      expect(pendingDrawerCount(lastAnchor: anchor, misses: const []), isNull);
+      expect(
+        pendingDrawerCount(lastAnchor: anchor, misses: [miss(7, 900)]),
+        isNull,
+        reason: 'a miss before the last count is settled by it',
+      );
+    });
+
+    test('one miss: the recount, with that first count kept', () {
+      final p = pendingDrawerCount(
+        lastAnchor: anchor,
+        misses: [miss(9, 2600)],
+      )!;
+      expect((p.firstCount, p.recount), (2600, null));
+      expect(p.stage, DrawerStage.recount);
+    });
+
+    test('two misses: the reason, with both counts kept', () {
+      final p = pendingDrawerCount(
+        lastAnchor: anchor,
+        misses: [miss(10, 2650), miss(9, 2600)],
+      )!;
+      expect((p.firstCount, p.recount), (2600, 2650));
+      expect(p.stage, DrawerStage.reason);
+    });
+
+    test('a third miss never starts a fresh count: the first two stand', () {
+      final p = pendingDrawerCount(
+        lastAnchor: anchor,
+        misses: [miss(9, 2600), miss(10, 2650), miss(11, 2700)],
+      )!;
+      expect((p.firstCount, p.recount), (2600, 2650));
+    });
+
+    test('before any count of the drawer: every miss counts', () {
+      final p = pendingDrawerCount(lastAnchor: null, misses: [miss(9, 1)])!;
+      expect(p.firstCount, 1);
+    });
+  });
 }

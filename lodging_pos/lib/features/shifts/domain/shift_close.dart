@@ -63,7 +63,7 @@ String varianceLabel(int variance) => switch (variance) {
 /// Null if [amount] can be the cash counted.
 String? countError(int? amount) {
   if (amount == null) return 'Enter the cash you counted.';
-  if (amount < 0) return 'The count cannot be negative.';
+  if (amount < 0) return 'The count can’t be negative.';
   return null;
 }
 
@@ -86,12 +86,26 @@ CountStage countStage({required int? firstCount, required int? recount}) =>
     ? CountStage.recount
     : CountStage.reason;
 
-/// What the counter is told after a first count that doesn't match.
-const countAgainMessage = 'Your count doesn’t match. Count the cash again.';
+/// What the counter is told after a first count that doesn't match (a
+/// drawer check or collection; v2 PR 7b).
+const countAgainMessage = 'Doesn’t match. Count all the cash again.';
 
-/// After a recount that still doesn't match.
-const reasonNeededMessage =
-    'Your count still doesn’t match. Say why, then close the shift.';
+/// The same at close, where the first count is saved on the shift.
+const closeCountAgainMessage = '$countAgainMessage Your first count is kept.';
+
+/// At close, after a recount that still doesn't match.
+const reasonNeededMessage = 'Still doesn’t match. Say why, then close.';
+
+/// At a drawer check or collection, after a recount that still doesn't
+/// match.
+const drawerReasonMessage = 'Still doesn’t match. Say why.';
+
+/// Under every Reason field of a count (decision 3: it no longer says who
+/// reviews it), with [reasonCounter] beside it.
+const reasonHelper = 'At most $closeNoteMax characters';
+
+/// `12/200`: the reason's length as it will be saved (trimmed).
+String reasonCounter(String reason) => '${reason.trim().length}/$closeNoteMax';
 
 /// Null if [reason] can close a shift whose count didn't match: required,
 /// at most [closeNoteMax] characters. Never says short or over.

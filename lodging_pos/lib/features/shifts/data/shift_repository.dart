@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../core/audit/audit_writer.dart';
@@ -38,8 +40,7 @@ class NoStartingCash implements Exception {
 
   @override
   String toString() =>
-      'The starting cash hasn’t been counted yet. Ask the supervisor or the '
-      'owner to count it (Cash).';
+      'The starting cash isn’t counted yet. Ask the supervisor.';
 }
 
 /// A drawer count can't be saved; [message] says why.
@@ -201,31 +202,8 @@ class ShiftRepository {
     ];
   }
 
-  /// The supervisor or owner counts the starting cash, once, before the
-  /// first shift (`drawer.start`). Throws [NotPermitted] or
-  /// [DrawerRefused].
-  Future<void> startDrawer(UserAccount user, {required int counted}) async {
-    requirePermission(user, Permission.checkDrawer);
-    if (countError(counted) case final problem?) throw DrawerRefused(problem);
-    await _audit.writeWithAudit(
-      action: 'drawer.start',
-      userId: user.id,
-      body: (w) async {
-        if ((await anchors()).isNotEmpty) {
-          throw const DrawerRefused('The starting cash was already counted.');
-        }
-        await w.insert(
-          _db.drawerEvents,
-          DrawerEventsCompanion.insert(
-            kind: 'start',
-            countedBy: user.id,
-            counted: counted,
-            countedAt: w.now,
-          ),
-        );
-      },
-    );
-  }
+  // The starting cash is counted through DrawerRepository.startDrawer, with
+  // the receptionist's co-sign (v2 PR 7b).
 
   /// What the drawer should hold now. Needs [Permission.viewShiftTotals].
   Future<int?> drawerNow(UserAccount user) async {
@@ -272,6 +250,7 @@ class ShiftRepository {
             at: d.countedAt,
             counted: d.counted,
             by: names[d.countedBy] ?? '',
+            present: names[await _startPresent(d.id)],
           ),
       ],
       counts: [
@@ -293,6 +272,22 @@ class ShiftRepository {
           ),
       ],
     );
+  }
+
+  /// Who co-signed the starting cash [startId], from its `drawer.start`
+  /// audit entry (v2 PR 7b, decision 5), or null.
+  Future<String?> _startPresent(String startId) async {
+    final entry =
+        await (_db.select(_db.auditLog)..where(
+              (a) =>
+                  a.action.equals('drawer.start') &
+                  a.entity.equals('drawer_events') &
+                  a.entityId.equals(startId),
+            ))
+            .getSingleOrNull();
+    if (entry == null) return null;
+    final json = jsonDecode(entry.afterJson);
+    return json is Map ? json['cosigned_by'] as String? : null;
   }
 
   /// [drawerChain], watched.

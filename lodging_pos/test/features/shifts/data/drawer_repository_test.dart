@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lodging_pos/core/auth/permissions.dart';
 import 'package:lodging_pos/core/auth/user_account.dart';
@@ -165,7 +167,10 @@ void main() {
     test('a first count that misses is audited; one recount; then a '
         'reason; recorded needing review, and in the chain', () async {
       final token = await cosign(owner);
-      expect(await drawer.firstCountMatches(owner, token, 2600), isFalse);
+      expect(
+        await drawer.submitCount(owner, token, 2600),
+        DrawerCountStep.countAgain,
+      );
       expect(await env.auditFor('drawer.count_mismatch'), hasLength(1));
       await expectLater(
         drawer.recordCount(
@@ -311,6 +316,115 @@ void main() {
         ),
         throwsA(isA<DrawerRefused>()),
       );
+    });
+  });
+
+  group('an interrupted count resumes where it stopped (decision 6)', () {
+    test('a match records nothing until it is saved', () async {
+      expect(
+        await drawer.submitCount(supervisor, await cosign(supervisor), 2700),
+        DrawerCountStep.matched,
+      );
+      expect(await drawer.pendingCount(), isNull);
+    });
+
+    test(
+      'a missed first count, then the flow is left: the next count is '
+      'the recount, with the first count kept; never a fresh first count',
+      () async {
+        expect(
+          await drawer.submitCount(supervisor, await cosign(supervisor), 2600),
+          DrawerCountStep.countAgain,
+        );
+        final miss = (await env.auditFor('drawer.count_mismatch')).single;
+        expect(jsonDecode(miss.afterJson), {'count': 2600, 'stage': 'first'});
+
+        // Signed out, locked or restarted: a new co-sign, a new screen.
+        final pending = (await drawer.pendingCount())!;
+        expect((pending.firstCount, pending.recount), (2600, null));
+        expect(pending.stage, DrawerStage.recount);
+        final again = await cosign(supervisor);
+        expect(
+          await drawer.submitCount(supervisor, again, 2700),
+          DrawerCountStep.matched,
+          reason: 'this count is the recount',
+        );
+        // Saving it as a fresh first count is refused.
+        await expectLater(
+          drawer.recordCount(
+            supervisor,
+            again,
+            kind: DrawerCountKind.check,
+            firstCount: 2700,
+          ),
+          throwsA(isA<DrawerCountProblem>()),
+        );
+        expect(await counts(), isEmpty);
+        final row = await drawer.recordCount(
+          supervisor,
+          again,
+          kind: DrawerCountKind.check,
+          firstCount: 2600,
+          recount: 2700,
+        );
+        expect(
+          (row.firstCount, row.counted, row.needsReview),
+          (2600, 2700, false),
+        );
+        expect(await drawer.pendingCount(), isNull, reason: 'a new anchor');
+      },
+    );
+
+    test('a missed recount, then the flow is left: the next count asks for '
+        'the reason', () async {
+      final token = await cosign(owner);
+      await drawer.submitCount(owner, token, 2600);
+      expect(
+        await drawer.submitCount(owner, token, 2650),
+        DrawerCountStep.reasonNeeded,
+      );
+      final pending = (await drawer.pendingCount())!;
+      expect((pending.firstCount, pending.recount), (2600, 2650));
+      expect(pending.stage, DrawerStage.reason);
+      final again = await cosign(owner);
+      await expectLater(
+        drawer.submitCount(owner, again, 2700),
+        throwsA(
+          isA<DrawerCountProblem>().having(
+            (e) => e.message,
+            'message',
+            'Still doesn’t match. Say why.',
+          ),
+        ),
+      );
+      await expectLater(
+        drawer.recordCount(
+          owner,
+          again,
+          kind: DrawerCountKind.check,
+          firstCount: 2600,
+          recount: 2700,
+          note: 'x',
+        ),
+        throwsA(isA<DrawerCountProblem>()),
+        reason: 'the recount is already recorded',
+      );
+      final row = await drawer.recordCount(
+        owner,
+        again,
+        kind: DrawerCountKind.check,
+        firstCount: 2600,
+        recount: 2650,
+        note: 'Change from my pocket',
+      );
+      expect(row.needsReview, isTrue);
+    });
+
+    test('a close of the shift settles a miss: the next count starts '
+        'fresh', () async {
+      await drawer.submitCount(supervisor, await cosign(supervisor), 2600);
+      await shifts.submitCount(mary, shiftId, 2700);
+      expect(await drawer.pendingCount(), isNull);
     });
   });
 

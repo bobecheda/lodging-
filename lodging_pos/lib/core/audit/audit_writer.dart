@@ -216,12 +216,23 @@ class AuditedWrites {
   ///
   /// [action] overrides the call's action for this row's audit entry, so one
   /// call (one `operation_id`) can record several actions.
+  ///
+  /// [auditNote] adds keys to this row's audit entry only (never the row or
+  /// its outbox payload), e.g. who co-signed the starting cash (v2 PR 7b).
+  /// Its keys must not be the row's columns.
   Future<D> insert<T extends Table, D extends DataClass>(
     TableInfo<T, D> table,
     Insertable<D> row, {
     String? action,
+    Map<String, Object?> auditNote = const {},
   }) => _track(() async {
     if (action != null) AuditWriter._checkAction(action);
+    final columns = {for (final c in table.$columns) c.name};
+    for (final key in auditNote.keys) {
+      if (columns.contains(key)) {
+        throw ArgumentError.value(key, 'auditNote', 'is a column');
+      }
+    }
     final name = _writableName(table);
     final synced = !_localOnlyTables.contains(name);
     final values = {
@@ -235,7 +246,13 @@ class AuditedWrites {
 
     final inserted = await _db.into(table).insertReturning(_raw(values));
     if (synced) {
-      await _log(table, action: action, before: null, after: inserted);
+      await _log(
+        table,
+        action: action,
+        before: null,
+        after: inserted,
+        note: auditNote,
+      );
     }
     return inserted;
   });
@@ -313,6 +330,7 @@ class AuditedWrites {
     required String? action,
     required DataClass? before,
     required DataClass after,
+    Map<String, Object?> note = const {},
   }) async {
     final name = table.actualTableName;
     final afterRow = _json(after);
@@ -342,7 +360,7 @@ class AuditedWrites {
       beforeJson: auditBefore == null
           ? null
           : jsonEncode(_redact(name, auditBefore)),
-      afterJson: jsonEncode(_redact(name, auditAfter)),
+      afterJson: jsonEncode({..._redact(name, auditAfter), ...note}),
     );
     _writes++;
   }

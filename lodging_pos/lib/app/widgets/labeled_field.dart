@@ -27,6 +27,8 @@ class LabeledField extends StatelessWidget {
     this.autofillHints,
     this.enabled = true,
     this.semanticLabel,
+    this.suffixIcon,
+    this.counterText,
   });
 
   /// Shown above the field; null in a table row whose column says it (give
@@ -58,6 +60,12 @@ class LabeledField extends StatelessWidget {
   /// False shows the value read-only (greyed).
   final bool enabled;
   final String? semanticLabel;
+
+  /// A control at the field's end, e.g. a password's show toggle.
+  final Widget? suffixIcon;
+
+  /// Shown under the field at the end, e.g. a reason's `12/200`.
+  final String? counterText;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +99,8 @@ class LabeledField extends StatelessWidget {
               helperMaxLines: 4,
               hintText: hintText,
               suffixText: suffixText,
+              suffixIcon: suffixIcon,
+              counterText: counterText,
               suffixStyle: t.body.copyWith(
                 color: LodgingColors.of(context).muted,
               ),

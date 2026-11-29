@@ -22,14 +22,19 @@ void main() {
   });
   tearDown(() => env.close());
 
-  Future<UserAccount> addMary() => staff.addReceptionist(
-    supervisor,
-    const NewReceptionist(
-      fullName: ' Mary Wanjiku ',
-      username: 'Mary',
-      temporaryPassword: 'temp-pass-1',
-    ),
-  );
+  Future<UserAccount> addMary() async {
+    final mary = await staff.addReceptionist(
+      supervisor,
+      const NewReceptionist(
+        fullName: ' Mary Wanjiku ',
+        username: 'Mary',
+        temporaryPassword: 'temp-pass-1',
+      ),
+    );
+    // She co-signs the starting cash in env.openShift (v2 PR 7b).
+    env.rememberPassword(mary.id, 'temp-pass-1');
+    return mary;
+  }
 
   Future<UserAccount> reload(String id) async =>
       (await staff.users()).firstWhere((u) => u.account.id == id).account;

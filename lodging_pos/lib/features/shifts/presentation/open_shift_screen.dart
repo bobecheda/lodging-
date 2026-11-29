@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/gate.dart';
+import '../../../app/shell/desk_shell.dart' show Avatar;
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/buttons.dart';
 import '../../../app/widgets/gate_top_bar.dart';
@@ -13,15 +14,21 @@ import '../../../core/auth/user_account.dart';
 import '../../../core/clock/clock.dart';
 import '../../../core/clock/nairobi.dart';
 import '../data/shift_repository.dart';
+import '../domain/cash_page.dart' show firstNameOf;
 import '../domain/shift.dart';
 import '../domain/shift_close.dart';
 import '../domain/shift_rules.dart';
+import 'cash_flow_frame.dart';
+import 'drawer_count_screen.dart' show CashFlow;
 import 'shift_providers.dart';
 
-/// Before working, a receptionist opens a shift (its float comes from the
-/// drawer, Story B),
-/// continues their own open shift, or is told whose shift is blocking the
-/// device (artboard "Open or resume shift").
+/// `Tue 24 Nov 07:58`.
+String _since(DateTime at) => '${formatDayDate(at)} ${formatTime(at)}';
+
+/// The shift gate (v2 PR 7b, brief "Cash (PR 7)"; the same centred card as
+/// the flows): open your shift (its float comes from the drawer and is
+/// never shown), continue your own, or see whose shift is blocking the
+/// desk.
 class OpenShiftScreen extends ConsumerWidget {
   const OpenShiftScreen({super.key, this.returnTo});
 
@@ -43,65 +50,33 @@ class OpenShiftScreen extends ConsumerWidget {
 
     void back() => context.go(returnTo ?? Routes.home);
 
-    return Scaffold(
-      appBar: const GateTopBar(),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Space.x32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.x32),
-                child: switch (start) {
-                  ShiftBlocked(:final openShift) => _Blocked(openShift),
-                  ResumeShift(:final shift) => _Resume(user!, shift),
-                  // A supervisor came here by choice: they can go back, and
-                  // someone else's open shift blocks them too.
-                  ShiftReady() when open != null && open.userId != user!.id =>
-                    _Blocked(open, onBack: back),
-                  ShiftReady() => _OpenNew(user!, onBack: back),
-                  _ when user != null => _OpenNew(user),
-                  _ => const SizedBox.shrink(),
-                },
-              ),
-            ),
-          ),
-        ),
+    final (String title, Widget body) = switch (start) {
+      ShiftBlocked(:final openShift) => _blocked(openShift),
+      ResumeShift(:final shift) => (
+        'Welcome back, ${firstNameOf(user!.fullName)}',
+        _Resume(shift),
       ),
+      // A supervisor came here by choice: they can go back, and someone
+      // else's open shift blocks them too.
+      ShiftReady() when open != null && open.userId != user!.id => _blocked(
+        open,
+        onBack: back,
+      ),
+      ShiftReady() => ('Open your shift', _OpenNew(user!, onBack: back)),
+      _ when user != null => ('Open your shift', _OpenNew(user)),
+      _ => ('Open your shift', const SizedBox.shrink()),
+    };
+
+    return CashFlowFrame(
+      appBar: const GateTopBar(),
+      title: title,
+      subtitle: formatDayDateTime(ref.watch(clockProvider).now()),
+      child: body,
     );
   }
-}
 
-/// Date line + greeting at the top of the card.
-class _Heading extends ConsumerWidget {
-  const _Heading(this.title);
-
-  /// Null for the default greeting.
-  final String? title;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = LodgingType.of(context);
-    final now = ref.watch(clockProvider).now();
-    final user = ref.watch(sessionProvider);
-    final firstName = user?.fullName.split(' ').first ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(formatDayDateTime(now), style: t.meta),
-        const SizedBox(height: Space.x8),
-        Semantics(
-          header: true,
-          child: Text(
-            title ?? '${greetingFor(now)}, $firstName',
-            style: t.pageTitle,
-          ),
-        ),
-        const SizedBox(height: Space.x8),
-      ],
-    );
-  }
+  (String, Widget) _blocked(OpenShift shift, {VoidCallback? onBack}) =>
+      ('Open your shift', _Blocked(shift, onBack: onBack));
 }
 
 class _OpenNew extends ConsumerStatefulWidget {
@@ -109,7 +84,7 @@ class _OpenNew extends ConsumerStatefulWidget {
 
   final UserAccount user;
 
-  /// "Back", for a user who may work without a shift.
+  /// "Back", for a user who may work without a shift (sent from check-in).
   final VoidCallback? onBack;
 
   @override
@@ -145,26 +120,26 @@ class _OpenNewState extends ConsumerState<_OpenNew> {
 
   @override
   Widget build(BuildContext context) {
-    final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final started = ref.watch(drawerStartedProvider).value;
     final mayCount = can(widget.user, Permission.checkDrawer);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        const _Heading(null),
-        Text(
-          'Open your shift. Check-ins and payments start once it is open.',
-          style: t.body.copyWith(color: c.muted),
+        Row(
+          key: const ValueKey('shift.who'),
+          children: [
+            Avatar(widget.user),
+            const SizedBox(width: Space.x12),
+            Expanded(child: Text(widget.user.fullName, style: t.bodyMedium)),
+          ],
         ),
-        const SizedBox(height: Space.x24),
+        const SizedBox(height: Space.x20),
         if (started == false) ...[
           Note.warning(
             mayCount
-                ? 'Count the starting cash in the drawer first (Cash).'
-                : 'The starting cash hasn’t been counted yet. Ask the '
-                      'supervisor or the owner to count it.',
+                ? 'Count the starting cash first.'
+                : 'The starting cash isn’t counted yet. Ask the supervisor.',
             key: const ValueKey('shift.noStartingCash'),
           ),
           const SizedBox(height: Space.x16),
@@ -172,7 +147,8 @@ class _OpenNewState extends ConsumerState<_OpenNew> {
             AppButton.secondary(
               key: const ValueKey('shift.countStart'),
               label: 'Count the starting cash',
-              onPressed: () => context.go(Routes.cash),
+              onPressed: () =>
+                  context.go(Routes.drawerCountFor(CashFlow.start.code)),
             ),
             const SizedBox(height: Space.x12),
           ],
@@ -184,7 +160,6 @@ class _OpenNewState extends ConsumerState<_OpenNew> {
         AppButton.primary(
           key: const ValueKey('shift.submit'),
           label: 'Open shift',
-          large: true,
           busy: _busy,
           onPressed: started == true ? _submit : null,
         ),
@@ -201,13 +176,11 @@ class _OpenNewState extends ConsumerState<_OpenNew> {
   }
 }
 
-/// A receptionist back at their open shift: when it opened, and Continue.
-/// No figures: the close is blind (Story B), so nothing here says what has
-/// been taken.
+/// A receptionist back at their open shift: since when, and Continue. No
+/// figures: the close is blind (Story B).
 class _Resume extends ConsumerWidget {
-  const _Resume(this.user, this.shift);
+  const _Resume(this.shift);
 
-  final UserAccount user;
   final OpenShift shift;
 
   @override
@@ -216,19 +189,16 @@ class _Resume extends ConsumerWidget {
     final t = LodgingType.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        _Heading('Welcome back, ${user.fullName.split(' ').first}'),
         Text(
-          'Your shift has been open since ${formatDayDateTime(shift.openedAt)}.',
+          'Open since ${_since(shift.openedAt)}',
           key: const ValueKey('shift.since'),
-          style: t.body.copyWith(color: c.muted),
+          style: t.body.copyWith(color: c.inkSoft),
         ),
         const SizedBox(height: Space.x20),
         AppButton.primary(
           key: const ValueKey('shift.continue'),
           label: 'Continue my shift',
-          large: true,
           onPressed: () => ref.read(shiftContinuedProvider.notifier).confirm(),
         ),
       ],
@@ -236,6 +206,8 @@ class _Resume extends ConsumerWidget {
   }
 }
 
+/// Someone else's shift is open on this desk: whose and since when; the
+/// supervisor closes it here, anyone else is told who can.
 class _Blocked extends ConsumerWidget {
   const _Blocked(this.openShift, {this.onBack});
 
@@ -244,36 +216,33 @@ class _Blocked extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final first = openShift.userName.split(' ').first;
+    final t = LodgingType.of(context);
+    final first = firstNameOf(openShift.userName);
     final user = ref.watch(sessionProvider);
-    // FD-11: a supervisor can close it here; anyone else is told who can.
     final canClose =
         user != null && mayCloseShift(user, shiftUserId: openShift.userId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        _Heading("$first's shift must be closed first"),
         Note.warning(
-          '${openShift.userName} has had a shift open on this computer since '
-          '${formatDayDateTime(openShift.openedAt)}. A new shift can start '
-          'once it is closed.',
+          'Since ${_since(openShift.openedAt)}',
+          key: const ValueKey('shift.blocked'),
+          title: '$first’s shift must be closed first',
         ),
-        const SizedBox(height: Space.x12),
+        const SizedBox(height: Space.x16),
         if (canClose)
           AppButton.primary(
             key: const ValueKey('shift.closeOther'),
-            label: "Close $first's shift",
+            label: 'Close $first’s shift',
             onPressed: () => context.go(Routes.closeShiftFor(openShift.id)),
           )
         else
           Text(
-            'Ask $first to sign in and close it, or ask the supervisor to close '
-            "$first's shift.",
+            'Ask $first or the supervisor.',
             key: const ValueKey('shift.askToClose'),
-            style: LodgingType.of(context).body,
+            style: t.body,
           ),
-        const SizedBox(height: Space.x20),
+        const SizedBox(height: Space.x12),
         if (onBack != null) ...[
           AppButton.secondary(
             key: const ValueKey('shift.back'),

@@ -11,7 +11,6 @@ import '../../../app/theme/theme.dart';
 import '../../../app/widgets/buttons.dart';
 import '../../../app/widgets/filter_pill.dart';
 import '../../../app/widgets/labeled_field.dart';
-import '../../../app/widgets/money_input.dart';
 import '../../../app/widgets/notes.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session.dart';
@@ -20,7 +19,6 @@ import '../../../core/money/kes.dart';
 import '../../../core/sync/sync_engine.dart' show SyncPhase;
 import '../../../core/sync/sync_providers.dart';
 import '../../sync/presentation/owner_cloud_prompt.dart';
-import '../data/shift_repository.dart';
 import '../domain/cash_page.dart';
 import '../domain/cash_review.dart';
 import '../domain/drawer.dart';
@@ -44,7 +42,6 @@ class _CashScreenState extends ConsumerState<CashScreen> {
   var _filter = HistoryFilter.all;
   HistoryCursor? _until;
   String? _expanded;
-  var _startOpen = false;
   final _pageFocus = FocusNode(debugLabel: 'cash.page');
 
   @override
@@ -74,16 +71,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
     final wide =
         deskWidthOf(MediaQuery.sizeOf(context).width) == DeskWidth.wide;
 
-    final hero = _Hero(
-      onCountStart: () => setState(() => _startOpen = true),
-      chain: data.chain,
-    );
-    final start =
-        ref.watch(drawerStartedProvider).value == false &&
-            _startOpen &&
-            can(user, Permission.checkDrawer)
-        ? const _StartCard()
-        : null;
+    final hero = _Hero(chain: data.chain);
     const onShift = _OnShiftCard();
     final toReview = data.reviews.isEmpty ? null : _ToReview(data.reviews);
     final history = _History(
@@ -107,10 +95,6 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     hero,
-                    if (start != null) ...[
-                      const SizedBox(height: Space.x16),
-                      start,
-                    ],
                     const SizedBox(height: Space.x16),
                     onShift,
                   ],
@@ -133,7 +117,6 @@ class _CashScreenState extends ConsumerState<CashScreen> {
             children: [
               if (toReview != null) ...[toReview, gap],
               hero,
-              if (start != null) ...[const SizedBox(height: Space.x16), start],
               const SizedBox(height: Space.x16),
               onShift,
               gap,
@@ -164,9 +147,8 @@ class _CashScreenState extends ConsumerState<CashScreen> {
 /// collection, Count drawer and Collect cash. Before the first count: "Not
 /// counted yet" and only "Count the starting cash".
 class _Hero extends ConsumerWidget {
-  const _Hero({required this.onCountStart, required this.chain});
+  const _Hero({required this.chain});
 
-  final VoidCallback onCountStart;
   final List<ChainEntry> chain;
 
   @override
@@ -206,7 +188,7 @@ class _Hero extends ConsumerWidget {
         AppButton.inverse(
           key: const ValueKey('cash.countStart'),
           label: 'Count the starting cash',
-          onPressed: onCountStart,
+          onPressed: () => context.go(Routes.drawerCountFor('start')),
         ),
       if (started == true && can(user, Permission.checkDrawer))
         AppButton.inverse(
@@ -255,86 +237,6 @@ class _Hero extends ConsumerWidget {
                   ],
                 ],
               ),
-      ),
-    );
-  }
-}
-
-/// Counting the starting cash, once, before the first shift
-/// (`drawer.start`); opened from the hero. PR 7b makes it a focused flow
-/// with the receptionist's co-sign.
-class _StartCard extends ConsumerStatefulWidget {
-  const _StartCard();
-
-  @override
-  ConsumerState<_StartCard> createState() => _StartCardState();
-}
-
-class _StartCardState extends ConsumerState<_StartCard> {
-  final _count = TextEditingController();
-  String? _error;
-  var _busy = false;
-
-  @override
-  void dispose() {
-    _count.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final user = ref.read(sessionProvider);
-    final amount = parseKes(_count.text);
-    final problem = countError(amount);
-    setState(() => _error = problem);
-    if (user == null || problem != null) return;
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(shiftRepositoryProvider)
-          .startDrawer(user, counted: amount!);
-      ref.invalidate(drawerStartedProvider);
-    } on DrawerRefused catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on NotPermitted {
-      if (mounted) setState(() => _error = 'You can’t count the drawer.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = LodgingColors.of(context);
-    final t = LodgingType.of(context);
-    return _CardFrame(
-      key: const ValueKey('cash.startCard'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Starting cash', style: t.sectionTitle),
-          const SizedBox(height: Space.x4),
-          Text(
-            'Count all the cash in the drawer on the day, before the first '
-            'shift. Every float follows from it.',
-            style: t.meta.copyWith(color: c.muted),
-          ),
-          const SizedBox(height: Space.x12),
-          MoneyInput(
-            label: 'Cash counted',
-            controller: _count,
-            fieldKey: const ValueKey('cash.startCount'),
-            errorText: _error,
-            autofocus: true,
-            onSubmitted: (_) => _save(),
-          ),
-          const SizedBox(height: Space.x12),
-          AppButton.primary(
-            key: const ValueKey('cash.startSave'),
-            label: 'Save the starting cash',
-            busy: _busy,
-            onPressed: _save,
-          ),
-        ],
       ),
     );
   }

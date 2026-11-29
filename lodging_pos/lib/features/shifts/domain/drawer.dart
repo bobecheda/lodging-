@@ -170,6 +170,44 @@ DrawerCount drawerCountOf({
   );
 }
 
+/// Where a drawer count that was left (auto-lock, a crash, a sign-out)
+/// starts again.
+enum DrawerStage { recount, reason }
+
+/// A drawer count that missed and was never finished (decision 6): the
+/// next count of the drawer resumes from it, so a miss is never followed
+/// by a fresh first count.
+final class PendingDrawerCount {
+  const PendingDrawerCount({required this.firstCount, this.recount});
+
+  final int firstCount;
+  final int? recount;
+
+  DrawerStage get stage =>
+      recount == null ? DrawerStage.recount : DrawerStage.reason;
+}
+
+/// The misses (`drawer.count_mismatch`) after [lastAnchor], the drawer's
+/// latest count (null before the starting cash), in the order they were
+/// recorded ([order]: the audit log's insertion order, never the clock, so
+/// two writes in the same millisecond still keep their order): the first
+/// is the first count, the second the recount; anything after them never
+/// counts. Null when nothing missed since.
+PendingDrawerCount? pendingDrawerCount({
+  required int? lastAnchor,
+  required Iterable<({int order, int count})> misses,
+}) {
+  final since = [
+    for (final m in misses)
+      if (lastAnchor == null || m.order > lastAnchor) m,
+  ]..sort((a, b) => a.order.compareTo(b.order));
+  if (since.isEmpty) return null;
+  return PendingDrawerCount(
+    firstCount: since.first.count,
+    recount: since.length > 1 ? since[1].count : null,
+  );
+}
+
 /// Null if [removed] can be taken away at a collection that counted
 /// [counted].
 String? removedError(int? removed, {required int counted}) {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -33,14 +35,31 @@ final class CosignToken {
     required this.counterId,
     required this.presentUserId,
     required this.issuedAt,
+    required this.forStart,
   });
 
   final String id = const Uuid().v4();
   final String counterId;
   final String presentUserId;
 
+  /// For the starting cash (a receptionist's co-sign, decision 5), not a
+  /// check or collection.
+  final bool forStart;
+
   /// UTC.
   final DateTime issuedAt;
+}
+
+/// What a drawer count's submission did; the counter learns only this.
+enum DrawerCountStep {
+  /// It matched: save it (a collection asks what is taken away first).
+  matched,
+
+  /// A first count that missed: count again.
+  countAgain,
+
+  /// A recount that missed too: say why.
+  reasonNeeded,
 }
 
 /// Drawer checks and weekly collections (Story B2) by the supervisor or the
@@ -102,33 +121,48 @@ class DrawerRepository {
             _account(u),
       ];
 
-  /// [presentUserId] co-signs [counter]'s count with their own [password].
-  /// Throws [NotPermitted] (the counter may neither check nor collect) or
-  /// [CosignRefused]; a wrong password is audited (`drawer.cosign_failed`).
+  /// Who may co-sign the starting cash (decision 5): the active
+  /// receptionists. With none, the supervisor or owner counts it alone.
+  Future<List<UserAccount>> startCosigners() async => [
+    for (final u in await (_db.select(
+      _db.users,
+    )..orderBy([(u) => OrderingTerm.asc(u.fullName)])).get())
+      if (can(_account(u), Permission.cosignStartingCash)) _account(u),
+  ];
+
+  /// [presentUserId] co-signs [counter]'s count with their own [password]:
+  /// a check or collection, or with [forStart] the starting cash (an active
+  /// receptionist only). Throws [NotPermitted] (the counter may neither
+  /// check nor collect) or [CosignRefused]; a wrong password is audited
+  /// (`drawer.cosign_failed`).
   Future<CosignToken> cosign(
     UserAccount counter, {
     required String presentUserId,
     required String password,
+    bool forStart = false,
   }) async {
     if (!can(counter, Permission.checkDrawer) &&
         !can(counter, Permission.collectCash)) {
       throw const NotPermitted(Permission.checkDrawer);
     }
-    if (presentUserId == counter.id) {
-      throw const CosignRefused(
-        'The person present can’t be the one counting.',
-      );
+    if (forStart && !can(counter, Permission.checkDrawer)) {
+      throw const NotPermitted(Permission.checkDrawer);
     }
-    final open = await _shifts.openShiftOnThisDevice();
-    if (open != null && open.userId != presentUserId) {
-      throw CosignRefused(
-        '${open.userName} is on shift: ${open.userName} co-signs.',
-      );
+    if (presentUserId == counter.id) {
+      throw const CosignRefused('The person present can’t be the counter.');
+    }
+    if (!forStart) {
+      final open = await _shifts.openShiftOnThisDevice();
+      if (open != null && open.userId != presentUserId) {
+        final first = open.userName.trim().split(RegExp(r'\s+')).first;
+        throw CosignRefused('$first is on shift: $first confirms.');
+      }
     }
     final row = await (_db.select(
       _db.users,
     )..where((u) => u.id.equals(presentUserId))).getSingleOrNull();
-    if (row == null || !can(_account(row), Permission.openShift)) {
+    final may = forStart ? Permission.cosignStartingCash : Permission.openShift;
+    if (row == null || !can(_account(row), may)) {
       throw const CosignRefused('Choose who is at the desk.');
     }
     if (!await _hasher.verify(password, row.passwordHash)) {
@@ -144,15 +178,114 @@ class DrawerRepository {
       counterId: counter.id,
       presentUserId: presentUserId,
       issuedAt: _clock.now(),
+      forStart: forStart,
     );
   }
 
-  void _requireToken(UserAccount counter, CosignToken token) {
+  void _requireToken(
+    UserAccount counter,
+    CosignToken token, {
+    bool forStart = false,
+  }) {
     if (token.counterId != counter.id ||
+        token.forStart != forStart ||
         _used.contains(token.id) ||
         _clock.now().difference(token.issuedAt) > cosignValidFor) {
-      throw const CosignRefused('The receptionist needs to co-sign again.');
+      throw const CosignRefused('They need to confirm again.');
     }
+  }
+
+  /// The starting cash, counted once before the first shift by the
+  /// supervisor or owner (`drawer.start`). With an active receptionist,
+  /// [token] is her co-sign ([cosign] with `forStart`), and she is named in
+  /// the audit entry ([startPresentKey]; the start row itself can't name
+  /// anyone present). One count, no recount: there is nothing to compare
+  /// it with. Throws [NotPermitted], [CosignRefused] or [DrawerRefused].
+  Future<void> startDrawer(
+    UserAccount user, {
+    required int counted,
+    CosignToken? token,
+  }) async {
+    requirePermission(user, Permission.checkDrawer);
+    if (countError(counted) case final problem?) throw DrawerRefused(problem);
+    if (await _shifts.drawerStarted()) throw const DrawerRefused(startedTwice);
+    if ((await startCosigners()).isNotEmpty || token != null) {
+      if (token == null) {
+        throw const CosignRefused('Choose who is at the desk.');
+      }
+      _requireToken(user, token, forStart: true);
+    }
+    await _audit.writeWithAudit(
+      action: 'drawer.start',
+      userId: user.id,
+      body: (w) async {
+        if (await _shifts.drawerStarted()) {
+          throw const DrawerRefused(startedTwice);
+        }
+        await w.insert(
+          _db.drawerEvents,
+          DrawerEventsCompanion.insert(
+            kind: 'start',
+            countedBy: user.id,
+            counted: counted,
+            countedAt: w.now,
+          ),
+          auditNote: {if (token != null) startPresentKey: token.presentUserId},
+        );
+      },
+    );
+    if (token != null) _used.add(token.id);
+  }
+
+  /// A second starting cash is refused with this.
+  static const startedTwice = 'The starting cash is already counted.';
+
+  /// The `drawer.start` audit entry's key for the co-signing receptionist.
+  static const startPresentKey = 'cosigned_by';
+
+  /// A drawer count that missed and was left unfinished since the drawer's
+  /// last count (decision 6): the next count resumes at its recount or
+  /// reason. Read from the `drawer.count_mismatch` audit entries.
+  Future<PendingDrawerCount?> pendingCount() async {
+    // In the order written here (SQLite's rowid), not by the clock.
+    final rows = await _db
+        .customSelect(
+          'SELECT rowid AS seq, action, after_json FROM audit_log '
+          'WHERE action IN (?, ?, ?, ?, ?)',
+          variables: [
+            for (final a in [..._anchorActions, 'drawer.count_mismatch'])
+              Variable<String>(a),
+          ],
+          readsFrom: {_db.auditLog},
+        )
+        .get();
+    int? last;
+    final misses = <({int order, int count})>[];
+    for (final r in rows) {
+      final seq = r.read<int>('seq');
+      if (_anchorActions.contains(r.read<String>('action'))) {
+        if (last == null || seq > last) last = seq;
+      } else if (_missCount(r.read<String>('after_json')) case final c?) {
+        misses.add((order: seq, count: c));
+      }
+    }
+    return pendingDrawerCount(lastAnchor: last, misses: misses);
+  }
+
+  /// Every count the drawer's balance starts again from.
+  static const _anchorActions = [
+    'drawer.start',
+    'drawer.check',
+    'drawer.collect',
+    'shift.close',
+  ];
+
+  static int? _missCount(String json) {
+    final m = jsonDecode(json);
+    if (m is! Map) return null;
+    // `first_count` before v2 PR 7b.
+    final c = m['count'] ?? m['first_count'];
+    return c is int ? c : null;
   }
 
   Future<int> _tolerance() async {
@@ -163,11 +296,13 @@ class DrawerRepository {
     return int.tryParse(stored?.value ?? settingDefaults[key]!) ?? 0;
   }
 
-  /// Whether [count], a first count, matches what the drawer should hold.
-  /// One that doesn't is audited (`drawer.count_mismatch`), so a count
-  /// started again still leaves its trace. The counter learns only yes or
-  /// no.
-  Future<bool> firstCountMatches(
+  /// One blind count of the drawer: the first count, or the recount when a
+  /// first count already missed since the last count (even from a screen
+  /// that was left, [pendingCount]). A miss is audited at once
+  /// (`drawer.count_mismatch`, with the count and its stage), so leaving
+  /// never gives a fresh first count. After two misses it asks for the
+  /// reason ([DrawerCountProblem]). The counter learns only the step.
+  Future<DrawerCountStep> submitCount(
     UserAccount counter,
     CosignToken token,
     int count,
@@ -176,21 +311,26 @@ class DrawerRepository {
     final expected = await _shifts.expectedNow();
     if (expected == null) throw const NoStartingCash();
     if (countError(count) case final p?) throw DrawerCountProblem(p);
+    final pending = await pendingCount();
+    if (pending?.stage == DrawerStage.reason) {
+      throw const DrawerCountProblem(drawerReasonMessage);
+    }
     final matches = countMatches(
       count,
       expected: expected,
       tolerance: await _tolerance(),
     );
-    if (!matches) {
-      await _audit.recordEvent(
-        action: 'drawer.count_mismatch',
-        userId: counter.id,
-        entity: 'users',
-        entityId: token.presentUserId,
-        details: {'first_count': count},
-      );
-    }
-    return matches;
+    if (matches) return DrawerCountStep.matched;
+    await _audit.recordEvent(
+      action: 'drawer.count_mismatch',
+      userId: counter.id,
+      entity: 'users',
+      entityId: token.presentUserId,
+      details: {'count': count, 'stage': pending == null ? 'first' : 'recount'},
+    );
+    return pending == null
+        ? DrawerCountStep.countAgain
+        : DrawerCountStep.reasonNeeded;
   }
 
   /// Records a check or a collection: [firstCount], the [recount] if the
@@ -209,6 +349,15 @@ class DrawerRepository {
   }) async {
     requirePermission(counter, _permissionFor(kind));
     _requireToken(counter, token);
+    // A miss already recorded stands (decision 6).
+    if (await pendingCount() case final p?) {
+      if (firstCount != p.firstCount) {
+        throw const DrawerCountProblem(countAgainMessage);
+      }
+      if (p.recount case final r? when recount != r) {
+        throw const DrawerCountProblem(drawerReasonMessage);
+      }
+    }
     final expected = await _shifts.expectedNow();
     if (expected == null) throw const NoStartingCash();
     final count = drawerCountOf(
@@ -230,7 +379,7 @@ class DrawerRepository {
     }
     final open = await _shifts.openShiftOnThisDevice();
     if (open != null && open.userId != token.presentUserId) {
-      throw const CosignRefused('The receptionist needs to co-sign again.');
+      throw const CosignRefused('They need to confirm again.');
     }
     final row = await _audit.writeWithAudit(
       action: 'drawer.${kind.code}',

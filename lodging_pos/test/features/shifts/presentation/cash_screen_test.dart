@@ -69,7 +69,7 @@ void main() {
 
     testWidgets('the hero offers only "Count the starting cash"; the count '
         'is saved once and the chain starts with it', (tester) async {
-      await pumpDeskApp(tester, env);
+      final app = await pumpDeskApp(tester, env);
       await signInAs(tester, 'supervisor', 'super-pass');
       await tapNav(tester, Routes.cash);
       expect(text(tester, 'cash.now'), 'Not counted yet');
@@ -82,13 +82,21 @@ void main() {
       // No page title or explanation line (brief, Dropped).
       expect(find.textContaining('running ledger'), findsNothing);
 
+      // The starting cash is a focused flow (v2 PR 7b): Mary confirms,
+      // one count, then back to Cash.
       await tapKey(tester, 'cash.countStart');
-      await tapKey(tester, 'cash.startSave');
-      expect(find.text('Enter the cash you counted.'), findsOneWidget);
-      await enterKey(tester, 'cash.startCount', '2,000');
-      await tapKey(tester, 'cash.startSave');
+      expect(locationOf(app), Routes.drawerCount);
+      await tester.tap(find.byKey(const ValueKey('drawer.presentPick')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desk MARY').last);
+      await tester.pumpAndSettle();
+      await enterKey(tester, 'drawer.password', 'desk-pass');
+      await tapKey(tester, 'drawer.cosign');
+      await enterKey(tester, 'drawer.count', '2,000');
+      await tapKey(tester, 'drawer.submit');
+      await tapKey(tester, 'drawer.back');
+      expect(locationOf(app), Routes.cash);
 
-      expect(find.byKey(const ValueKey('cash.startCard')), findsNothing);
       expect(find.byKey(const ValueKey('cash.countStart')), findsNothing);
       expect(text(tester, 'cash.now'), 'KES 2,000');
       expect(find.byKey(const ValueKey('cash.check')), findsOneWidget);

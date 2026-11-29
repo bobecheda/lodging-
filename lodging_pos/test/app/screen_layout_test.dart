@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lodging_pos/core/sync/sync_engine.dart';
 import 'package:lodging_pos/app/gate.dart';
+import 'package:lodging_pos/app/router.dart';
 import 'package:lodging_pos/core/auth/user_account.dart';
 import 'package:lodging_pos/features/auth/domain/setup.dart';
 import 'package:lodging_pos/features/auth/presentation/idle_lock.dart';
@@ -147,8 +148,7 @@ void screens(Size size) {
       tester,
       app,
       Routes.shift,
-      'The starting cash hasn’t been counted yet. Ask the supervisor or the '
-      'owner to count it.',
+      'The starting cash isn’t counted yet. Ask the supervisor.',
     );
   });
 
@@ -172,7 +172,7 @@ void screens(Size size) {
       tester,
       app,
       Routes.shift,
-      "Desk's shift must be closed first",
+      'Desk’s shift must be closed first',
     );
   });
 
@@ -1588,7 +1588,7 @@ void screens(Size size) {
         tester,
         app,
         Routes.closeShift,
-        'Your count doesn’t match. Count the cash again.',
+        'Doesn’t match. Count all the cash again. Your first count is kept.',
       );
       await enterKey(tester, 'closeShift.count', '2900');
       await tapKey(tester, 'closeShift.submit');
@@ -1634,22 +1634,274 @@ void screens(Size size) {
       }
     });
 
-    testWidgets('Cash before the first count, the starting cash open', (
-      tester,
-    ) async {
+    testWidgets('Cash before the first count', (tester) async {
       await withOwner();
       final app = await pumpDeskApp(tester, env, size: size);
       await signInAs(tester, 'supervisor', 'super-pass');
       await tapNav(tester, Routes.cash);
       await expectCleanLayout(tester, app, Routes.cash, 'Not counted yet');
-      await tapKey(tester, 'cash.countStart');
-      await tapKey(tester, 'cash.startSave');
-      await expectCleanLayout(
+      // The count itself is a focused flow: "Cash flows (PR 7b)" below.
+    });
+  });
+  group('Cash flows (PR 7b), text ×1 and ×1.5', () {
+    /// Clean at text scale 1, then at 1.5 (Windows text scaling), then
+    /// back to 1 for the next step.
+    Future<void> clean(
+      WidgetTester tester,
+      ProviderContainer app,
+      String route,
+      String visibleText,
+    ) async {
+      await expectCleanLayout(tester, app, route, visibleText);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      await tester.pumpAndSettle();
+      await expectCleanLayout(tester, app, route, visibleText);
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await tester.pumpAndSettle();
+    }
+
+    Future<UserAccount> supervisorAccount() async =>
+        (await env.users.findByUsername('supervisor'))!.account;
+
+    /// Mary on shift with KES 2,100 in cash: the drawer should hold 3,100.
+    Future<(UserAccount, String)> maryOnShift() async {
+      await withOwner();
+      final supervisor = await supervisorAccount();
+      final mary = await env.addReceptionist('mary');
+      final shift = await env.openShift(mary, startingCash: 1000);
+      final room = await RoomsRepository(env.db, env.audit).createRoom(
+        supervisor,
+        const NewRoom(
+          number: '7',
+          floor: null,
+          notes: null,
+          bedACategoryId: SeedIds.deluxe,
+          bedBCategoryId: null,
+        ),
+      );
+      await env.checkIn(room.beds.single.id, by: mary, nights: 3);
+      return (supervisor, shift.id);
+    }
+
+    Future<ProviderContainer> asSupervisor(WidgetTester tester) async {
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'supervisor', 'super-pass');
+      return app;
+    }
+
+    Future<void> pickMary(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('drawer.presentPick')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desk MARY').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Count drawer: who is here, count, recount, reason, done', (
+      tester,
+    ) async {
+      await maryOnShift();
+      final app = await asSupervisor(tester);
+      await tapNav(tester, Routes.cash);
+      await tapKey(tester, 'cash.check');
+      await clean(tester, app, Routes.drawerCount, 'Confirm Desk is here');
+      await tapKey(tester, 'drawer.cosign');
+      await clean(
         tester,
         app,
-        Routes.cash,
+        Routes.drawerCount,
+        'That password isn’t right.',
+      );
+      await enterKey(tester, 'drawer.password', 'desk-pass');
+      await tapKey(tester, 'drawer.cosign');
+      await clean(tester, app, Routes.drawerCount, 'Submit the count');
+      await enterKey(tester, 'drawer.count', '3000');
+      await tapKey(tester, 'drawer.submit');
+      await clean(tester, app, Routes.drawerCount, 'Submit the recount');
+      await enterKey(tester, 'drawer.count', '3050');
+      await tapKey(tester, 'drawer.submit');
+      await tapKey(tester, 'drawer.reasonSave');
+      await clean(
+        tester,
+        app,
+        Routes.drawerCount,
+        'Say why the count may be different.',
+      );
+      await enterKey(tester, 'drawer.reason', 'Change given twice');
+      await tapKey(tester, 'drawer.reasonSave');
+      await clean(tester, app, Routes.drawerCount, 'Counted');
+    });
+
+    testWidgets('Collect cash with no shift open: the picker, taken away '
+        'with its error, done with the week’s figures', (tester) async {
+      final (supervisor, shiftId) = await maryOnShift();
+      await env.closeShiftWith(supervisor, shiftId, firstCount: 3100);
+      final app = await asSupervisor(tester);
+      await tapNav(tester, Routes.cash);
+      await tapKey(tester, 'cash.collect');
+      await clean(tester, app, Routes.drawerCount, 'Who is at the desk');
+      await pickMary(tester);
+      await enterKey(tester, 'drawer.password', 'desk-pass');
+      await tapKey(tester, 'drawer.cosign');
+      await enterKey(tester, 'drawer.count', '3100');
+      await tapKey(tester, 'drawer.submit');
+      await enterKey(tester, 'drawer.removed', '9000');
+      await tapKey(tester, 'drawer.removedSave');
+      await clean(
+        tester,
+        app,
+        Routes.drawerCount,
+        'You can’t take away more than you counted.',
+      );
+      await enterKey(tester, 'drawer.removed', '3000');
+      await tapKey(tester, 'drawer.removedSave');
+      await tapKey(tester, 'drawer.showWeek');
+      await clean(tester, app, Routes.drawerCount, 'Left in the drawer');
+    });
+
+    testWidgets('Starting cash: who is here with its help, the count, done; '
+        'and refused once counted', (tester) async {
+      await withOwner();
+      await env.addReceptionist('mary');
+      final app = await asSupervisor(tester);
+      await tapNav(tester, Routes.cash);
+      await tapKey(tester, 'cash.countStart');
+      await clean(tester, app, Routes.drawerCount, 'Who is at the desk');
+      await pickMary(tester);
+      await enterKey(tester, 'drawer.password', 'desk-pass');
+      await tapKey(tester, 'drawer.cosign');
+      await clean(tester, app, Routes.drawerCount, 'Submit the count');
+      await enterKey(tester, 'drawer.count', '2000');
+      await tapKey(tester, 'drawer.submit');
+      await clean(tester, app, Routes.drawerCount, 'Counted');
+      await tapKey(tester, 'drawer.back');
+      app.read(routerProvider).go(Routes.drawerCountFor('start'));
+      await tester.pumpAndSettle();
+      await clean(
+        tester,
+        app,
+        Routes.drawerCount,
+        'The starting cash is already counted.',
+      );
+    });
+
+    testWidgets('Starting cash with no receptionist: straight to the count', (
+      tester,
+    ) async {
+      await withOwner();
+      final app = await asSupervisor(tester);
+      await tapNav(tester, Routes.cash);
+      await tapKey(tester, 'cash.countStart');
+      await tapKey(tester, 'drawer.submit');
+      await clean(
+        tester,
+        app,
+        Routes.drawerCount,
         'Enter the cash you counted.',
       );
+    });
+
+    testWidgets('Close shift: each stage with its errors; done with the '
+        'figures', (tester) async {
+      final (_, shiftId) = await maryOnShift();
+      final app = await asSupervisor(tester);
+      app.read(routerProvider).go(Routes.closeShiftFor(shiftId));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'closeShift.submit');
+      await clean(
+        tester,
+        app,
+        Routes.closeShift,
+        'Enter the cash you counted.',
+      );
+      await enterKey(tester, 'closeShift.count', '3000');
+      await tapKey(tester, 'closeShift.submit');
+      await clean(tester, app, Routes.closeShift, 'Submit the recount');
+      await enterKey(tester, 'closeShift.count', '3050');
+      await tapKey(tester, 'closeShift.submit');
+      await tapKey(tester, 'closeShift.confirm');
+      await clean(
+        tester,
+        app,
+        Routes.closeShift,
+        'Say why the count may be different.',
+      );
+      await enterKey(tester, 'closeShift.reason', 'Change given twice');
+      await tapKey(tester, 'closeShift.confirm');
+      await clean(tester, app, Routes.closeShift, 'M-Pesa taken');
+    });
+
+    testWidgets('Close shift, the receptionist’s count and done step', (
+      tester,
+    ) async {
+      await maryOnShift();
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'mary', 'desk-pass');
+      await tapKey(tester, 'shift.continue');
+      await tapUserMenu(tester, 'shell.closeShift');
+      await clean(
+        tester,
+        app,
+        Routes.closeShift,
+        'Count all the cash in the drawer.',
+      );
+      await enterKey(tester, 'closeShift.count', '3100');
+      await tapKey(tester, 'closeShift.submit');
+      await clean(tester, app, Routes.closeShift, 'Your count is recorded.');
+    });
+
+    testWidgets('Open shift, no starting cash: the receptionist', (
+      tester,
+    ) async {
+      await withOwner();
+      await env.addReceptionist('mary');
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'mary', 'desk-pass');
+      await clean(
+        tester,
+        app,
+        Routes.shift,
+        'The starting cash isn’t counted yet. Ask the supervisor.',
+      );
+    });
+
+    testWidgets('Open shift, no starting cash: the supervisor', (tester) async {
+      await withOwner();
+      final app = await asSupervisor(tester);
+      app.read(routerProvider).go(Routes.shiftThen(Routes.checkIn));
+      await tester.pumpAndSettle();
+      await clean(tester, app, Routes.shift, 'Count the starting cash first.');
+    });
+
+    testWidgets('Open shift: new', (tester) async {
+      await withOwner();
+      await env.addReceptionist('mary');
+      await env.startDrawer(counted: 1000);
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'mary', 'desk-pass');
+      await clean(tester, app, Routes.shift, 'Open your shift');
+    });
+
+    testWidgets('Open shift: resume', (tester) async {
+      await maryOnShift();
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'mary', 'desk-pass');
+      await clean(tester, app, Routes.shift, 'Continue my shift');
+    });
+
+    testWidgets('Open shift: blocked, the receptionist', (tester) async {
+      await maryOnShift();
+      await env.addReceptionist('tom');
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'tom', 'desk-pass');
+      await clean(tester, app, Routes.shift, 'Ask Desk or the supervisor.');
+    });
+
+    testWidgets('Open shift: blocked, the supervisor', (tester) async {
+      await maryOnShift();
+      final app = await asSupervisor(tester);
+      app.read(routerProvider).go(Routes.shiftThen(Routes.home));
+      await tester.pumpAndSettle();
+      await clean(tester, app, Routes.shift, 'Close Desk’s shift');
     });
   });
 }

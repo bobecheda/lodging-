@@ -62,6 +62,10 @@ enum Permission {
   /// taken away (B2).
   collectCash,
 
+  /// Co-sign the starting cash with your own password: the receptionist
+  /// who takes over that float (v2 PR 7b, decision 5).
+  cosignStartingCash,
+
   /// Approve or reject a shift close or drawer count that needs review
   /// (B3), when it doesn't name you or a supervisor.
   reviewCash,
@@ -116,6 +120,7 @@ enum Permission {
 const _ownerOnly = {Role.owner};
 const _supervisorOnly = {Role.supervisor};
 const _ownerAndSupervisor = {Role.owner, Role.supervisor};
+const _receptionistOnly = {Role.receptionist};
 
 /// The front desk: supervisors and receptionists. The owner works from the
 /// business view (Today, Prices, Staff), not the bed board.
@@ -145,6 +150,7 @@ const permissionMap = <Permission, Set<Role>>{
   Permission.checkDrawer: _ownerAndSupervisor,
   Permission.collectCash: _ownerAndSupervisor,
   Permission.reviewCash: _ownerAndSupervisor,
+  Permission.cosignStartingCash: _receptionistOnly,
   // The supervisor: setup, staff, settings, shift oversight.
   Permission.requestPriceChange: _supervisorOnly,
   Permission.manageRooms: _supervisorOnly,

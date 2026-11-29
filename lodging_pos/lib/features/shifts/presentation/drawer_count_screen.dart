@@ -1,41 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/gate.dart';
+import '../../../app/shell/desk_shell.dart' show Avatar;
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/buttons.dart';
 import '../../../app/widgets/labeled_dropdown.dart';
 import '../../../app/widgets/labeled_field.dart';
 import '../../../app/widgets/money_input.dart';
-import '../../../app/widgets/notes.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/auth/user_account.dart';
 import '../../../core/money/kes.dart';
 import '../data/drawer_repository.dart';
 import '../data/shift_repository.dart';
+import '../domain/cash_page.dart' show firstNameOf;
 import '../domain/drawer.dart';
 import '../domain/shift_close.dart';
+import 'cash_flow_frame.dart';
 import 'shift_providers.dart';
 
-enum _Step { present, count, reason, removed, done }
+/// Which count of the drawer (v2 PR 7b).
+enum CashFlow {
+  check('check', 'Count drawer', 'Counted'),
+  collect('collect', 'Collect cash', 'Collected'),
+  start('start', 'Starting cash', 'Counted');
 
-/// Story B2: a drawer check or a weekly collection, by the supervisor or
-/// the owner, with the receptionist present.
+  const CashFlow(this.code, this.title, this.doneWord);
+
+  /// `/cash/count?kind=…`.
+  final String code;
+  final String title;
+  final String doneWord;
+
+  static CashFlow parse(String? code) => switch (code) {
+    'collect' => collect,
+    'start' => start,
+    _ => check,
+  };
+}
+
+enum _Step { loading, refused, present, count, recount, reason, removed, done }
+
+/// The drawer's counts as focused flows (Story B1/B2; brief "Cash (PR 7)"):
 ///
-/// 1. The receptionist co-signs with their own password (the one on shift,
-///    or, with none open, whoever is at the desk).
-/// 2. The counter counts blind: one recount, then a reason.
-/// 3. A collection then says how much cash is taken away.
+/// 1. **Who is here**: the person on shift, or (none open) whoever is at
+///    the desk, confirms with their own password. The starting cash takes
+///    an active receptionist only, and skips this step when there is none
+///    (decision 5).
+/// 2. **Count**, blind: a miss asks for one recount, a second for a reason.
+///    The starting cash is one count.
+/// 3. A collection then says what is taken away.
+/// 4. **Done**: "Counted" or "Collected", never a figure; a collection's
+///    figures stay behind "Show the week's figures".
 ///
-/// The screen never shows a figure while the receptionist is there: it ends
-/// on "Counted." A collection's week of figures stays behind "Show the
-/// week's figures", for the collector.
+/// Back and Esc only on Who is here and Done (decision 6): from the count
+/// on, the only way out is to finish. If the flow is left anyway (auto-lock,
+/// a crash, a sign-out) after a miss, the next count resumes at the recount
+/// or the reason (`DrawerRepository.pendingCount`).
 class DrawerCountScreen extends ConsumerStatefulWidget {
-  const DrawerCountScreen({super.key, required this.kind});
+  const DrawerCountScreen({super.key, required this.flow});
 
-  final DrawerCountKind kind;
+  final CashFlow flow;
 
   @override
   ConsumerState<DrawerCountScreen> createState() => _DrawerCountScreenState();
@@ -46,10 +74,13 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
   final _count = TextEditingController();
   final _reason = TextEditingController();
   final _removed = TextEditingController();
-  var _step = _Step.present;
-  UserAccount? _present;
-  List<UserAccount>? _choices;
+  var _step = _Step.loading;
+
+  /// The person on shift, fixed; or null with [_choices] to pick from.
+  UserAccount? _onShift;
+  List<UserAccount> _choices = const [];
   String? _chosenId;
+  var _showPassword = false;
   CosignToken? _token;
   int? _firstCount;
   int? _recount;
@@ -58,26 +89,57 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
   String? _error;
   var _busy = false;
 
-  bool get _collect => widget.kind == DrawerCountKind.collect;
+  CashFlow get _flow => widget.flow;
+  DrawerRepository get _repo => ref.read(drawerRepositoryProvider);
+
+  /// The person who confirms: the one on shift or the one picked.
+  UserAccount? get _present =>
+      _onShift ?? _choices.where((u) => u.id == _chosenId).firstOrNull;
+
+  /// Back and Esc: only before a count starts, and once it is done.
+  bool get _mayLeave => switch (_step) {
+    _Step.loading || _Step.refused || _Step.present || _Step.done => true,
+    // The starting cash with no receptionist starts at its one count:
+    // nothing can miss there (no recount), so it may still be left.
+    _Step.count => _flow == CashFlow.start && _token == null,
+    _ => false,
+  };
 
   @override
   void initState() {
     super.initState();
-    Future(() async {
-      final user = ref.read(sessionProvider);
-      if (user == null) return;
-      final repo = ref.read(drawerRepositoryProvider);
-      final present = await repo.presentForCount();
-      final choices = present == null
-          ? await repo.peopleWhoMayBePresent(user)
-          : null;
-      if (mounted) {
-        setState(() {
-          _present = present;
-          _choices = choices;
-          _chosenId = present?.id;
-        });
+    Future(_load);
+  }
+
+  Future<void> _load() async {
+    final user = ref.read(sessionProvider);
+    if (user == null) return;
+    if (_flow == CashFlow.start) {
+      if (await ref.read(shiftRepositoryProvider).drawerStarted()) {
+        return _go(_Step.refused, error: DrawerRepository.startedTwice);
       }
+      final cosigners = await _repo.startCosigners();
+      if (!mounted) return;
+      setState(() => _choices = cosigners);
+      return _go(cosigners.isEmpty ? _Step.count : _Step.present);
+    }
+    final onShift = await _repo.presentForCount();
+    final choices = onShift == null
+        ? await _repo.peopleWhoMayBePresent(user)
+        : const <UserAccount>[];
+    if (!mounted) return;
+    setState(() {
+      _onShift = onShift;
+      _choices = choices;
+    });
+    _go(_Step.present);
+  }
+
+  void _go(_Step step, {String? error}) {
+    if (!mounted) return;
+    setState(() {
+      _step = step;
+      _error = error;
     });
   }
 
@@ -99,16 +161,18 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
     try {
       await action(user);
     } on CosignRefused catch (e) {
-      if (mounted) {
-        setState(() {
+      if (!mounted) return;
+      setState(() {
+        if (_step == _Step.present) {
           _error = e.message;
-          // A refused or stale co-sign starts again from the co-sign.
-          if (_step != _Step.present) {
-            _step = _Step.present;
-            _token = null;
-          }
-        });
-      }
+        } else {
+          // Any later refusal starts again from the co-sign.
+          _step = _Step.present;
+          _token = null;
+          final first = firstNameOf(_present?.fullName ?? '');
+          _error = '$first needs to confirm again.';
+        }
+      });
     } on DrawerCountProblem catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on DrawerRefused catch (e) {
@@ -120,23 +184,39 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
     }
   }
 
+  void _leave() => context.go(Routes.cash);
+
+  // ── Who is here ─────────────────────────────────────────────────────
+
   Future<void> _cosign() => _run((user) async {
-    final id = _chosenId;
+    final id = _present?.id;
     if (id == null) {
       setState(() => _error = 'Choose who is at the desk.');
       return;
     }
-    final token = await ref
-        .read(drawerRepositoryProvider)
-        .cosign(user, presentUserId: id, password: _password.text);
+    final token = await _repo.cosign(
+      user,
+      presentUserId: id,
+      password: _password.text,
+      forStart: _flow == CashFlow.start,
+    );
     _password.clear();
-    if (mounted) {
-      setState(() {
-        _token = token;
-        _step = _Step.count;
-      });
-    }
+    // A count left after a miss resumes where it stopped (decision 6).
+    final pending = _flow == CashFlow.start ? null : await _repo.pendingCount();
+    if (!mounted) return;
+    setState(() {
+      _token = token;
+      _firstCount = pending?.firstCount;
+      _recount = pending?.recount;
+      _step = switch (pending?.stage) {
+        null => _Step.count,
+        DrawerStage.recount => _Step.recount,
+        DrawerStage.reason => _Step.reason,
+      };
+    });
   });
+
+  // ── The count ───────────────────────────────────────────────────────
 
   Future<void> _submitCount() => _run((user) async {
     final amount = parseKes(_count.text);
@@ -144,27 +224,34 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
       setState(() => _error = p);
       return;
     }
-    final repo = ref.read(drawerRepositoryProvider);
-    final matches = await repo.firstCountMatches(user, _token!, amount!);
-    _count.clear();
-    if (_firstCount == null) {
-      _firstCount = amount;
-      if (matches) return _afterCount();
-      setState(() => _step = _Step.count);
-      return;
+    if (_flow == CashFlow.start) {
+      await _repo.startDrawer(user, counted: amount!, token: _token);
+      ref.invalidate(drawerStartedProvider);
+      _count.clear();
+      return _go(_Step.done);
     }
-    _recount = amount;
-    if (matches) return _afterCount();
-    setState(() => _step = _Step.reason);
+    final step = await _repo.submitCount(user, _token!, amount!);
+    _count.clear();
+    final recounting = _step == _Step.recount;
+    if (recounting) {
+      _recount = amount;
+    } else {
+      _firstCount = amount;
+    }
+    switch (step) {
+      case DrawerCountStep.matched:
+        await _afterCount();
+      case DrawerCountStep.countAgain:
+        _go(_Step.recount);
+      case DrawerCountStep.reasonNeeded:
+        _go(_Step.reason);
+    }
   });
 
   /// The count is settled: a check is saved now, a collection asks what is
   /// taken away first.
   Future<void> _afterCount() async {
-    if (_collect) {
-      setState(() => _step = _Step.removed);
-      return;
-    }
+    if (_flow == CashFlow.collect) return _go(_Step.removed);
     await _save();
   }
 
@@ -188,181 +275,182 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
 
   Future<void> _save({int removed = 0}) async {
     final user = ref.read(sessionProvider)!;
-    final row = await ref
-        .read(drawerRepositoryProvider)
-        .recordCount(
-          user,
-          _token!,
-          kind: widget.kind,
-          firstCount: _firstCount!,
-          recount: _recount,
-          note: _step == _Step.reason || _reason.text.trim().isNotEmpty
-              ? _reason.text
-              : null,
-          removed: removed,
-        );
-    if (mounted) {
-      setState(() {
-        _saved = row;
-        _step = _Step.done;
-      });
-    }
+    final row = await _repo.recordCount(
+      user,
+      _token!,
+      kind: _flow == CashFlow.collect
+          ? DrawerCountKind.collect
+          : DrawerCountKind.check,
+      firstCount: _firstCount!,
+      recount: _recount,
+      note: _reason.text.trim().isEmpty ? null : _reason.text,
+      removed: removed,
+    );
+    if (!mounted) return;
+    setState(() {
+      _saved = row;
+      _step = _Step.done;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = LodgingColors.of(context);
-    final t = LodgingType.of(context);
-    final title = _collect ? 'Collect cash' : 'Check the drawer';
     final Widget body = switch (_step) {
+      _Step.loading => const SizedBox(
+        height: 120,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      _Step.refused => _refusedStep(),
       _Step.present => _presentStep(),
-      _Step.count => _countStep(),
+      _Step.count => _countStep(recount: false),
+      _Step.recount => _countStep(recount: true),
       _Step.reason => _reasonStep(),
       _Step.removed => _removedStep(),
       _Step.done => _doneStep(),
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(header: true, child: Text(title, style: t.pageTitle)),
-        Text(
-          _collect
-              ? 'Count the drawer, then say how much you take away. The '
-                    'receptionist co-signs first.'
-              : 'Count the drawer with the receptionist present. They '
-                    'co-sign first.',
-          style: t.secondary.copyWith(color: c.muted),
-        ),
-        const SizedBox(height: Space.x20),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.x24),
-                    child: body,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return CashFlowFrame(
+      key: ValueKey('drawer.step.${_step.name}'),
+      title: _flow.title,
+      onBack: _mayLeave ? _leave : null,
+      child: body,
     );
   }
 
-  List<Widget> _errorNote() => [
-    if (_error != null) ...[
-      const SizedBox(height: Space.x12),
-      Note.error(_error!, key: const ValueKey('drawer.error')),
+  Widget _errorLine() => _error == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: Space.x12),
+          child: Text(
+            _error!,
+            key: const ValueKey('drawer.error'),
+            style: LodgingType.of(context).secondary
+                .copyWith(color: LodgingColors.of(context).redText),
+          ),
+        );
+
+  /// The starting cash's help, in the flow's first step.
+  List<Widget> _startHelp() => [
+    if (_flow == CashFlow.start) ...[
+      const FlowMeta(
+        'Count all the cash in the drawer on the day, before the first '
+        'shift. Every float follows from it.',
+        key: ValueKey('drawer.startHelp'),
+      ),
+      const SizedBox(height: Space.x16),
     ],
   ];
+
+  Widget _refusedStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        _error ?? '',
+        key: const ValueKey('drawer.refused'),
+        style: LodgingType.of(context).body,
+      ),
+      const SizedBox(height: Space.x20),
+      AppButton.primary(
+        key: const ValueKey('drawer.back'),
+        label: 'Back to Cash',
+        onPressed: _leave,
+      ),
+    ],
+  );
 
   Widget _presentStep() {
     final t = LodgingType.of(context);
     final present = _present;
-    final choices = _choices;
-    final name =
-        present?.fullName ??
-        choices
-            ?.where((u) => u.id == _chosenId)
-            .map((u) => u.fullName)
-            .firstOrNull;
+    final first = present == null ? null : firstNameOf(present.fullName);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (present != null)
-          Text(
-            '${present.fullName} is on shift and must be present.',
+        ..._startHelp(),
+        if (_onShift case final u?)
+          Row(
             key: const ValueKey('drawer.present'),
-            style: t.body,
+            children: [
+              Avatar(u),
+              const SizedBox(width: Space.x12),
+              Expanded(child: Text(u.fullName, style: t.bodyMedium)),
+            ],
           )
-        else if (choices != null)
+        else
           LabeledDropdown<String>(
             label: 'Who is at the desk',
             fieldKey: const ValueKey('drawer.presentPick'),
             value: _chosenId,
             options: [
-              for (final u in choices) DropdownOption(u.id, u.fullName),
+              for (final u in _choices) DropdownOption(u.id, u.fullName),
             ],
-            onChanged: (id) => setState(() => _chosenId = id),
+            onChanged: (id) => setState(() {
+              _chosenId = id;
+              _error = null;
+            }),
           ),
         const SizedBox(height: Space.x16),
         LabeledField(
-          label: name == null ? 'Their password' : '$name’s password',
+          label: first == null ? 'Their password' : '$first’s password',
           controller: _password,
           fieldKey: const ValueKey('drawer.password'),
-          obscureText: true,
+          obscureText: !_showPassword,
           helperText: 'They type it themselves.',
+          suffixIcon: IconButton(
+            key: const ValueKey('drawer.showPassword'),
+            tooltip: _showPassword ? 'Hide password' : 'Show password',
+            icon: Icon(
+              _showPassword ? LucideIcons.eyeOff : LucideIcons.eye,
+              size: 18,
+            ),
+            onPressed: () => setState(() => _showPassword = !_showPassword),
+          ),
           onSubmitted: (_) => _cosign(),
         ),
-        ..._errorNote(),
+        _errorLine(),
         const SizedBox(height: Space.x20),
         AppButton.primary(
           key: const ValueKey('drawer.cosign'),
-          label: 'Confirm they are present',
+          label: first == null
+              ? 'Confirm who is here'
+              : 'Confirm $first is here',
           busy: _busy,
           onPressed: _cosign,
-        ),
-        const SizedBox(height: Space.x8),
-        AppButton.secondary(
-          key: const ValueKey('drawer.cancel'),
-          label: 'Back to Cash',
-          onPressed: () => context.go(Routes.cash),
         ),
       ],
     );
   }
 
-  Widget _countStep() {
-    final t = LodgingType.of(context);
-    final recount = _firstCount != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (recount) ...[
-          const Note.warning(
-            countAgainMessage,
-            key: ValueKey('drawer.countAgain'),
-          ),
-          const SizedBox(height: Space.x16),
-        ],
-        Text(
-          recount
-              ? 'Count all the cash in the drawer once more.'
-              : 'Count all the cash in the drawer.',
-          style: t.body,
-        ),
+  Widget _countStep({required bool recount}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_token == null) ..._startHelp(),
+      if (recount) ...[
+        const FlowBanner(countAgainMessage, key: ValueKey('drawer.countAgain')),
         const SizedBox(height: Space.x16),
-        MoneyInput(
-          label: 'Cash counted',
-          controller: _count,
-          fieldKey: const ValueKey('drawer.count'),
-          large: true,
-          autofocus: true,
-          onSubmitted: (_) => _submitCount(),
-        ),
-        ..._errorNote(),
-        const SizedBox(height: Space.x20),
-        AppButton.primary(
-          key: const ValueKey('drawer.submit'),
-          label: recount ? 'Submit the recount' : 'Submit the count',
-          busy: _busy,
-          onPressed: _submitCount,
-        ),
       ],
-    );
-  }
+      MoneyInput(
+        label: 'Cash counted',
+        controller: _count,
+        fieldKey: const ValueKey('drawer.count'),
+        large: true,
+        autofocus: true,
+        onSubmitted: (_) => _submitCount(),
+      ),
+      _errorLine(),
+      const SizedBox(height: Space.x20),
+      AppButton.primary(
+        key: const ValueKey('drawer.submit'),
+        label: recount ? 'Submit the recount' : 'Submit the count',
+        busy: _busy,
+        onPressed: _submitCount,
+      ),
+    ],
+  );
 
   Widget _reasonStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Note.warning(
-        'The count still doesn’t match. Say why; it will be reviewed.',
+      const FlowBanner(
+        drawerReasonMessage,
         key: ValueKey('drawer.reasonNeeded'),
       ),
       const SizedBox(height: Space.x16),
@@ -371,9 +459,11 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
         controller: _reason,
         fieldKey: const ValueKey('drawer.reason'),
         autofocus: true,
-        helperText: 'At most $closeNoteMax characters.',
+        helperText: reasonHelper,
+        counterText: reasonCounter(_reason.text),
+        onChanged: (_) => setState(() {}),
       ),
-      ..._errorNote(),
+      _errorLine(),
       const SizedBox(height: Space.x20),
       AppButton.primary(
         key: const ValueKey('drawer.reasonSave'),
@@ -393,10 +483,10 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
         fieldKey: const ValueKey('drawer.removed'),
         large: true,
         autofocus: true,
-        helperText: 'No more than you counted.',
+        helperText: 'No more than you counted',
         onSubmitted: (_) => _submitRemoved(),
       ),
-      ..._errorNote(),
+      _errorLine(),
       const SizedBox(height: Space.x20),
       AppButton.primary(
         key: const ValueKey('drawer.removedSave'),
@@ -408,36 +498,32 @@ class _DrawerCountScreenState extends ConsumerState<DrawerCountScreen> {
   );
 
   Widget _doneStep() {
-    final c = LodgingColors.of(context);
-    final t = LodgingType.of(context);
-    final saved = _saved!;
+    final user = ref.watch(sessionProvider);
+    final saved = _saved;
     return Column(
       key: const ValueKey('drawer.done'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: c.marine, size: 24),
-            const SizedBox(width: Space.x8),
-            Text('Counted.', style: t.sectionTitle),
-          ],
-        ),
-        if (_collect) ...[
+        FlowDone(_flow.doneWord),
+        if (_flow == CashFlow.collect &&
+            saved != null &&
+            user != null &&
+            can(user, Permission.viewShiftTotals)) ...[
           const SizedBox(height: Space.x16),
-          if (!_showWeek)
+          if (_showWeek)
+            _WeekFigures(saved)
+          else
             AppButton.secondary(
               key: const ValueKey('drawer.showWeek'),
               label: 'Show the week’s figures',
               onPressed: () => setState(() => _showWeek = true),
-            )
-          else
-            _WeekFigures(saved),
+            ),
         ],
         const SizedBox(height: Space.x20),
         AppButton.primary(
           key: const ValueKey('drawer.back'),
           label: 'Back to Cash',
-          onPressed: () => context.go(Routes.cash),
+          onPressed: _leave,
         ),
       ],
     );
@@ -492,7 +578,7 @@ class _WeekFigures extends ConsumerWidget {
         row('Shift closes', '${week.closes}'),
         row('Drawer checks', '${week.checks}'),
         row('Needing review', '${week.reviews}', key: 'drawer.week.reviews'),
-        row('Matched only on recount', '${week.recountMatches}'),
+        row('Matched on recount', '${week.recountMatches}'),
       ],
     );
   }
