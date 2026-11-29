@@ -172,7 +172,7 @@ void main() {
           isA<CashReviewProblem>().having(
             (e) => e.message,
             'message',
-            'A supervisor is named in this: the owner decides.',
+            'A supervisor is named in this — the owner decides.',
           ),
         ),
       );

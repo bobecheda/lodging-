@@ -117,13 +117,13 @@ String? reviewBlocker(
   if (target.countedByOwner) {
     return can(by, Permission.reviewSupervisorCash)
         ? null
-        : 'The owner decides gaps from the owner’s own counts.';
+        : 'The owner decides the owner’s own counts.';
   }
   if (target.named.any((u) => u.id == by.id)) {
-    return 'You’re named in this, so someone else decides.';
+    return 'You’re named in this — someone else decides.';
   }
   if (target.namesReviewer && !can(by, Permission.reviewSupervisorCash)) {
-    return 'A supervisor is named in this: the owner decides.';
+    return 'A supervisor is named in this — the owner decides.';
   }
   return null;
 }
@@ -154,6 +154,31 @@ void checkReview(
 String reviewAction(ReviewTargetKind kind, ReviewDecision decision) =>
     '${kind.auditEntity}.review_'
     '${decision == ReviewDecision.approved ? 'approve' : 'reject'}';
+
+/// A target's decision, for the chain.
+final class ReviewInfo {
+  const ReviewInfo({
+    required this.decision,
+    required this.decidedBy,
+    required this.decidedAt,
+    this.reason,
+  });
+
+  final ReviewDecision decision;
+
+  /// The decider's full name.
+  final String decidedBy;
+  final DateTime decidedAt;
+  final String? reason;
+
+  /// `Approved by Mary`, `Rejected by Amina: …` (first names, v2 PR 7a).
+  String get line {
+    final who = decidedBy.trim().split(RegExp(r'\s+')).first;
+    return decision == ReviewDecision.approved
+        ? 'Approved by $who'
+        : 'Rejected by $who: $reason';
+  }
+}
 
 /// A rejected review, for the owner's Needs your attention (desk and
 /// phone).

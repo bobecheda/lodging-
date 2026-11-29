@@ -68,18 +68,15 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('You’re named in this, so someone else decides.'),
+      find.text('You’re named in this — someone else decides.'),
       findsOneWidget,
     );
     await tester.ensureVisible(
       find.byKey(ValueKey('review.approve.shift.$maryShift')),
     );
     await tapKey(tester, 'review.approve.shift.$maryShift');
-    expect(
-      find.byKey(ValueKey('review.decided.shift.$maryShift')),
-      findsOneWidget,
-    );
-    expect(find.text('Approved by Grace Supervisor'), findsOneWidget);
+    expect(find.byKey(ValueKey('review.card.shift:$maryShift')), findsNothing);
+    expect(find.text('Approved by Grace'), findsOneWidget);
     expect(await env.auditFor('shift.review_approve'), hasLength(1));
     expect(tester.takeException(), isNull);
   });
@@ -95,7 +92,7 @@ void main() {
     await enterKey(tester, 'review.reason', 'Count it with me tomorrow');
     await tapKey(tester, 'review.reason.reject');
     expect(
-      find.text('Rejected by Amina Owner: Count it with me tomorrow'),
+      find.text('Rejected by Amina: Count it with me tomorrow'),
       findsOneWidget,
     );
     await tapNav(tester, Routes.today);

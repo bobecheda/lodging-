@@ -116,11 +116,6 @@ String? recountLine(int firstCount, int counted) => firstCount == counted
     ? null
     : 'first count ${formatKes(firstCount)} → recounted ${formatKes(counted)}';
 
-/// `closed by Grace Supervisor for Mary Wanjiku’s shift`, or null when the
-/// shift's own user closed it.
-String? closedByLine({required String closer, required String owner}) =>
-    closer == owner ? null : 'closed by $closer for $owner’s shift';
-
 /// Whether [user] may close the shift of [shiftUserId]: their own with
 /// [Permission.closeShift], anyone else's with
 /// [Permission.closeOtherShifts] (the supervisor today; a receptionist's

@@ -8,28 +8,6 @@ import '../../../core/database/database.dart';
 import '../../../core/sync/cloud_writes.dart';
 import '../domain/cash_review.dart';
 
-/// A target's decision, for the chain.
-final class ReviewInfo {
-  const ReviewInfo({
-    required this.decision,
-    required this.decidedBy,
-    required this.decidedAt,
-    this.reason,
-  });
-
-  final ReviewDecision decision;
-
-  /// The decider's full name.
-  final String decidedBy;
-  final DateTime decidedAt;
-  final String? reason;
-
-  /// `Approved by Grace Supervisor`, `Rejected by Amina Owner: …`.
-  String get line => decision == ReviewDecision.approved
-      ? 'Approved by $decidedBy'
-      : 'Rejected by $decidedBy: $reason';
-}
-
 /// Story B3: approving or rejecting a shift close or drawer count that
 /// needs review, once. The rules (`domain/cash_review.dart`) first; once
 /// this desk is connected, the cloud first too (`decide_cash_review`: the
@@ -118,16 +96,10 @@ class CashReviewsRepository {
     };
   }
 
-  /// How many closes and counts await a decision that [user] may make
-  /// ([reviewBlocker] says nothing): the Cash tab's badge. Zero for anyone
-  /// without [Permission.reviewCash], so a receptionist never gets one.
-  Future<int> awaitingDecisionBy(UserAccount user) async {
-    if (!can(user, Permission.reviewCash)) return 0;
+  /// Every close and count that needs review, by `target_type:target_id`
+  /// (decided or not): what [reviewBlocker] needs for each.
+  Future<Map<String, ReviewTarget>> reviewTargets() async {
     final users = await _users();
-    final decided = {
-      for (final r in await _db.select(_db.cashReviews).get())
-        '${r.targetType}:${r.targetId}',
-    };
     final targets = [
       for (final s
           in await (_db.select(_db.shifts)..where(
@@ -151,9 +123,21 @@ class CashReviewsRepository {
           counter: users[d.countedBy],
         ),
     ];
-    return targets
-        .where((t) => !decided.contains('${t.kind.code}:${t.id}'))
-        .where((t) => reviewBlocker(t, user) == null)
+    return {for (final t in targets) '${t.kind.code}:${t.id}': t};
+  }
+
+  /// How many closes and counts await a decision that [user] may make
+  /// ([reviewBlocker] says nothing): the Cash tab's badge. Zero for anyone
+  /// without [Permission.reviewCash], so a receptionist never gets one.
+  Future<int> awaitingDecisionBy(UserAccount user) async {
+    if (!can(user, Permission.reviewCash)) return 0;
+    final decided = {
+      for (final r in await _db.select(_db.cashReviews).get())
+        '${r.targetType}:${r.targetId}',
+    };
+    return (await reviewTargets()).entries
+        .where((e) => !decided.contains(e.key))
+        .where((e) => reviewBlocker(e.value, user) == null)
         .length;
   }
 

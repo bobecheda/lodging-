@@ -34,6 +34,8 @@ class LodgingMotion {
     required this.panel,
     required this.scrim,
     required this.count,
+    required this.fade,
+    required this.expand,
   });
 
   /// The brief's tokens.
@@ -54,6 +56,8 @@ class LodgingMotion {
     panel: MotionStep(Duration(milliseconds: 220), Curves.easeOut),
     scrim: MotionStep(Duration(milliseconds: 150), Curves.linear),
     count: MotionStep(Duration(milliseconds: 150), Curves.linear),
+    fade: MotionStep(Duration(milliseconds: 150), Curves.linear),
+    expand: MotionStep(Duration(milliseconds: 200), Curves.easeOut),
   );
 
   /// Reduced motion: everything switches at once, nothing moves.
@@ -74,6 +78,8 @@ class LodgingMotion {
     panel: MotionStep(Duration.zero, Curves.linear),
     scrim: MotionStep(Duration.zero, Curves.linear),
     count: MotionStep(Duration.zero, Curves.linear),
+    fade: MotionStep(Duration.zero, Curves.linear),
+    expand: MotionStep(Duration.zero, Curves.linear),
   );
 
   /// True when the system asked for reduced motion.
@@ -114,6 +120,12 @@ class LodgingMotion {
 
   /// A count or badge cross-fading to its new number.
   final MotionStep count;
+
+  /// A banner fading in, a decided review card fading out (v2 PR 7).
+  final MotionStep fade;
+
+  /// A History row expanding to its detail, and collapsing (v2 PR 7).
+  final MotionStep expand;
 
   static LodgingMotion of(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false

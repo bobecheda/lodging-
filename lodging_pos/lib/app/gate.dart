@@ -48,7 +48,7 @@ abstract final class Routes {
   /// FD-11: close your shift; `?shift=<id>` closes someone else's (supervisor).
   static const closeShift = '/close-shift';
 
-  /// FD-11: the supervisor's list of shifts and their variances.
+  /// FD-11's Shifts page, gone since v2 PR 7a: redirects to [cash].
   static const shifts = '/shifts';
 
   /// AD-7: void a payment or a stay (owner and supervisor).

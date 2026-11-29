@@ -212,16 +212,15 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
   }
 
   /// Close shift is a focused flow with no navigation (v2 PR 3), so it
-  /// has its own way back: to the beds, or to Shifts when closing someone
+  /// has its own way back: to the beds, or to Cash when closing someone
   /// else's shift.
   Widget _back() {
     final user = ref.read(sessionProvider);
-    final toShifts = widget.shiftId != null;
+    final toCash = widget.shiftId != null;
     return AppButton.secondary(
       key: const ValueKey('closeShift.back'),
-      label: toShifts ? 'Back to Shifts' : 'Back to beds',
-      onPressed: () =>
-          context.go(toShifts ? Routes.shifts : Routes.homeFor(user)),
+      label: toCash ? 'Back to Cash' : 'Back to beds',
+      onPressed: () => context.go(toCash ? Routes.cash : Routes.homeFor(user)),
     );
   }
 
@@ -367,9 +366,9 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
           )
         else
           AppButton.primary(
-            key: const ValueKey('closeShift.backToShifts'),
-            label: 'Back to Shifts',
-            onPressed: () => context.go(Routes.shifts),
+            key: const ValueKey('closeShift.backToCash'),
+            label: 'Back to Cash',
+            onPressed: () => context.go(Routes.cash),
           ),
       ],
     );

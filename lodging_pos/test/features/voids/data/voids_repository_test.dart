@@ -15,6 +15,7 @@ import 'package:lodging_pos/features/receipts/domain/receipt.dart';
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
 import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
+import 'package:lodging_pos/features/shifts/domain/drawer.dart';
 import 'package:lodging_pos/features/stays/data/check_in_repository.dart';
 import 'package:lodging_pos/features/stays/data/extend_repository.dart';
 import 'package:lodging_pos/features/stays/domain/check_in.dart';
@@ -367,10 +368,12 @@ void main() {
         expect((again.expectedCash, again.variance), (700, -200));
         expect(again.updatedAt, closed.updatedAt);
 
-        final summary = (await shifts.watchShifts().first).single;
-        expect(summary.voidedAfterClose.cash, 700);
-        expect(summary.voidedAfterClose.paybill, 0);
-        expect(summary.voidedAfterClose.varianceAfter(summary.variance!), 500);
+        final close = (await shifts.drawerChain(supervisor))
+            .whereType<ShiftClosedEntry>()
+            .single;
+        expect(close.voided.cash, 700);
+        expect(close.voided.paybill, 0);
+        expect(close.voided.varianceAfter(close.gap), 500);
       },
     );
   });

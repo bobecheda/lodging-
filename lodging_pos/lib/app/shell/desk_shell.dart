@@ -89,8 +89,8 @@ enum NavGroup {
   /// of their own.
   setup('Setup', LucideIcons.slidersHorizontal),
 
-  /// Shifts and Voids, until Cash takes over Shifts (PR 7) and voiding
-  /// moves onto the receipt (PR 8). Temporary: removed in PR 8.
+  /// Voids only since Cash took over Shifts (PR 7a), until voiding moves
+  /// onto the receipt (PR 8). Temporary: removed in PR 8.
   more('More', LucideIcons.ellipsis);
 
   const NavGroup(this.label, this.icon);
@@ -184,13 +184,6 @@ List<NavItem> deskNavItems(Ref ref) => const [
       Permission.manageSupervisors,
     },
     group: NavGroup.setup,
-  ),
-  NavItem(
-    route: Routes.shifts,
-    label: 'Shifts',
-    icon: LucideIcons.clock,
-    permissions: {Permission.viewShiftTotals},
-    group: NavGroup.more,
   ),
   NavItem(
     route: Routes.voids,

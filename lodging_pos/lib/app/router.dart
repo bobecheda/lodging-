@@ -24,7 +24,6 @@ import '../features/stays/presentation/check_in_screen.dart';
 import '../features/shifts/domain/shift_rules.dart';
 import '../features/shifts/presentation/close_shift_screen.dart';
 import '../features/shifts/presentation/open_shift_screen.dart';
-import '../features/shifts/presentation/shifts_screen.dart';
 import '../features/shifts/presentation/shift_providers.dart';
 import 'gate.dart';
 import '../features/setup/presentation/prices_screen.dart';
@@ -218,10 +217,8 @@ GoRouter router(Ref ref) {
               kind: PageKind.flow,
             ),
           ),
-          GoRoute(
-            path: Routes.shifts,
-            pageBuilder: (_, state) => deskPage(state, const ShiftsScreen()),
-          ),
+          // Cash took over the Shifts page (v2 PR 7a).
+          GoRoute(path: Routes.shifts, redirect: (_, _) => Routes.cash),
           GoRoute(
             path: Routes.adminRooms,
             pageBuilder: (_, state) => deskPage(state, const RoomsScreen()),
