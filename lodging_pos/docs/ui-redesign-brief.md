@@ -128,6 +128,86 @@ Form pattern; left card (Bed, Guest, Nights, Payment) + right summary card (360 
 - Summary: Total (Money hero), "2 nights × KES 600", confirm line ("M-Pesa · KES 1,200 · out Fri 10:00"; grey "Choose Cash or M-Pesa" until chosen), Save and print receipt (disabled until bed, guest, nights and method are valid), Cancel.
 - No open shift: the page shows a centred card instead of the form — butter clock circle, "Open your shift first", "Check-ins and payments need an open shift.", Open shift (primary, if this user may open one) and Back to beds.
 
+## Cash (PR 7) — Figma "Desk · Cash — top nav (supervisor)" (30:1191), "…, Setup open" (33:1468), "Desk · Close shift" (25:714, 25:728); this section wins where they differ (decided 29 Nov 2026, from Claude Code's inventory of today's screens)
+Scope: Cash takes over Shifts (the Shifts page and More ▾ → Shifts go away); Close shift, Open shift, drawer check, collection and starting cash are restyled. No rule changes except the four decisions below. Receptionists never see Cash, its badge or any figure (blind rule).
+
+Decisions (29 Nov):
+1. Count tolerance stays 0 (the owner tolerates no short; over is a miss too). No tolerance screen; setCashRules stays owner-only and unused.
+2. Starting cash gets the same co-sign as a check when an active receptionist exists (they take over that float). Still one count, no recount (there is nothing to compare it with).
+3. The close-shift Reason helper no longer says who reviews it (it was wrong for a supervisor's own close). Helper: "At most 200 characters" + a live counter.
+4. Approve/Reject live on the item in Cash (principle 4). The owner phone's read-only Shifts page is PR 9, not PR 7.
+
+Page pattern: Inbox / activity feed with one hero. No page title or explanation line ("The drawer's running ledger…" is dropped; the chain is explained in training).
+
+Layout
+- Wide (≥ 1280): two columns. Left 400 px: Hero card, then On shift card. Right (fills): To review (only when > 0), then History.
+- Medium and 768: one column in this order: To review → Hero → On shift → History. Hero buttons stay side by side; they wrap under the money below 900 px.
+
+Hero card (marine, white text; one per screen)
+- Label "Drawer should hold" (Meta, light), amount Money hero (white). Before the first count: "Not counted yet" and the hero shows only "Count the starting cash" (white primary).
+- Two meta lines: "Last check · Tue 24 Nov 14:10 · Mary" and "Last collection · Sun 22 Nov · KES 18,000 taken". Missing ones are omitted.
+- Buttons: "Count drawer" (white primary, checkDrawer) + "Collect cash" (outlined white, collectCash). Hidden for users without the permission.
+
+On shift card (white, L1)
+- Only when a shift is open on this desk. Avatar + name + "since Tue 24 Nov 07:58".
+- Rows: Float KES 3,000 · Cash taken KES 4,200 · M-Pesa KES 6,500 (Money small, mono).
+- "Close this shift" (secondary) for closeOtherShifts, not on your own shift (yours is in the user menu). The owner never gets it.
+- No shift open: the card reads "No shift open" (muted), no button.
+
+To review (section title "To review" + butter count)
+One card per needs-review item that is not decided yet (shift closes and drawer counts), oldest first. White card, 4 px butter left edge.
+- Head: "Shift close · Akinyi" or "Drawer check · Mary, Akinyi present" / "Collection · …"; right: date and time (Meta).
+- Figures (Money small): Expected KES 5,000 · Counted KES 4,800 · First count KES 4,700 · then the gap in red-text "Short KES 200" or "Over KES 50".
+- Voided after close: an extra red-text line "2 voided after close · now Short KES 700".
+- The reason in quotes (Body), "closed by Mary" when someone else closed it.
+- Actions: Approve (primary) + Reject (secondary). Reject opens the existing dialog restyled: "Reject this?", Reason (required, at most 200, "The owner sees it."), Cancel / Reject (Danger).
+- Can't decide: no buttons; one Meta line with today's reason ("You're named in this — someone else decides." · "A supervisor is named in this — the owner decides." · "The owner decides the owner's own counts.").
+- Offline: buttons disabled, Meta "Needs internet". The owner password prompt (withOwnerCloud) stays as today.
+- After a decision the card cross-fades out (150 ms) and the entry in History shows the result.
+
+History (section title "History"; the drawer chain, newest first)
+- Filter chips: All · Shift closes · Checks · Collections · Needs review (single select, All by default).
+- Row 56 px: 32 px icon circle, title (Body medium), meta line (date · who), result on the right. Tapping a row expands it inline (no layout jump for other rows beyond its own height; 200 ms) to show its detail; tap again or Esc collapses.
+
+| Entry | Icon / circle | Title · right side | Expanded detail |
+|---|---|---|---|
+| Starting cash | cash · marine-tint | "Starting cash" · KES 3,000 | by, present (co-signer) |
+| Shift opened | clock · marine-tint | "Akinyi opened a shift" · Float KES 3,000 | — |
+| Shift opened, break | alert · red-tint | "Akinyi opened a shift" · red pill "Break" | "Float KES 2,500 · drawer should hold KES 3,000" or "No count before it" |
+| Shift closed | lock · marine-tint (red-tint if missed) | "Akinyi closed the shift" · green "Exact" / red-text "Short KES 200" / "Over KES 50" | Expected, Counted, First count → recount, M-Pesa, cash taken, reason, closed by, voided after close |
+| Drawer check | check · marine-tint | "Mary checked the drawer" · result as above | present, counted, expected, reason |
+| Collection | cash · marine-tint | "Mary collected cash" · KES 18,000 taken | present, counted, expected, gap, left in the drawer |
+- Flags on the meta line: butter pill "Needs review"; Meta "Matched on recount"; decided items: green check + "Approved by Mary", or red-text "Rejected by Mary: {reason}".
+- Paging: 30 rows, then "Show older" (secondary) loads 30 more (keyset, not offset).
+- Empty: "Nothing yet. The chain starts with the starting cash." inside the History frame. Error: "The drawer couldn't be loaded." + Try again.
+- Everything Shifts showed is here: open shift → On shift card; closed shifts with expected/counted/M-Pesa/variance, recount, closed by, voided after close → Shift closed rows; needs review → To review.
+
+Count flows: Count drawer, Collect cash, Starting cash (focused, no nav; one centred card 480 px; Back to Cash top-left; Esc = back)
+1. Who is here: if a shift is open, the card shows that person (avatar + name, fixed). Otherwise "Who is at the desk" select (active receptionists and supervisors, not the counter). Field "{first}'s password" with a show toggle; Meta "They type it themselves." Button "Confirm {first} is here". Errors as today, short: "That password isn't right." · "The person present can't be the counter." · "Choose who is at the desk." Any refusal later returns here: "{first} needs to confirm again."
+2. Count: "Cash counted" (large mono field, KES prefix, no placeholder), "Submit the count". Miss: butter banner "Doesn't match. Count all the cash again." → recount. Second miss: butter banner "Still doesn't match. Say why." → Reason → Continue. Never an amount while counting.
+3. Collection only: "Cash taken away" (helper "No more than you counted"), "Save the collection".
+4. Done: green check circle, "Counted" (check) or "Collected" (collection), no figures on screen; "Back to Cash" (primary). Collection also offers "Show the week's figures" (secondary) → Expected, Counted, Gap, Taken away, Left in the drawer; since last collection: shift closes, checks, needing review, matched on recount.
+- Starting cash: steps 1 (when a receptionist exists) and 2 with a single count (no banner, no recount). Refused if already counted: "The starting cash is already counted."
+
+Close shift (focused, no nav; centred card 480 px)
+- Head: "Close shift" (Page title) + "Akinyi · since Tue 24 Nov 07:58" (Meta).
+- Stage 1: "Count all the cash in the drawer." · Cash counted (large mono, KES prefix) · Submit the count (primary) · Meta under it "A closed shift can't be reopened." · Back to beds (or Back to Cash when a supervisor closes someone else's).
+- Stage 2 (first miss): butter banner "Doesn't match. Count all the cash again. Your first count is kept." · Submit the recount.
+- Stage 3 (second miss): butter banner "Still doesn't match. Say why, then close." · Reason (helper "At most 200 characters" + counter) · Close shift.
+- Errors as today: "Enter the cash you counted." · "The count can't be negative." · "Say why the count may be different." · "Use at most 200 characters."
+- Done, receptionist: green check, "Shift closed", "Your count is recorded." / "Your count and reason are recorded for review." · Sign out (primary). No figures.
+- Done, supervisor: the same, plus a figures block: Expected, Counted, recount line, Variance (green "Exact" / red-text "Short KES 200" / "Over KES 50"), M-Pesa taken. Own shift → Sign out; someone else's → Back to Cash.
+- Unchanged: stage resumes from saved counts; the refusal texts; audit; backup straight after close.
+
+Open shift (gate; same centred card)
+- "Open your shift" · avatar + name · Open shift (primary). Float is never shown.
+- No starting cash: receptionist "The starting cash isn't counted yet. Ask the supervisor." · supervisor "Count the starting cash first." + Count the starting cash.
+- Resume: "Welcome back, {first}" · "Open since Tue 24 Nov 07:58" · Continue my shift.
+- Another shift open: "{first}'s shift must be closed first" (butter banner, since when); supervisor: Close {first}'s shift; receptionist: "Ask {first} or the supervisor." · Sign out.
+
+Motion and states: flows use "Open a flow" motion; banners fade in 150 ms; no counting-up money. All buttons 44 px. Every state above works at 768 with no horizontal scroll.
+Badge: Cash tab badge = reviews this user may decide (unchanged).
+
 ## Colour system (v2)
 | Colour | Token | Meaning |
 |---|---|---|
@@ -193,7 +273,7 @@ Removed as destinations: Shifts (merged into Cash in PR 7), Voids (action on the
 - Desk · Receipts (receptionist): search by receipt number or phone; table (receipt, guest, bed, method, amount, time, Print copy). No totals.
 - Desk · Check-in: Guest / Nights / Payment; summary with total and confirm line above "Save and print receipt". No default payment method. Today's bed chooser, "let the whole room", search by ID number and the "Open shift" note are kept (principle 14) and restyled.
 - Desk · Close shift — count / — second count: blind; one large cash field; mismatch message has no amount.
-- Desk · Cash — top nav (supervisor) and "…, Setup open": marine drawer hero (should hold / last check / last collection + Collect cash / Count drawer); To review; History (drawer chain). Takes over Shifts: open shifts with Close, needs-review rows, voided-after-close marks.
+- Desk · Cash — top nav (supervisor) and "…, Setup open": marine drawer hero (should hold / last check / last collection + Collect cash / Count drawer); To review; History (drawer chain). Takes over Shifts: open shifts with Close, needs-review rows, voided-after-close marks. Full spec: the Cash (PR 7) section.
 - PC · Needs your decision (supervisor): split pane queue + detail; Approve refund / Reject. (Built with AD-11.)
 - Phone · Owner Today: Needs you → Collected today (marine hero) → Beds now → Drawer should hold (new: computed on the phone with the desk's drawer rules, tested to match) → This month.
 - Shell · Top bar states; Shell · 768 menu open (supervisor).
@@ -220,6 +300,6 @@ The board filters in memory as today (room number exact, occupant name part, pho
 
 ## Next
 1. Build in order, one PR at a time: story/ui-3-shell → ui-4-category-colours → ui-5-bed-board → ui-6-check-in → ui-7-cash → ui-8-receipts-voids → ui-9-owner-phone.
-2. Designs still needed: refunds, guests, setup screens, owner desk Today, owner phone Money/Beds/Prices/More. (Bed panel and full check-in done 24 Nov.)
+2. Designs still needed: owner phone Money/Beds/Prices/More (PR 9). Refunds, Guests, Rooms & beds, Prices & settings, Staff and owner desk Today ship as they are (new shell and tokens) and are revisited after the staff test (decided 29 Nov). Bed panel and full check-in done 24 Nov; Cash spec 29 Nov.
 3. Also in flight: story/desk-db-guards (startup checks, high-water mark, build stamp, single-instance lock, location warning, version on screen) — before PR 4.
 4. Before go-live (~mid-December): clickable test with the receptionist and supervisor on the v2 build (5 tasks), fixes, regression, tag, then docs/go-live.md.
