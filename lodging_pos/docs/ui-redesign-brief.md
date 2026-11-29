@@ -136,6 +136,13 @@ Decisions (29 Nov):
 2. Starting cash gets the same co-sign as a check when an active receptionist exists (they take over that float). Still one count, no recount (there is nothing to compare it with).
 3. The close-shift Reason helper no longer says who reviews it (it was wrong for a supervisor's own close). Helper: "At most 200 characters" + a live counter.
 4. Approve/Reject live on the item in Cash (principle 4). The owner phone's read-only Shifts page is PR 9, not PR 7.
+Decisions after Claude Code's PR 7 plan (29 Nov):
+5. Starting-cash co-signer is recorded in the drawer.start audit entry, not a new column (the desk and cloud CHECK forbid present_user on a start row). History reads "present: Akinyi" from the audit. No schema or cloud change; a real column can come with guards-3/4. Only receptionists co-sign it; the step is skipped when none exists.
+6. No way out mid-count: Back and Esc only on the "Who is here" step and the done step. If the flow is interrupted anyway (auto-lock, crash, sign-out) after a missed first count, starting again resumes at the recount: the flow reads the latest drawer.count_mismatch since the last anchor. A fresh first count after a miss is never possible.
+7. "Needs internet" only on a cloud-connected desk that is offline; a desk with no cloud decides locally.
+8. Filter chips: Starting cash and Shift opened rows show under All only; a Break also shows under Needs review.
+9. Unplaced items from the inventory, as Claude Code proposed: flow card titles "Count drawer" / "Collect cash" / "Starting cash" with no subtitle; starting-cash help kept as Meta in its first step; "{first} is on shift: {first} confirms."; collection errors kept; the drawer-count reason uses the close-shift helper, counter and errors; "You have no open shift on this computer." kept in the centred card; a review the cloud refuses after Approve shows a red Meta line on the card and the card refreshes; Open shift keeps today's date-time line and "Back" when sent from check-in; the owner's Today "Cash review rejected" card is unchanged; "cannot" becomes "can't" in every flow.
+10. Built as two PRs: 7a (Cash page takes over Shifts; /shifts redirects to /cash; More ▾ keeps only Voids) and 7b (the focused flows, Close shift, Open shift).
 
 Page pattern: Inbox / activity feed with one hero. No page title or explanation line ("The drawer's running ledger…" is dropped; the chain is explained in training).
 
@@ -287,6 +294,8 @@ The board filters in memory as today (room number exact, occupant name part, pho
 - "Due out by 10:00" card and its business rule — removed by Bobe, 12 Nov 2026. Occupied tiles still show the guest and paid-until, as today.
 - Receptionist monthly takings PDF (FD-12) — breaks the blind count.
 - Bed-board search box ("Guest or receipt", receipt results, "/" shortcut) — removed by Bobe, 25 Nov 2026. Use the Guests and Receipts tabs.
+- Cash page title and its explanation line ("The drawer's running ledger…") — dropped 29 Nov 2026 (principle 11); the chain is explained in training.
+- The Shifts page and More ▾ → Shifts — replaced by Cash (PR 7a), 29 Nov 2026.
 
 ## Type and components (v2 tokens in Figma)
 - Text styles v2/*: Page title 24/600, Section title 18/600, Body 16/400, Body medium 16/500, Secondary 14/400, Secondary medium 14/500, Meta 12/500 (meta only), Money hero 30 mono/600, Money 18 mono/600, Money small 14 mono/500. Manrope (incl. 400) + IBM Plex Mono.
