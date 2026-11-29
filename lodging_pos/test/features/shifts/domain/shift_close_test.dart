@@ -121,25 +121,12 @@ void main() {
     });
   });
 
-  group('the supervisor’s Shifts screen', () {
-    test('a recount shows both counts', () {
-      expect(recountLine(5000, 5000), isNull);
-      expect(
-        recountLine(4800, 5000),
-        'first count KES 4,800 → recounted KES 5,000',
-      );
-    });
-
-    test('someone else’s close says who did it', () {
-      expect(
-        closedByLine(closer: 'Mary Wanjiku', owner: 'Mary Wanjiku'),
-        isNull,
-      );
-      expect(
-        closedByLine(closer: 'Grace Supervisor', owner: 'Mary Wanjiku'),
-        'closed by Grace Supervisor for Mary Wanjiku’s shift',
-      );
-    });
+  test('the close’s recount line shows both counts', () {
+    expect(recountLine(5000, 5000), isNull);
+    expect(
+      recountLine(4800, 5000),
+      'first count KES 4,800 → recounted KES 5,000',
+    );
   });
 
   group('who may close a shift (BR-13)', () {

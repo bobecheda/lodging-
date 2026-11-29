@@ -75,7 +75,7 @@ void main() {
     test('nobody decides an item that names them: shift user or closer', () {
       expect(
         reviewBlocker(shiftOf(mary, closer: grace), grace),
-        'You’re named in this, so someone else decides.',
+        'You’re named in this — someone else decides.',
       );
       expect(reviewBlocker(shiftOf(mary, closer: grace), owner), isNull);
     });
@@ -83,7 +83,7 @@ void main() {
     test('a supervisor’s shift: the owner only, never another supervisor', () {
       expect(
         reviewBlocker(shiftOf(otherSupervisor), grace),
-        'A supervisor is named in this: the owner decides.',
+        'A supervisor is named in this — the owner decides.',
       );
       expect(reviewBlocker(shiftOf(otherSupervisor), owner), isNull);
     });
@@ -93,7 +93,7 @@ void main() {
       expect(reviewBlocker(t, grace), isNotNull);
       expect(
         reviewBlocker(countBy(otherSupervisor, present: mary), grace),
-        'A supervisor is named in this: the owner decides.',
+        'A supervisor is named in this — the owner decides.',
       );
       expect(reviewBlocker(t, owner), isNull);
     });
@@ -109,7 +109,7 @@ void main() {
       expect(reviewBlocker(t, owner), isNull);
       expect(
         reviewBlocker(t, grace),
-        'The owner decides gaps from the owner’s own counts.',
+        'The owner decides the owner’s own counts.',
       );
     });
 

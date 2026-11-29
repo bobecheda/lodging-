@@ -72,58 +72,23 @@ final class ReasonNeeded extends CountResult {
   const ReasonNeeded();
 }
 
-/// A shift as the supervisor's Shifts screen lists it.
-final class ShiftSummary {
-  const ShiftSummary({
-    required this.id,
-    required this.userId,
-    required this.userName,
-    required this.openedAt,
-    required this.openingFloat,
-    required this.closedAt,
-    required this.takings,
-    required this.expectedCash,
-    required this.expectedPaybill,
-    required this.firstCount,
-    required this.counted,
-    required this.variance,
-    required this.note,
-    required this.closedByName,
-    this.voidedAfterClose = const VoidedAfterClose(cash: 0, paybill: 0),
-    this.needsReview = false,
+/// The shift open on this desk, as the Cash page's On shift card shows it
+/// (v2 PR 7a): who, since when, the float and what it has taken. Only for
+/// [Permission.viewShiftTotals].
+final class OnShift {
+  const OnShift({
+    required this.shift,
+    required this.user,
+    required this.cashTaken,
+    required this.mpesa,
   });
 
-  final String id;
-  final String userId;
-  final String userName;
+  final OpenShift shift;
+  final UserAccount user;
 
-  /// UTC.
-  final DateTime openedAt;
-  final int openingFloat;
-
-  /// UTC; null while open.
-  final DateTime? closedAt;
-
-  /// Received so far (payments, voided ones excluded), for the 1% rule.
-  final int takings;
-
-  // Set once closed.
-  final int? expectedCash;
-  final int? expectedPaybill;
-  final int? firstCount;
-  final int? counted;
-  final int? variance;
-  final String? note;
-  final String? closedByName;
-
-  /// Its payments voided after it closed (BR-11); the figures above stay
-  /// as counted.
-  final VoidedAfterClose voidedAfterClose;
-
-  /// Closed with a count that didn't match even on the recount (Story B).
-  final bool needsReview;
-
-  bool get isOpen => closedAt == null;
+  /// Net cash and net M-Pesa so far, voided ones left out.
+  final int cashTaken;
+  final int mpesa;
 }
 
 /// The domain's [drawerChain] (the repository's method of the same name
@@ -275,6 +240,7 @@ class ShiftRepository {
     final names = {
       for (final u in await _db.select(_db.users).get()) u.id: u.fullName,
     };
+    final money = await _closedShiftMoney();
     return _chainOf(
       shifts: [
         for (final s in await _db.select(_db.shifts).get())
@@ -289,6 +255,12 @@ class ShiftRepository {
             counted: s.status == 'closed' ? s.countedCash : null,
             needsReview: s.needsReview,
             note: s.closeNote,
+            closedByName: s.closedBy == null ? null : names[s.closedBy],
+            expectedPaybill: s.expectedPaybill,
+            cashTaken: s.closedAt == null ? null : money.cashTaken(s.id),
+            voided: s.closedAt == null
+                ? const VoidedAfterClose(cash: 0, paybill: 0)
+                : money.voidedAfter(s.id, s.closedAt!),
           ),
       ],
       starts: [
@@ -331,10 +303,54 @@ class ShiftRepository {
           // Its own SQL text: drift shares one stream between watches with
           // the same SQL (whatever their readsFrom).
           'SELECT 1 AS watch_drawer_chain',
-          readsFrom: {_db.shifts, _db.drawerEvents, _db.users, _db.cashReviews},
+          readsFrom: {
+            _db.shifts,
+            _db.drawerEvents,
+            _db.users,
+            _db.cashReviews,
+            // A void after a close shows beside it.
+            _db.voids,
+            _db.payments,
+            _db.refunds,
+          },
         )
         .watch()
         .asyncMap((_) => drawerChain(user));
+  }
+
+  /// Every shift's payments, paid refunds and voids, read once for the
+  /// chain.
+  Future<_ShiftMoney> _closedShiftMoney() async => _ShiftMoney(
+    payments: await _db.select(_db.payments).get(),
+    refunds: await (_db.select(
+      _db.refunds,
+    )..where((r) => r.shiftId.isNotNull())).get(),
+    voids: await _db.select(_db.voids).get(),
+  );
+
+  /// The shift open on this desk, for the Cash page's On shift card; null
+  /// when none. Needs [Permission.viewShiftTotals].
+  Future<OnShift?> onShift(UserAccount user) async {
+    requirePermission(user, Permission.viewShiftTotals);
+    final open = await openShiftOnThisDevice();
+    if (open == null) return null;
+    final u = await (_db.select(
+      _db.users,
+    )..where((u) => u.id.equals(open.userId))).getSingle();
+    final t = await takings(open.id);
+    return OnShift(
+      shift: open,
+      user: UserAccount(
+        id: u.id,
+        fullName: u.fullName,
+        username: u.username,
+        role: Role.parse(u.role),
+        isActive: u.isActive,
+        mustChangePassword: u.mustChangePassword,
+      ),
+      cashTaken: t.cash.net,
+      mpesa: t.paybill.net,
+    );
   }
 
   /// A shift's takings so far, for those who may see them (the resume
@@ -609,79 +625,6 @@ class ShiftRepository {
     },
   );
 
-  /// The newest [limit] shifts on this device, open ones included, for the
-  /// supervisor's Shifts screen. Watched, so a close shows at once.
-  /// Voids refresh it too: a payment voided after a close shows beside it.
-  Stream<List<ShiftSummary>> watchShifts({int limit = 50}) {
-    Future<List<ShiftSummary>> load() async {
-      final rows =
-          await (_db.select(_db.shifts)
-                ..orderBy([(s) => OrderingTerm.desc(s.openedAt)])
-                ..limit(limit))
-              .get();
-      final names = {
-        for (final u in await _db.select(_db.users).get()) u.id: u.fullName,
-      };
-      return [
-        for (final s in rows)
-          ShiftSummary(
-            id: s.id,
-            userId: s.userId,
-            userName: names[s.userId] ?? '',
-            openedAt: s.openedAt,
-            openingFloat: s.openingFloat,
-            closedAt: s.closedAt,
-            takings: (await takings(s.id)).received,
-            expectedCash: s.expectedCash,
-            expectedPaybill: s.expectedPaybill,
-            firstCount: s.firstCount,
-            counted: s.countedCash,
-            variance: s.variance,
-            note: s.closeNote,
-            closedByName: s.closedBy == null ? null : names[s.closedBy],
-            needsReview: s.needsReview,
-            voidedAfterClose: s.closedAt == null
-                ? const VoidedAfterClose(cash: 0, paybill: 0)
-                : await _voidedAfterClose(s.id, s.closedAt!),
-          ),
-      ];
-    }
-
-    return _db
-        .customSelect(
-          // Its own SQL text: drift shares one stream between watches with
-          // the same SQL (whatever their readsFrom).
-          'SELECT 1 AS watch_shift_list',
-          readsFrom: {_db.shifts, _db.voids, _db.payments},
-        )
-        .watch()
-        .asyncMap((_) => load());
-  }
-
-  Future<VoidedAfterClose> _voidedAfterClose(
-    String shiftId,
-    DateTime closedAt,
-  ) async {
-    final payments = await (_db.select(
-      _db.payments,
-    )..where((p) => p.shiftId.equals(shiftId))).get();
-    final voids =
-        await (_db.select(_db.voids)..where(
-              (v) =>
-                  v.targetType.equals('payment') &
-                  v.targetId.isIn([for (final p in payments) p.id]),
-            ))
-            .get();
-    return voidedAfterClose(
-      closedAt: closedAt,
-      payments: [
-        for (final p in payments)
-          (id: p.id, amount: p.amount, method: PaymentMethod.parse(p.method)),
-      ],
-      voidedAt: {for (final v in voids) v.targetId: v.voidedAt},
-    );
-  }
-
   /// The shift with [id], as an open shift (for the close screen).
   Future<OpenShift?> openShiftById(String id) async {
     final row =
@@ -702,4 +645,66 @@ class ShiftRepository {
     openedAt: shift.openedAt,
     openingFloat: shift.openingFloat,
   );
+}
+
+/// Payments, paid refunds and voids, for each closed shift in the chain.
+final class _ShiftMoney {
+  _ShiftMoney({
+    required List<PaymentRow> payments,
+    required List<RefundRow> refunds,
+    required List<VoidRow> voids,
+  }) : _payments = _byShift(payments, (p) => p.shiftId),
+       _refunds = _byShift(refunds, (r) => r.shiftId!),
+       _voidedAt = {
+         for (final v in voids) (v.targetType, v.targetId): v.voidedAt,
+       };
+
+  final Map<String, List<PaymentRow>> _payments;
+  final Map<String, List<RefundRow>> _refunds;
+  final Map<(String, String), DateTime> _voidedAt;
+
+  static Map<String, List<T>> _byShift<T>(
+    List<T> rows,
+    String Function(T) shift,
+  ) {
+    final out = <String, List<T>>{};
+    for (final r in rows) {
+      (out[shift(r)] ??= []).add(r);
+    }
+    return out;
+  }
+
+  /// Net cash taken: cash payments less cash refunds paid out, voided ones
+  /// left out.
+  int cashTaken(String shiftId) => takingsFrom(
+    payments: [
+      for (final p in _payments[shiftId] ?? const <PaymentRow>[])
+        (id: p.id, amount: p.amount, method: PaymentMethod.parse(p.method)),
+    ],
+    refundPayouts: [
+      for (final r in _refunds[shiftId] ?? const <RefundRow>[])
+        (id: r.id, amount: r.amount, method: PaymentMethod.parse(r.method!)),
+    ],
+    voidedPaymentIds: {
+      for (final (type, id) in _voidedAt.keys)
+        if (type == 'payment') id,
+    },
+    voidedRefundIds: {
+      for (final (type, id) in _voidedAt.keys)
+        if (type == 'refund') id,
+    },
+  ).cash.net;
+
+  VoidedAfterClose voidedAfter(String shiftId, DateTime closedAt) =>
+      voidedAfterClose(
+        closedAt: closedAt,
+        payments: [
+          for (final p in _payments[shiftId] ?? const <PaymentRow>[])
+            (id: p.id, amount: p.amount, method: PaymentMethod.parse(p.method)),
+        ],
+        voidedAt: {
+          for (final p in _payments[shiftId] ?? const <PaymentRow>[])
+            p.id: ?_voidedAt[('payment', p.id)],
+        },
+      );
 }

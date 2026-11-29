@@ -105,8 +105,15 @@ void main() {
 
     // The supervisor sees it in the chain, needing review.
     await tapKey(tester, 'drawer.back');
-    expect(find.byKey(ValueKey('cash.check.${row.id}')), findsOneWidget);
-    expect(find.text('Needs review.'), findsWidgets);
+    expect(find.byKey(ValueKey('cash.row.check.${row.id}')), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('cash.row.check.${row.id}.needsReview')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('review.card.drawer_event:${row.id}')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 

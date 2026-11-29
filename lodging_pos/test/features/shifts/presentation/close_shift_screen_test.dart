@@ -143,15 +143,15 @@ void main() {
   });
 
   testWidgets(
-    'the supervisor closes Mary’s shift from Shifts, blind too; after the '
-    'close they see the figures; the list says who closed it and that it '
-    'matched only on recount',
+    'the supervisor closes Mary’s shift from Cash, blind too; after the '
+    'close they see the figures; History says who closed it and that it '
+    'matched on recount',
     (tester) async {
       final app = await pumpDeskApp(tester, env);
       await signInAs(tester, 'supervisor', 'super-pass');
-      await tapNav(tester, Routes.shifts);
-      expect(find.text('Open'), findsOneWidget);
-      await tapKey(tester, 'shifts.close.$shiftId');
+      await tapNav(tester, Routes.cash);
+      expect(find.byKey(const ValueKey('cash.onShift')), findsOneWidget);
+      await tapKey(tester, 'cash.onShift.close');
       expect(text(tester, 'closeShift.whose'), startsWith('Desk MARY'));
       expect(find.textContaining('1,700'), findsNothing);
 
@@ -162,17 +162,25 @@ void main() {
       );
       await count(tester, '1700');
       expect(text(tester, 'closeShift.variance'), 'Exact');
-      await tapKey(tester, 'closeShift.backToShifts');
-      expect(locationOf(app), Routes.shifts);
+      await tapKey(tester, 'closeShift.backToCash');
+      expect(locationOf(app), Routes.cash);
 
-      expect(text(tester, 'shifts.variance.$shiftId'), 'Exact');
-      expect(find.byKey(ValueKey('shifts.onRecount.$shiftId')), findsOneWidget);
+      expect(text(tester, 'cash.row.close.$shiftId.result'), 'Exact');
       expect(
-        text(tester, 'shifts.closedBy.$shiftId'),
-        'closed by Grace Supervisor for Desk MARY’s shift',
+        find.byKey(ValueKey('cash.row.close.$shiftId.onRecount')),
+        findsOneWidget,
       );
+      await tapKey(tester, 'cash.row.close.$shiftId');
+      final detail = find.byKey(ValueKey('cash.row.close.$shiftId.detail'));
+      for (final t in ['Closed by', 'Grace Supervisor']) {
+        expect(
+          find.descendant(of: detail, matching: find.text(t)),
+          findsOneWidget,
+          reason: t,
+        );
+      }
       // Mary's shift no longer blocks the device.
-      expect(find.text('Open'), findsNothing);
+      expect(find.byKey(const ValueKey('cash.noShift')), findsOneWidget);
     },
   );
 
@@ -188,7 +196,7 @@ void main() {
     expect(text(tester, 'closeShift.whose'), startsWith('Desk MARY'));
   });
 
-  testWidgets('a receptionist can’t open Shifts or Cash', (tester) async {
+  testWidgets('a receptionist can’t open Cash, nor /shifts', (tester) async {
     final app = await pumpDeskApp(tester, env);
     await signInAs(tester, 'mary', 'desk-pass');
     await tapKey(tester, 'shift.continue');
@@ -206,8 +214,16 @@ void main() {
     await signInAs(tester, 'supervisor', 'super-pass');
     await tapNav(tester, Routes.cash);
     expect(text(tester, 'cash.now'), 'KES 1,700');
-    expect(find.byKey(ValueKey('cash.open.$shiftId')), findsOneWidget);
-    expect(find.byKey(const ValueKey('cash.start')), findsOneWidget);
+    expect(find.byKey(ValueKey('cash.row.open.$shiftId')), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('cash.row.start.') &&
+            (w.key! as ValueKey<String>).value.split('.').length == 4,
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('cash.startCard')), findsNothing);
     expect(tester.takeException(), isNull);
   });

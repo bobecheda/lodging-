@@ -289,11 +289,11 @@ void main() {
       );
       await shifts.submitCount(supervisor, shiftId, 2700);
       expect((await row()).closedBy, supervisor.id);
-      final s = (await shifts.watchShifts().first).single;
-      expect(
-        closedByLine(closer: s.closedByName!, owner: s.userName),
-        'closed by Grace Supervisor for Desk MARY’s shift',
-      );
+      final close = (await shifts.drawerChain(supervisor))
+          .whereType<ShiftClosedEntry>()
+          .single;
+      expect(close.closedByName, 'Grace Supervisor');
+      expect(close.userName, 'Desk MARY');
     });
 
     test('a closed shift can’t be counted again or changed', () async {
@@ -325,15 +325,27 @@ void main() {
       expect((chain[1] as ShiftOpenedEntry).isBreak, isFalse);
     });
 
-    test('the list: needs review and recount shown', () async {
+    test('the chain keeps what Shifts showed: cash taken, M-Pesa, the '
+        'recount', () async {
       await shifts.submitCount(desk, shiftId, 2600);
       await shifts.submitCount(desk, shiftId, 2700);
-      final s = (await shifts.watchShifts().first).single;
-      expect((s.isOpen, s.takings, s.needsReview), (false, 700, false));
-      expect(
-        recountLine(s.firstCount!, s.counted!),
-        'first count KES 2,600 → recounted KES 2,700',
-      );
+      final close = (await shifts.drawerChain(supervisor))
+          .whereType<ShiftClosedEntry>()
+          .single;
+      expect((close.cashTaken, close.paybill), (700, 0));
+      expect((close.firstCount, close.counted), (2600, 2700));
+      expect((close.needsReview, close.matchedOnRecount), (false, true));
+      expect(close.voided.isEmpty, isTrue);
+    });
+
+    test('the On shift card: the open shift and its takings, for those who '
+        'see figures only', () async {
+      final on = (await shifts.onShift(supervisor))!;
+      expect((on.shift.id, on.user.id), (shiftId, desk.id));
+      expect((on.cashTaken, on.mpesa), (700, 0));
+      await expectLater(shifts.onShift(desk), throwsA(isA<NotPermitted>()));
+      await shifts.submitCount(desk, shiftId, 2700);
+      expect(await shifts.onShift(owner), isNull);
     });
   });
 }

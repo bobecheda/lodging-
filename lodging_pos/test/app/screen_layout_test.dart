@@ -1597,8 +1597,8 @@ void screens(Size size) {
       expect(find.text('Say why the count may be different.'), findsOneWidget);
     });
 
-    testWidgets('the supervisor’s Shifts: a closed shift with a high variance, '
-        'a recount and who closed it', (tester) async {
+    testWidgets('Cash: a close to review, its History row expanded, and '
+        'the shift it closed gone from On shift', (tester) async {
       // Closed before the app runs: a close is several writes and reads.
       final (app, shiftId) = await withMaryShift(
         tester,
@@ -1611,10 +1611,45 @@ void screens(Size size) {
           reason: 'Change for a large note was given from the float twice',
         ),
       );
-      await tapNav(tester, Routes.shifts);
-      await expectCleanLayout(tester, app, Routes.shifts, 'Shifts');
-      expect(find.byKey(ValueKey('shifts.recount.$shiftId')), findsOneWidget);
-      expect(find.byKey(ValueKey('shifts.closedBy.$shiftId')), findsOneWidget);
+      await tapNav(tester, Routes.cash);
+      await expectCleanLayout(tester, app, Routes.cash, 'To review');
+      expect(
+        find.byKey(ValueKey('review.card.shift:$shiftId')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('cash.noShift')), findsOneWidget);
+      await tapKey(tester, 'cash.row.close.$shiftId');
+      await expectCleanLayout(tester, app, Routes.cash, 'Closed by');
+    });
+
+    testWidgets('Cash: Mary on shift, and every History filter', (
+      tester,
+    ) async {
+      final (app, _) = await withMaryShift(tester, signIn: 'supervisor');
+      await tapNav(tester, Routes.cash);
+      await expectCleanLayout(tester, app, Routes.cash, 'Close this shift');
+      for (final chip in ['closes', 'checks', 'collections', 'needsReview']) {
+        await tapKey(tester, 'cash.chip.$chip');
+        await expectCleanLayout(tester, app, Routes.cash, 'History');
+      }
+    });
+
+    testWidgets('Cash before the first count, the starting cash open', (
+      tester,
+    ) async {
+      await withOwner();
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, 'supervisor', 'super-pass');
+      await tapNav(tester, Routes.cash);
+      await expectCleanLayout(tester, app, Routes.cash, 'Not counted yet');
+      await tapKey(tester, 'cash.countStart');
+      await tapKey(tester, 'cash.startSave');
+      await expectCleanLayout(
+        tester,
+        app,
+        Routes.cash,
+        'Enter the cash you counted.',
+      );
     });
   });
 }

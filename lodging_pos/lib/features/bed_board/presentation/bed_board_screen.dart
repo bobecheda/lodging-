@@ -9,6 +9,7 @@ import '../../../app/shell/desk_shell.dart';
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/bed_status_tile.dart';
 import '../../../app/widgets/buttons.dart';
+import '../../../app/widgets/filter_pill.dart';
 import '../../../app/widgets/focus_ring.dart';
 import '../../../app/widgets/notes.dart';
 import '../../../core/auth/permissions.dart';
@@ -206,7 +207,7 @@ class _BedBoardScreenState extends ConsumerState<BedBoardScreen> {
             spacing: Space.x8,
             runSpacing: Space.x8,
             children: [
-              _FilterChip(
+              FilterPill(
                 key: const ValueKey('board.chip.all'),
                 label: 'All',
                 count: view.total,
@@ -214,7 +215,7 @@ class _BedBoardScreenState extends ConsumerState<BedBoardScreen> {
                 onTap: () => setState(() => _status = null),
               ),
               for (final s in BoardStatus.values)
-                _FilterChip(
+                FilterPill(
                   key: ValueKey('board.chip.${s.name}'),
                   label: _chipLabel(s),
                   count: view.counts[s]!,
@@ -698,78 +699,6 @@ class _CleanChip extends StatelessWidget {
   }
 }
 
-/// v2/Filter chip: a 36 px pill with its label and count; the selected one
-/// marine-tint with a marine border.
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    super.key,
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-    this.trailing,
-  });
-
-  final String label;
-  final int? count;
-  final bool selected;
-  final VoidCallback onTap;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = LodgingColors.of(context);
-    final t = LodgingType.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: count == null ? label : '$label, $count',
-      excludeSemantics: true,
-      child: FocusRing(
-        radius: Radii.pill,
-        child: Material(
-          color: selected ? c.marineTint : c.white,
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: selected ? c.marine : c.line,
-              width: selected ? Sizes.borderStrong : Sizes.borderThin,
-            ),
-          ),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: Container(
-              height: Sizes.targetCompact,
-              padding: const EdgeInsets.symmetric(horizontal: Space.x12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: t.secondary.copyWith(
-                      color: selected ? c.marine : c.ink,
-                    ),
-                  ),
-                  if (count != null) ...[
-                    const SizedBox(width: Space.x6),
-                    Text(
-                      '$count',
-                      style: t.moneySmall.copyWith(
-                        color: selected ? c.marine : c.inkSoft,
-                      ),
-                    ),
-                  ],
-                  ?trailing,
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// "Category ▾": the last chip; its menu (the Setup ▾ style) narrows the
 /// board to one category, each row with its colour.
 class _CategoryChip extends StatelessWidget {
@@ -793,7 +722,7 @@ class _CategoryChip extends StatelessWidget {
     final names = categories.entries.toList()
       ..sort((a, b) => a.value.$1.compareTo(b.value.$1));
     return Builder(
-      builder: (context) => _FilterChip(
+      builder: (context) => FilterPill(
         key: const ValueKey('board.category'),
         label: current?.$1 ?? 'Category',
         count: null,

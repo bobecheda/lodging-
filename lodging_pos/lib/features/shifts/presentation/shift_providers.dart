@@ -11,6 +11,7 @@ import '../../../core/sync/sync_providers.dart';
 import '../data/cash_reviews_repository.dart';
 import '../data/drawer_repository.dart';
 import '../data/shift_repository.dart';
+import '../domain/cash_page.dart';
 import '../domain/cash_review.dart';
 import '../domain/drawer.dart';
 import '../domain/shift.dart';
@@ -74,20 +75,77 @@ CashReviewsRepository cashReviewsRepository(Ref ref) => CashReviewsRepository(
   cloud: ref.watch(cloudWritesProvider),
 );
 
-/// One review target as the Cash screen shows it: what the rules need and
-/// its decision, if any. Read again when the chain changes.
+/// A To review card: the item and, if this user can't decide it, why
+/// (`reviewBlocker`).
+typedef ReviewCardData = ({ReviewItem item, String? blocker});
+
+/// What the Cash page shows (v2 PR 7a): the chain, every decision and the
+/// cards to review. Empty for anyone without `viewShiftTotals`.
+final class CashPageData {
+  const CashPageData({
+    required this.chain,
+    required this.decisions,
+    required this.reviews,
+  });
+
+  static const empty = CashPageData(chain: [], decisions: {}, reviews: []);
+
+  /// Newest first.
+  final List<ChainEntry> chain;
+
+  /// By `target_type:target_id`.
+  final Map<String, ReviewInfo> decisions;
+
+  /// Undecided, oldest first.
+  final List<ReviewCardData> reviews;
+
+  /// [entry]'s decision, if it has one.
+  ReviewInfo? decisionOf(ChainEntry entry) => switch (entry) {
+    ShiftClosedEntry(:final shiftId) =>
+      decisions['${ReviewTargetKind.shift.code}:$shiftId'],
+    DrawerCountEntry(:final record) =>
+      decisions['${ReviewTargetKind.drawerEvent.code}:${record.id}'],
+    _ => null,
+  };
+}
+
+/// The Cash page's data, again whenever the chain (or a decision) changes.
 @riverpod
-Future<(ReviewTarget?, ReviewInfo?)> reviewPanel(
-  Ref ref,
-  ReviewTargetKind kind,
-  String id,
-) async {
-  ref.watch(drawerChainProvider);
+Future<CashPageData> cashPage(Ref ref) async {
+  final user = ref.watch(sessionProvider);
+  final chain = await ref.watch(drawerChainProvider.future);
+  if (user == null || !can(user, Permission.viewShiftTotals)) {
+    return CashPageData.empty;
+  }
   final repo = ref.watch(cashReviewsRepositoryProvider);
-  return (
-    await repo.target(kind, id),
-    (await repo.decisions())['${kind.code}:$id'],
+  final decisions = await repo.decisions();
+  final targets = await repo.reviewTargets();
+  return CashPageData(
+    chain: chain,
+    decisions: decisions,
+    reviews: [
+      for (final item in reviewItems(chain, decided: decisions.keys.toSet()))
+        (
+          item: item,
+          blocker: switch (targets[item.key]) {
+            final t? => reviewBlocker(t, user),
+            null => 'Nothing to review here.',
+          },
+        ),
+    ],
   );
+}
+
+/// The shift open on this desk, for the On shift card; null when none and
+/// for anyone without `viewShiftTotals`.
+@riverpod
+Future<OnShift?> onShift(Ref ref) async {
+  final user = ref.watch(sessionProvider);
+  if (user == null || !can(user, Permission.viewShiftTotals)) return null;
+  // Read again whenever the chain or this desk's shift changes.
+  ref.watch(drawerChainProvider);
+  ref.watch(currentShiftProvider);
+  return ref.watch(shiftRepositoryProvider).onShift(user);
 }
 
 /// Whether the drawer has been counted at least once (the starting cash).
@@ -132,11 +190,6 @@ Stream<int> cashReviewsToDecide(Ref ref) {
   }
   return ref.watch(cashReviewsRepositoryProvider).watchAwaitingDecisionBy(user);
 }
-
-/// The supervisor's list of shifts (FD-11), watched.
-@riverpod
-Stream<List<ShiftSummary>> shiftList(Ref ref) =>
-    ref.watch(shiftRepositoryProvider).watchShifts();
 
 /// An open shift by id, for closing someone else's (FD-11).
 @riverpod

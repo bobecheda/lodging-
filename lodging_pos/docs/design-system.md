@@ -17,7 +17,8 @@ matching section of design.md is marked superseded.
 | 4 | `story/ui-4-category-colours` | `bed_categories.colour`, swatch menu in Prices |
 | 5 | `story/ui-5-bed-board` (+ `ui-5b-bed-board-fixes`) | Now strip, chips, room cards, v2 tiles; the fixes: Now strip as a summary, no board search, top bar labels never cut |
 | 6 | `story/ui-6-check-in` | Check-in restyle, summary card, confirm line |
-| 7 | `story/ui-7-cash` | Cash (takes over Shifts), close shift |
+| 7a | `story/ui-7a-cash` | Cash takes over Shifts: hero, On shift, To review, History; `/shifts` redirects to `/cash` |
+| 7b | `story/ui-7b-cash-flows` | The focused flows: Count drawer, Collect cash, Starting cash (co-signed), Close shift, Open shift |
 | 8 | `story/ui-8-receipts-voids` | Receipts, void on receipt (the bed panel's Void stay came with PR 5), Voids removed |
 | 9 | `story/ui-9-owner-phone` | Phone Today (with Drawer should hold), Money, Beds, Prices, More |
 | — | `story/ui-floating-nav` | The floating top bar (asked 28 Nov) |
@@ -161,6 +162,8 @@ constants (`standard`, `instant`) picked by reduced motion, not a
 | Menu (Setup ▾, 768 menu) | Fade + 4 px drop | open 150 ms ease-out, close 120 ms ease-in |
 | Bed panel (dialog) | Slides in from the right; scrim fades | 220 ms ease-out; scrim 150 ms |
 | Counts and badges | Cross-fade | 150 ms |
+| A banner appearing, a decided review card leaving (PR 7) | Fade (`fade`) | 150 ms |
+| A History row expanding inline (PR 7) | Size (`expand`); other rows move only by its height | 200 ms ease-out |
 
 **Rules:**
 - Only opacity and transform animate.
@@ -246,9 +249,9 @@ The full sentence ("Online · synced 2 min ago") stays in the drawer and the Clo
 - Foot (above a 1 px line): the full sync sentence, the avatar, name and shift or role, the user menu's rows, then a full-width "Lock screen".
 - It slides in (220 ms) and out (200 ms) as the scrim fades (150 ms). It closes on X, the scrim, Escape or choosing a page; focus stays inside while it's open and returns to the menu button.
 
-**Groups:** rarely used pages sit under a tab with a menu (`NavGroup`). Future pages (reports, expenses, stock) join a group once a role passes about 6 tabs. **More ▾** (Shifts, Voids) is temporary, for the supervisor and the owner, and goes in PR 8.
+**Groups:** rarely used pages sit under a tab with a menu (`NavGroup`). Future pages (reports, expenses, stock) join a group once a role passes about 6 tabs. **More ▾** (Voids only since PR 7a, when Cash took over Shifts) is temporary, for the supervisor and the owner, and goes in PR 8.
 
-**Focused flows** (close shift, sign-in, change password, first run) have no navigation and sit outside the shell (`FocusedFlow`). Close shift has its own way back: "Back to beds", or "Back to Shifts" when closing someone else's shift.
+**Focused flows** (close shift, sign-in, change password, first run) have no navigation and sit outside the shell (`FocusedFlow`). Close shift has its own way back: "Back to beds", or "Back to Cash" when closing someone else's shift.
 
 **Keyboard focus:** a 2 px marine ring, 2 px outside the control (`FocusRing`), shown only for the keyboard. In PR 3 it is on the tabs, Lock, the user and menu buttons, the menus and drawer rows, the status pills, `AppButton` and `SegmentedChoice`; each screen's own controls get it when the screen is restyled.
 
@@ -263,8 +266,8 @@ The full sentence ("Online · synced 2 min ago") stays in the drawer and the Clo
 | Role | Desk tabs (home first) | Built in |
 |---|---|---|
 | Receptionist | Beds, Receipts, Guests, Refunds | PR 3 |
-| Supervisor | Beds, Receipts, Guests, Refunds, Cash, More ▾ (Shifts, Voids), Setup ▾ (Rooms & beds, Prices & settings, Staff) | PR 3; More ▾ goes in PR 8 |
-| Owner | Today, Cash, Prices, Staff, More ▾ (Shifts, Voids); Receipts (view and void; no printing) comes in PR 8 | PR 3; Receipts in PR 8 |
+| Supervisor | Beds, Receipts, Guests, Refunds, Cash, More ▾ (Voids), Setup ▾ (Rooms & beds, Prices & settings, Staff) | PR 3; More ▾ goes in PR 8 |
+| Owner | Today, Cash, Prices, Staff, More ▾ (Voids); Receipts (view and void; no printing) comes in PR 8 | PR 3; Receipts in PR 8 |
 
 **Removed as destinations:**
 - Shifts, merged into Cash (PR 7). Cash takes its open shifts with Close, its needs-review rows and its voided-after-close marks.
@@ -289,8 +292,8 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
   - Side by side, the same height, in a window 1024 wide or more; stacked below. The room grid's first row is always on the first screen (layout tests with 26 overstays and 26 beds to clean, at text scale 1, 1.25 and 1.5).
   - "Due out" is dropped.
 - **Menus**: white card, 1 px line border, soft shadow (alpha ≤ 0.08), 44 px rows, hovered row marine-tint.
-- **Buttons**: Primary (marine), Secondary (white, field border), Danger, per `v2/Button`.
-- **Fields and filter chips**: per `v2/Field` and `v2/Filter chip`.
+- **Buttons**: Primary (marine), Secondary (white, field border), Danger, per `v2/Button`. On the marine hero only (Cash): Inverse (white fill, marine text) and Inverse outline (white outline and text) (`AppButton.inverse`, `AppButton.inverseOutline`).
+- **Fields and filter chips**: per `v2/Field` and `v2/Filter chip` (`FilterPill`, `lib/app/widgets/filter_pill.dart`: the bed board's filters and Cash's History).
 - **Icons**: per `v2/Icon/*`. They are 24 px line icons.
 
 ## Screens (each built in its PR)
@@ -300,7 +303,7 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 | Bed board (PR 5) | Desk · Bed board — top nav (receptionist), — 1024 wide, — 768 wide | See below |
 | Check-in (PR 6) | Desk · Check-in (full), Check-in · variants | See below |
 | Close shift (PR 7) | Desk · Close shift — count / — second count | Blind; one large cash field; a mismatch shows no amount |
-| Cash (PR 7) | Desk · Cash — top nav (supervisor), …, Setup open | Marine drawer hero (should hold, last check, last collection, Collect cash, Count drawer); To review; History; plus what Shifts did |
+| Cash (PR 7a) | Desk · Cash — top nav (supervisor), …, Setup open | See below |
 | Receipts (PR 8) | Desk · Receipts (receptionist) | See below |
 | Owner Today, phone (PR 9) | Phone · Owner Today | See below |
 
@@ -331,6 +334,14 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 - After saving (not redesigned): "Checked in" with the receipt and Print, Back to bed board, Check in another guest. No print dialog opens by itself.
 - Gone: the step pills, the "← Bed board" link (Cancel), the check-in / check-out-by box, "The bed becomes Occupied only after this is saved.", "Still to choose: …" (now the grey confirm line), the M-Pesa helper text.
 
+**Cash (PR 7a, brief "Cash (PR 7)"; as built):**
+- No page title or explanation line. At 1280 and wider: a 400 px column (the hero, then On shift) and the rest (To review, then History). Narrower: To review, the hero, On shift, History in one column. The page scrolls as one.
+- Hero (marine): "Drawer should hold" and the amount (Money hero), "Last check · Mon 23 Nov 14:10 · Mary" and "Last collection · Mon 23 Nov · KES 18,000 taken" when there are any; Count drawer (Inverse) and Collect cash (Inverse outline) for those with the permission; the buttons sit beside the amount from 900 px of card, else under it. Before the first count: "Not counted yet" and only "Count the starting cash", which opens the starting-cash card under the hero (PR 7b makes it a focused flow with the receptionist's co-sign).
+- On shift: avatar, name, "since Wed 18 Nov 08:00", Float · Cash taken · M-Pesa (Money small); "Close this shift" for `closeOtherShifts` on someone else's shift (never the owner, never your own); "No shift open" when none.
+- To review (only when there is one): the title with a butter count, then one card per undecided close or count, oldest first, with a 4 px butter left edge: the head ("Shift close · Akinyi", "Drawer check · Mary, Akinyi present", "Collection · …") and when; Expected, Counted, First count and the gap in red text; "2 voided after close · now Short KES 700"; the reason; "closed by Mary". Approve and Reject (the "Reject this?" dialog: a reason, at most 200 characters, "The owner sees it."). Someone who can't decide gets one Meta line instead ("You’re named in this — someone else decides." · "A supervisor is named in this — the owner decides." · "The owner decides the owner’s own counts."). A connected desk that is offline disables both and says "Needs internet"; a desk without the cloud decides locally. A refusal (decided on the phone first, say) shows in red on the card, which is read again. A decided card fades out.
+- History: chips All · Shift closes · Checks · Collections · Needs review (starting cash and openings under All only; a break under Needs review too). Rows at least 56 px: a 32 px icon circle (red tint for a break or a missed close), the title, "date · who" with the flags (butter "Needs review" until decided, "Matched on recount", "Approved by Mary" or red "Rejected by Mary: …"), the result on the right (green "Exact", red "Short KES 200", "KES 18,000 taken", or a red "Break" pill). Tapping a row with detail expands it inline (tap again or Esc collapses): starting cash (counted by, present); a break (float and what the drawer should hold); a close (Expected, Counted, First count → recount, M-Pesa, Cash taken, Reason, Closed by, Voided after close); a check (present, counted, expected, first count, reason); a collection (present, counted, expected, gap, left in the drawer). 30 rows, then "Show older" adds 30 (keyset on the chain's order, `domain/cash_page.dart`). "Nothing yet. The chain starts with the starting cash." when empty; "Nothing yet." when a chip has nothing; "The drawer couldn’t be loaded." with Try again.
+- Shifts is gone: `/shifts` redirects to `/cash`; More ▾ holds Voids only.
+
 **Receipts:**
 - Search by receipt number or phone.
 - A table: receipt, guest, bed, method, amount, time, Print copy.
@@ -352,3 +363,5 @@ Not designed yet:
 
 - The "Due out by 10:00" card and its rule. Occupied tiles still show the guest and paid-until.
 - The receptionist's monthly takings PDF (FD-12): it breaks the blind count.
+- The Cash page title and its explanation line ("The drawer's running ledger…"), 29 Nov 2026; the chain is explained in training.
+- The Shifts page and More ▾ → Shifts: Cash took over (PR 7a), 29 Nov 2026.

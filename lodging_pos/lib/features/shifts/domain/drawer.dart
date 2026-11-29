@@ -19,6 +19,7 @@ import '../../../core/money/kes.dart';
 import 'shift_close.dart' as close;
 import 'shift_close.dart'
     show closeReasonError, countError, countMatches, countAgainMessage;
+import 'shift_rules.dart' show VoidedAfterClose;
 
 enum AnchorKind { start, close, check, collect }
 
@@ -193,6 +194,10 @@ final class ChainShift {
     this.counted,
     this.needsReview = false,
     this.note,
+    this.closedByName,
+    this.expectedPaybill,
+    this.cashTaken,
+    this.voided = const VoidedAfterClose(cash: 0, paybill: 0),
   });
 
   final String id;
@@ -207,6 +212,18 @@ final class ChainShift {
   final int? counted;
   final bool needsReview;
   final String? note;
+
+  /// Who closed it (full name).
+  final String? closedByName;
+
+  /// Net M-Pesa, as stored at the close.
+  final int? expectedPaybill;
+
+  /// Net cash taken in the shift (payments less cash refunds paid out).
+  final int? cashTaken;
+
+  /// Its payments voided after it closed (BR-11).
+  final VoidedAfterClose voided;
 }
 
 /// The starting cash, as counted by the supervisor or owner.
@@ -216,6 +233,7 @@ final class DrawerStartRecord {
     required this.at,
     required this.counted,
     required this.by,
+    this.present,
   });
 
   final String id;
@@ -224,6 +242,10 @@ final class DrawerStartRecord {
 
   /// The counter's full name.
   final String by;
+
+  /// The receptionist who co-signed it (from its `drawer.start` audit
+  /// entry, PR 7b), if any.
+  final String? present;
 }
 
 /// A drawer check or collection as the chain reads it.
@@ -265,13 +287,54 @@ sealed class ChainEntry {
   final DateTime at;
   String get title;
   String get detail;
+
+  /// Unique in the chain: `start.<id>`, `open.<shift>`, `close.<shift>`,
+  /// `check.<id>`, `collect.<id>`.
+  String get key;
+
+  /// At the same moment, a close comes after its opening and the starting
+  /// cash before the first opening.
+  int get rank => switch (this) {
+    DrawerStarted() => 0,
+    ShiftOpenedEntry() => 1,
+    DrawerCountEntry() => 2,
+    ShiftClosedEntry() => 3,
+  };
+}
+
+/// The chain's order, newest first: by time, then [ChainEntry.rank], then
+/// [ChainEntry.key], so every entry has one place (History's keyset paging
+/// relies on it).
+int compareChain(ChainEntry a, ChainEntry b) =>
+    compareChainKeys((a.at, a.rank, a.key), (b.at, b.rank, b.key));
+
+/// [compareChain] on an entry's (time, rank, key).
+int compareChainKeys((DateTime, int, String) a, (DateTime, int, String) b) {
+  final byTime = b.$1.compareTo(a.$1);
+  if (byTime != 0) return byTime;
+  final byRank = b.$2 - a.$2;
+  if (byRank != 0) return byRank;
+  return b.$3.compareTo(a.$3);
 }
 
 final class DrawerStarted extends ChainEntry {
-  const DrawerStarted(super.at, {required this.counted, required this.by});
+  const DrawerStarted(
+    super.at, {
+    required this.counted,
+    required this.by,
+    this.id = '',
+    this.present,
+  });
 
+  final String id;
   final int counted;
   final String by;
+
+  /// The co-signing receptionist's full name, if any.
+  final String? present;
+
+  @override
+  String get key => 'start.$id';
 
   @override
   String get title => 'Starting cash counted';
@@ -299,6 +362,9 @@ final class ShiftOpenedEntry extends ChainEntry {
   bool get isBreak => anchorBalance != float;
 
   @override
+  String get key => 'open.$shiftId';
+
+  @override
   String get title => '$userName opened a shift';
 
   @override
@@ -320,6 +386,10 @@ final class ShiftClosedEntry extends ChainEntry {
     required this.counted,
     required this.needsReview,
     this.note,
+    this.closedByName,
+    this.paybill,
+    this.cashTaken,
+    this.voided = const VoidedAfterClose(cash: 0, paybill: 0),
   });
 
   final String shiftId;
@@ -330,8 +400,21 @@ final class ShiftClosedEntry extends ChainEntry {
   final bool needsReview;
   final String? note;
 
+  /// Who closed it (full name); the shift's own user, or someone else.
+  final String? closedByName;
+
+  /// Net M-Pesa and net cash taken in the shift.
+  final int? paybill;
+  final int? cashTaken;
+
+  /// Its payments voided after it closed; the figures above never change.
+  final VoidedAfterClose voided;
+
   /// Counted − expected: negative is short.
   int get gap => counted - expected;
+
+  @override
+  String get key => 'close.$shiftId';
 
   bool get matchedOnRecount => close.matchedOnRecount(
     firstCount: firstCount,
@@ -358,6 +441,9 @@ sealed class DrawerCountEntry extends ChainEntry {
   int get gap => record.counted - record.expected;
   bool get needsReview => record.needsReview;
   String? get note => record.note;
+
+  @override
+  String get key => '${record.kind.code}.${record.id}';
   bool get matchedOnRecount => close.matchedOnRecount(
     firstCount: record.firstCount,
     counted: record.counted,
@@ -476,7 +562,14 @@ List<ChainEntry> drawerChain({
         ),
   ];
   final entries = <ChainEntry>[
-    for (final s in starts) DrawerStarted(s.at, counted: s.counted, by: s.by),
+    for (final s in starts)
+      DrawerStarted(
+        s.at,
+        id: s.id,
+        counted: s.counted,
+        by: s.by,
+        present: s.present,
+      ),
     for (final c in counts)
       c.kind == DrawerCountKind.check ? DrawerChecked(c) : CashCollected(c),
     for (final s in shifts) ...[
@@ -500,20 +593,12 @@ List<ChainEntry> drawerChain({
           counted: s.counted!,
           needsReview: s.needsReview,
           note: s.note,
+          closedByName: s.closedByName,
+          paybill: s.expectedPaybill,
+          cashTaken: s.cashTaken,
+          voided: s.voided,
         ),
     ],
   ];
-  // Newest first; at the same moment a close comes after its opening and
-  // the starting cash before the first opening.
-  int rank(ChainEntry e) => switch (e) {
-    DrawerStarted() => 0,
-    ShiftOpenedEntry() => 1,
-    DrawerCountEntry() => 2,
-    ShiftClosedEntry() => 3,
-  };
-  entries.sort((a, b) {
-    final byTime = b.at.compareTo(a.at);
-    return byTime != 0 ? byTime : rank(b) - rank(a);
-  });
-  return entries;
+  return entries..sort(compareChain);
 }

@@ -274,100 +274,91 @@ final class CashReviewsRepositoryProvider
 String _$cashReviewsRepositoryHash() =>
     r'a6e063f7e119d4e9e5fee6ffae669f2145fe30ec';
 
-/// One review target as the Cash screen shows it: what the rules need and
-/// its decision, if any. Read again when the chain changes.
+/// The Cash page's data, again whenever the chain (or a decision) changes.
 
-@ProviderFor(reviewPanel)
-final reviewPanelProvider = ReviewPanelFamily._();
+@ProviderFor(cashPage)
+final cashPageProvider = CashPageProvider._();
 
-/// One review target as the Cash screen shows it: what the rules need and
-/// its decision, if any. Read again when the chain changes.
+/// The Cash page's data, again whenever the chain (or a decision) changes.
 
-final class ReviewPanelProvider
+final class CashPageProvider
     extends
         $FunctionalProvider<
-          AsyncValue<(ReviewTarget?, ReviewInfo?)>,
-          (ReviewTarget?, ReviewInfo?),
-          FutureOr<(ReviewTarget?, ReviewInfo?)>
+          AsyncValue<CashPageData>,
+          CashPageData,
+          FutureOr<CashPageData>
         >
-    with
-        $FutureModifier<(ReviewTarget?, ReviewInfo?)>,
-        $FutureProvider<(ReviewTarget?, ReviewInfo?)> {
-  /// One review target as the Cash screen shows it: what the rules need and
-  /// its decision, if any. Read again when the chain changes.
-  ReviewPanelProvider._({
-    required ReviewPanelFamily super.from,
-    required (ReviewTargetKind, String) super.argument,
-  }) : super(
-         retry: null,
-         name: r'reviewPanelProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
+    with $FutureModifier<CashPageData>, $FutureProvider<CashPageData> {
+  /// The Cash page's data, again whenever the chain (or a decision) changes.
+  CashPageProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'cashPageProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
-  String debugGetCreateSourceHash() => _$reviewPanelHash();
-
-  @override
-  String toString() {
-    return r'reviewPanelProvider'
-        ''
-        '$argument';
-  }
+  String debugGetCreateSourceHash() => _$cashPageHash();
 
   @$internal
   @override
-  $FutureProviderElement<(ReviewTarget?, ReviewInfo?)> $createElement(
+  $FutureProviderElement<CashPageData> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<(ReviewTarget?, ReviewInfo?)> create(Ref ref) {
-    final argument = this.argument as (ReviewTargetKind, String);
-    return reviewPanel(ref, argument.$1, argument.$2);
-  }
-
-  @override
-  bool operator ==(Object other) {
-    return other is ReviewPanelProvider && other.argument == argument;
-  }
-
-  @override
-  int get hashCode {
-    return argument.hashCode;
+  FutureOr<CashPageData> create(Ref ref) {
+    return cashPage(ref);
   }
 }
 
-String _$reviewPanelHash() => r'3b3db3f1db02c83c6667034e50953bf867996d83';
+String _$cashPageHash() => r'fe23ba7741be5f6aec69c9078c0dea25d3fc380e';
 
-/// One review target as the Cash screen shows it: what the rules need and
-/// its decision, if any. Read again when the chain changes.
+/// The shift open on this desk, for the On shift card; null when none and
+/// for anyone without `viewShiftTotals`.
 
-final class ReviewPanelFamily extends $Family
-    with
-        $FunctionalFamilyOverride<
-          FutureOr<(ReviewTarget?, ReviewInfo?)>,
-          (ReviewTargetKind, String)
-        > {
-  ReviewPanelFamily._()
+@ProviderFor(onShift)
+final onShiftProvider = OnShiftProvider._();
+
+/// The shift open on this desk, for the On shift card; null when none and
+/// for anyone without `viewShiftTotals`.
+
+final class OnShiftProvider
+    extends
+        $FunctionalProvider<AsyncValue<OnShift?>, OnShift?, FutureOr<OnShift?>>
+    with $FutureModifier<OnShift?>, $FutureProvider<OnShift?> {
+  /// The shift open on this desk, for the On shift card; null when none and
+  /// for anyone without `viewShiftTotals`.
+  OnShiftProvider._()
     : super(
+        from: null,
+        argument: null,
         retry: null,
-        name: r'reviewPanelProvider',
+        name: r'onShiftProvider',
+        isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
-        isAutoDispose: true,
       );
 
-  /// One review target as the Cash screen shows it: what the rules need and
-  /// its decision, if any. Read again when the chain changes.
+  @override
+  String debugGetCreateSourceHash() => _$onShiftHash();
 
-  ReviewPanelProvider call(ReviewTargetKind kind, String id) =>
-      ReviewPanelProvider._(argument: (kind, id), from: this);
+  @$internal
+  @override
+  $FutureProviderElement<OnShift?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
 
   @override
-  String toString() => r'reviewPanelProvider';
+  FutureOr<OnShift?> create(Ref ref) {
+    return onShift(ref);
+  }
 }
+
+String _$onShiftHash() => r'4a1ebb17f13aff6b00c35cada4d33518f3e45842';
 
 /// Whether the drawer has been counted at least once (the starting cash).
 
@@ -621,52 +612,6 @@ final class CashReviewsToDecideProvider
 
 String _$cashReviewsToDecideHash() =>
     r'5d82b66f089cf4fe4d4ae97729b562478172e13b';
-
-/// The supervisor's list of shifts (FD-11), watched.
-
-@ProviderFor(shiftList)
-final shiftListProvider = ShiftListProvider._();
-
-/// The supervisor's list of shifts (FD-11), watched.
-
-final class ShiftListProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<ShiftSummary>>,
-          List<ShiftSummary>,
-          Stream<List<ShiftSummary>>
-        >
-    with
-        $FutureModifier<List<ShiftSummary>>,
-        $StreamProvider<List<ShiftSummary>> {
-  /// The supervisor's list of shifts (FD-11), watched.
-  ShiftListProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'shiftListProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$shiftListHash();
-
-  @$internal
-  @override
-  $StreamProviderElement<List<ShiftSummary>> $createElement(
-    $ProviderPointer pointer,
-  ) => $StreamProviderElement(pointer);
-
-  @override
-  Stream<List<ShiftSummary>> create(Ref ref) {
-    return shiftList(ref);
-  }
-}
-
-String _$shiftListHash() => r'84f439c2c423d2f1a49accf295a6e18ca1f9d104';
 
 /// An open shift by id, for closing someone else's (FD-11).
 
