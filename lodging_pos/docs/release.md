@@ -139,7 +139,7 @@ Per Windows user, in `%APPDATA%\com.lodging\lodging_pos\` (e.g. `C:\Users\Recept
 2. Windows date, time and time zone (Nairobi, UTC+3) are right and set automatically.
 3. First run: "Create the owner's account", then the lodging's setup; sign in as the supervisor and add rooms, beds and receptionists.
 4. A receptionist opens a shift, checks a guest in, takes a payment, prints the receipt (the printer is set up in Windows first), and closes the shift.
-5. Backups: "Back up now" on the Backups card, then check `%APPDATA%\com.lodging\lodging_pos\backups` has today's file; set the second backup folder if a USB drive is used.
+5. Backups: "Back up now" on the Backups card, then check `%APPDATA%\com.lodging\lodging_pos\backups` has today's file; set the second backup folder only on a second fixed disk, never a removable drive (`docs/go-live.md`, "Database files").
 6. Unplug the network: everything above still works.
 7. **Connecting to the cloud:** only one desk per lodging connects, with a fresh install code. A second test PC must **not** connect to the cloud project the main desk uses: its first run created a different owner (the project has one owner and refuses another), and a database copied from another desk would carry that desk's device id. Test a second PC offline, or against a project of its own.
 

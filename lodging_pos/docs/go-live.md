@@ -152,7 +152,11 @@ flutter build windows --release --dart-define-from-file=secrets.prod.json --dart
 - [ ] Copy the whole `build\windows\x64\runner\Release` folder to a USB drive as `UB40-Desk-1.1`, and `vc_redist.x64.exe` (Microsoft) next to it. **The USB drive only carries the build to UB40;** nobody runs the desk from it.
 - [ ] Don't run the USB copy on this PC: it would open this PC's own desk data (story/desk-db-guards warns about a removable drive; this is how the 23 Nov 2026 incident started). Check the build on this PC from `build\windows\x64\runner\Release` instead, and close it.
 
-**Database files.** At UB40, nobody but Bobe copies, moves or restores a database file, and only after the app's own checks say it's safe. No copies on USB.
+**Database files.** At UB40, nobody but Bobe copies, moves or restores a database file, and only after the app's own checks say it's safe. No copies on USB:
+- **No manual copies:** nobody copies the database or a backup onto a USB stick or any other removable drive.
+- **The desk never runs from a stick** (below).
+- **The second backup folder:** the app's own second folder (Backups card) is allowed, but never on a removable drive at UB40. Backups hold guests' names, phones and ID numbers, which must not leave on a loose stick. Use a second fixed disk in the UB40 PC, or leave it unset.
+- **The off-site copy is the cloud.** A dead or stolen PC is recovered from the cloud, not from a stick (`docs/backup-restore.md`).
 
 **One install, from the tag.** UB40 has exactly one copy of the desk app: `C:\UB40\Desk`, built from the release tag. No desk copies on USB drives, Desktops or old folders at UB40; a desk started from a removable drive or another folder shows a warning only the supervisor or owner can pass (`docs/backup-restore.md`, "Startup checks"), and an older build than the one that last opened the database is refused. Old builds made before story/desk-db-guards (`v1.0-golive`, `v0.9-demo`, the `D:\Release` copy) have none of these guards: delete them wherever they are.
 
@@ -185,8 +189,8 @@ First run:
 - [ ] **The starting cash, before the first shift:** the owner or supervisor counts all the cash actually in the drawer on the day, then Cash → **Starting cash** → enter the count → Save (`drawer.start`). Every float follows from it: no shift opens until it's saved, and the receptionist never types a float. It can be saved once; if the count was wrong, note it and correct it with the first drawer check (Story B2).
 - [ ] Supervisor → Rooms: rooms and beds (A/B, category for each).
 - [ ] Owner → Prices: the four categories' prices per night (VIP, Deluxe, Comfort, Normal; cloud-first, needs the internet).
-- [ ] Supervisor → Settings: lodging details for receipts, grace minutes, idle lock, second backup folder (USB drive) if used.
-- [ ] Backups card → "Back up now". **Where the first backup is saved:** on the UB40 PC in `%APPDATA%\com.lodging\lodging_pos\backups` (the desk's Windows user), and in the second backup folder if set, on a USB drive that **stays at UB40 and is kept by the owner** (or someone they name). The developer does not take a copy away: it holds guests' personal data. Check today's file is in both places.
+- [ ] Supervisor → Settings: lodging details for receipts, grace minutes, idle lock, second backup folder only if a second fixed disk is used (never a removable drive, see "Database files").
+- [ ] Backups card → "Back up now". **Where the first backup is saved:** on the UB40 PC in `%APPDATA%\com.lodging\lodging_pos\backups` (the desk's Windows user), and in the second backup folder if one is set (a second fixed disk in the UB40 PC, never a removable drive). The developer does not take a copy away: it holds guests' personal data. Check today's file is in both places.
 
 ## 5. Smoke test (desk + owner's phone side by side)
 
