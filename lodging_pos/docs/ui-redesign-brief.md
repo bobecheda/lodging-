@@ -22,7 +22,7 @@ Prototype flows on that page: "Receptionist" (Bed board ↔ Receipts tabs; New c
 14. Redesign never removes function: anything a screen does today that a design doesn't show is kept and restyled, unless this brief lists it under Dropped.
 
 ## Desk navigation: light top bar (decided 11–12 Nov 2026; colour decided by the owner 12 Nov)
-- 64 px white bar with a 1 px line border at the bottom.
+- Floating bar (asked by Bobe 28 Nov, PR #49): 12 px clear of the window's top and sides, 64 px tall, white, radius 16, a 1 px line border all round and a soft shadow (ink 6%, 16 blur, 4 down; the one shadow allowed outside menus and overlays). The page starts under it; it never moves. Tabs 8 px apart; 16 px either side of the divider before the user. Tabs fold into the drawer at the same widths as before. No Check in button in the bar (tried and removed in #49).
 - Left: the UB40 wordmark (Pirata One, marine, ~22 px tall; a logo, exempt from the 3-weight rule) + subtitle in Meta 12/500 muted showing the signed-in ROLE: "Front desk" (receptionist), "Supervisor", "Owner". Same in the drawer head.
 - Tabs: a 44 px tall pill (radius 8) centred in the 64 px bar; icon 18 + label Secondary medium 14/500, padding 12, gap 8. Default = ink-soft text, muted icon; active = marine text and icon, plus a 3 px marine indicator at the bottom edge of the bar under the tab (the indicator slides between tabs). Count badges in butter.
 - Icons: Lucide (the Figma v2/Icon set is Lucide), from a bundled icon-font package that works offline.
