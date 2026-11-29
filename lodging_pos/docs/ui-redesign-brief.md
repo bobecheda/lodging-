@@ -95,10 +95,10 @@ Reduced motion fallback: if Windows "Show animations" doesn't reach Flutter, add
 ## Bed board — fixes after the first build (decided 25 Nov 2026; overrides earlier bed-board text)
 Problem seen on the real build: with 11 overstays and 14 beds to clean, the Now strip filled the screen and the room grid was not visible; To clean chips were full-width bars; tab labels were clipped.
 
-Rule: the Now strip is a SUMMARY, never a list. The room grid must start within the first screen at every width. The strip is at most ~25% of the content height.
+Rule: the Now strip is a SUMMARY, never a list. The room grid must start within the first screen at every width.
 - Each card only appears when its count > 0. If both are 0, the strip is gone.
 - Both cards: same height, hug their content, side by side (50/50) at ≥ 1024; stacked below that.
-- Overstay card: head "Overstay 11" (icon circle + count). Up to 3 rows, oldest first. Row = 44 px, tappable, opens that bed's panel (where Extend / Check out live): "A9 A · Bobe" (Body medium) left, how long right in red-text ("32 days", "2 h"). No buttons on the rows. If more than 3: a last link row "+ 8 more · Show all" that turns on the Overstay filter chip (grid shows only overstays).
+- Overstay card: head "Overstay 11" (icon circle + count); if more than 3, the head reads "Overstay 11 · Show all". Up to 3 rows, oldest first. Row = 44 px, tappable, opens that bed's panel (where Extend / Check out live): "A9 A · Bobe" (Body medium) left, how long right in red-text ("32 days", "2 h"). No buttons on the rows. "Show all" in the head turns on the Overstay filter chip (grid shows only overstays). No "+ N more" row.
 - To clean card: head "To clean 14". Bed chips HUG their text (e.g. "A5 A"), 36 px tall, 8 px gaps, wrapping left-to-right, at most 2 lines. A chip opens that bed's panel. If they don't fit in 2 lines, the last chip is "+ 6 more", which turns on the To clean filter.
 - Long overstays: under 24 h show hours ("2 h"); from 24 h show days ("32 days").
 - Filter chips row and the room grid follow directly; the grid is the main content.
