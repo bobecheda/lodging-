@@ -59,7 +59,8 @@ abstract final class Routes {
   static const cash = '/cash';
 
   /// Story B2: a drawer check (`?kind=check`) or a collection
-  /// (`?kind=collect`), with the receptionist present.
+  /// (`?kind=collect`), with the receptionist present; the starting cash
+  /// (`?kind=start`, v2 PR 7b). Focused flows, outside the shell.
   static const drawerCount = '/cash/count';
 
   static String drawerCountFor(String kind) =>

@@ -14,7 +14,6 @@ import '../features/bed_board/presentation/bed_board_screen.dart';
 import '../features/dashboard/presentation/today_screen.dart';
 import '../features/guests/presentation/guests_screen.dart';
 import '../features/receipts/presentation/receipts_screen.dart';
-import '../features/shifts/domain/drawer.dart';
 import '../features/shifts/presentation/cash_screen.dart';
 import '../features/shifts/presentation/drawer_count_screen.dart';
 import '../features/voids/presentation/voids_screen.dart';
@@ -125,14 +124,20 @@ GoRouter router(Ref ref) {
         builder: (_, state) =>
             OpenShiftScreen(returnTo: state.uri.queryParameters['then']),
       ),
-      // Close shift is a focused flow: no navigation (v2 PR 3).
+      // Close shift and the drawer's counts are focused flows: no
+      // navigation, one centred card (v2 PR 3, PR 7b).
       GoRoute(
         path: Routes.closeShift,
-        builder: (_, state) => FocusedFlow(
-          child: CloseShiftScreen(
-            key: ValueKey(state.uri.toString()),
-            shiftId: state.uri.queryParameters['shift'],
-          ),
+        builder: (_, state) => CloseShiftScreen(
+          key: ValueKey(state.uri.toString()),
+          shiftId: state.uri.queryParameters['shift'],
+        ),
+      ),
+      GoRoute(
+        path: Routes.drawerCount,
+        builder: (_, state) => DrawerCountScreen(
+          key: ValueKey(state.uri.toString()),
+          flow: CashFlow.parse(state.uri.queryParameters['kind']),
         ),
       ),
       // Working screens live inside the desk shell (top bar + content).
@@ -203,19 +208,6 @@ GoRouter router(Ref ref) {
           GoRoute(
             path: Routes.cash,
             pageBuilder: (_, state) => deskPage(state, const CashScreen()),
-          ),
-          GoRoute(
-            path: Routes.drawerCount,
-            pageBuilder: (_, state) => deskPage(
-              state,
-              DrawerCountScreen(
-                key: ValueKey(state.uri.toString()),
-                kind: state.uri.queryParameters['kind'] == 'collect'
-                    ? DrawerCountKind.collect
-                    : DrawerCountKind.check,
-              ),
-              kind: PageKind.flow,
-            ),
           ),
           // Cash took over the Shifts page (v2 PR 7a).
           GoRoute(path: Routes.shifts, redirect: (_, _) => Routes.cash),

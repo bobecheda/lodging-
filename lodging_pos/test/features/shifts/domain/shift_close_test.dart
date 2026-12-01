@@ -60,7 +60,7 @@ void main() {
     expect(countError(0), isNull);
     expect(countError(4800), isNull);
     expect(countError(null), 'Enter the cash you counted.');
-    expect(countError(-1), 'The count cannot be negative.');
+    expect(countError(-1), 'The count can’t be negative.');
   });
 
   group('the blind count (FD-11, Story B)', () {
@@ -80,20 +80,29 @@ void main() {
     });
 
     test('what the counter is told: never an amount, never short or over', () {
-      for (final message in [countAgainMessage, reasonNeededMessage]) {
+      for (final message in [
+        countAgainMessage,
+        closeCountAgainMessage,
+        reasonNeededMessage,
+        drawerReasonMessage,
+      ]) {
         expect(message, isNot(matches(RegExp(r'\d'))));
         expect(message.toLowerCase(), isNot(contains('short')));
         expect(message.toLowerCase(), isNot(contains('over')));
         expect(message, isNot(contains('KES')));
       }
+      // The brief's banners (v2 PR 7b).
+      expect(countAgainMessage, 'Doesn’t match. Count all the cash again.');
       expect(
-        countAgainMessage,
-        'Your count doesn’t match. Count the cash again.',
+        closeCountAgainMessage,
+        'Doesn’t match. Count all the cash again. Your first count is kept.',
       );
-      expect(
-        reasonNeededMessage,
-        'Your count still doesn’t match. Say why, then close the shift.',
-      );
+      expect(reasonNeededMessage, 'Still doesn’t match. Say why, then close.');
+      expect(drawerReasonMessage, 'Still doesn’t match. Say why.');
+      // The helper no longer says who reviews it (decision 3).
+      expect(reasonHelper, 'At most 200 characters');
+      expect(reasonCounter(''), '0/200');
+      expect(reasonCounter('  Change  '), '6/200');
     });
 
     test('the reason: required, at most 200 characters, in neutral words', () {

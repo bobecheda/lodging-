@@ -25,6 +25,7 @@ import 'package:lodging_pos/features/guests/data/guests_repository.dart';
 import 'package:lodging_pos/features/receipts/presentation/receipts_providers.dart';
 import 'package:lodging_pos/features/guests/domain/guest.dart';
 import 'package:lodging_pos/features/payments/domain/payment_rules.dart';
+import 'package:lodging_pos/features/shifts/data/drawer_repository.dart';
 import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 import 'package:lodging_pos/features/shifts/domain/shift.dart';
 import 'package:lodging_pos/features/stays/data/check_in_repository.dart';
@@ -179,6 +180,7 @@ class TestEnv {
         ),
       ),
     );
+    _passwords[row.id] = password;
     return UserAccount(
       id: row.id,
       fullName: row.fullName,
@@ -192,11 +194,31 @@ class TestEnv {
   /// The supervisor or owner counts the starting cash (Story B), once,
   /// before the first shift: [counted] whole KES, by [by] (default the
   /// owner from [createFirstSupervisor]).
-  Future<void> startDrawer({int counted = 0, UserAccount? by}) =>
-      ShiftRepository(db, audit).startDrawer(
-        by ?? owner ?? (throw StateError('createFirstSupervisor first')),
-        counted: counted,
-      );
+  /// With an active receptionist, the first one co-signs with her own
+  /// password, as at the desk (v2 PR 7b, decision 5).
+  Future<void> startDrawer({int counted = 0, UserAccount? by}) async {
+    final counter =
+        by ?? owner ?? (throw StateError('createFirstSupervisor first'));
+    final drawer = DrawerRepository(db, audit, hasher, clock);
+    final cosigners = await drawer.startCosigners();
+    final token = cosigners.isEmpty
+        ? null
+        : await drawer.cosign(
+            counter,
+            presentUserId: cosigners.first.id,
+            password: _passwords[cosigners.first.id] ?? 'desk-pass',
+            forStart: true,
+          );
+    await drawer.startDrawer(counter, counted: counted, token: token);
+  }
+
+  /// Each receptionist's password, for [startDrawer]'s co-sign.
+  final _passwords = <String, String>{};
+
+  /// Tells [startDrawer] the password of a receptionist made elsewhere
+  /// (e.g. through StaffRepository).
+  void rememberPassword(String userId, String password) =>
+      _passwords[userId] = password;
 
   /// Counts the starting cash ([counted]) unless the drawer was counted
   /// already. Call it before pumping the app.

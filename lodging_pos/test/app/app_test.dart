@@ -112,7 +112,7 @@ void main() {
     await enterKey(tester, 'password.confirm', 'my-own-pass');
     await tapKey(tester, 'password.submit');
     expect(locationOf(app), Routes.shift);
-    expect(find.text('Good evening, Desk'), findsOneWidget);
+    expect(find.text('Open your shift'), findsOneWidget);
 
     // No check-in or payment screen is reachable without an open shift.
     app.read(routerProvider).go(Routes.home);
@@ -152,11 +152,8 @@ void main() {
     final app = await pumpDeskApp(tester, env);
     await signInAs(tester, 'tom', 'desk-pass');
     expect(locationOf(app), Routes.shift);
-    expect(find.text("Desk's shift must be closed first"), findsOneWidget);
-    expect(
-      find.textContaining('Desk DESK has had a shift open'),
-      findsOneWidget,
-    );
+    expect(find.text('Desk’s shift must be closed first'), findsOneWidget);
+    expect(find.textContaining('Since '), findsOneWidget);
   });
 
   testWidgets(

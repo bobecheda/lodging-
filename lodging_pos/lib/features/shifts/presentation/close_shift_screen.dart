@@ -14,17 +14,20 @@ import '../../../core/clock/nairobi.dart';
 import '../../../core/money/kes.dart';
 import '../../backup/presentation/backup_providers.dart';
 import '../data/shift_repository.dart';
+import '../domain/cash_page.dart' show firstNameOf;
 import '../domain/shift.dart';
 import '../domain/shift_close.dart';
+import 'cash_flow_frame.dart';
 import 'shift_providers.dart';
 
-/// FD-11 "Close shift", blind (Story B): count the cash; a count that
-/// matches closes the shift. One that doesn't says so, with no amount and
-/// no short or over, and asks for one recount; a recount that still doesn't
-/// match asks why, and the shift closes anyway, for review. Each count is
-/// saved before the next is asked for, so leaving and coming back never
-/// gives another try. Only users with `viewShiftTotals` (supervisor, owner)
-/// see any figure, and only once the shift is closed.
+/// FD-11 "Close shift", blind (Story B; v2 PR 7b, brief "Cash (PR 7)"): a
+/// focused flow, one centred card. Count the cash; a count that matches
+/// closes the shift. One that doesn't says so, with no amount and no short
+/// or over, and asks for one recount; a recount that still doesn't match
+/// asks why, and the shift closes anyway, for review. Each count is saved
+/// on the shift before the next is asked for, so leaving and coming back
+/// resumes at the same stage. Only users with `viewShiftTotals` (supervisor,
+/// owner) see any figure, and only once the shift is closed.
 class CloseShiftScreen extends ConsumerStatefulWidget {
   const CloseShiftScreen({super.key, this.shiftId});
 
@@ -127,8 +130,6 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = LodgingType.of(context);
-    final c = LodgingColors.of(context);
     final user = ref.watch(sessionProvider);
     final id = widget.shiftId;
     final AsyncValue<OpenShift?> found = id == null
@@ -137,20 +138,6 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     // Keep the shift being closed on screen after it's closed.
     final shift = _lastShift = found.value ?? _lastShift;
     final seesFigures = user != null && can(user, Permission.viewShiftTotals);
-
-    final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(header: true, child: Text('Close shift', style: t.pageTitle)),
-        if (shift != null)
-          Text(
-            '${shift.userName} · shift since '
-            '${formatDayDateTime(shift.openedAt)}',
-            key: const ValueKey('closeShift.whose'),
-            style: t.secondary.copyWith(color: c.muted),
-          ),
-      ],
-    );
 
     final closed = _closed;
     final Widget body;
@@ -185,35 +172,19 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
       };
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        const SizedBox(height: Space.x20),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.x24),
-                    child: body,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return CashFlowFrame(
+      title: 'Close shift',
+      subtitle: shift == null
+          ? null
+          : '${firstNameOf(shift.userName)} · since '
+                '${formatDayDate(shift.openedAt)} ${formatTime(shift.openedAt)}',
+      child: body,
     );
   }
 
-  /// Close shift is a focused flow with no navigation (v2 PR 3), so it
-  /// has its own way back: to the beds, or to Cash when closing someone
-  /// else's shift.
+  /// Close shift has its own way back: to the beds, or to Cash when closing
+  /// someone else's shift. The stage is saved on the shift, so leaving
+  /// mid-close gives no fresh first count.
   Widget _back() {
     final user = ref.read(sessionProvider);
     final toCash = widget.shiftId != null;
@@ -230,20 +201,15 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (recount) ...[
-          const Note.warning(
-            countAgainMessage,
+          const FlowBanner(
+            closeCountAgainMessage,
             key: ValueKey('closeShift.countAgain'),
           ),
           const SizedBox(height: Space.x16),
+        ] else ...[
+          Text('Count all the cash in the drawer.', style: t.body),
+          const SizedBox(height: Space.x16),
         ],
-        Text(
-          recount
-              ? 'Count all the cash in the drawer once more. Your first '
-                    'count stays on the record.'
-              : 'Count all the cash in the drawer.',
-          style: t.body,
-        ),
-        const SizedBox(height: Space.x16),
         MoneyInput(
           label: 'Cash counted',
           controller: _count,
@@ -253,10 +219,7 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
           errorText: _countError,
           onSubmitted: (_) => _submitCount(shift),
         ),
-        if (_problem != null) ...[
-          const SizedBox(height: Space.x12),
-          Note.error(_problem!, key: const ValueKey('closeShift.problem')),
-        ],
+        ..._problemLine(),
         const SizedBox(height: Space.x20),
         AppButton.primary(
           key: const ValueKey('closeShift.submit'),
@@ -265,10 +228,10 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
           onPressed: () => _submitCount(shift),
         ),
         const SizedBox(height: Space.x8),
-        Text(
+        const FlowMeta(
           'A closed shift can’t be reopened.',
-          textAlign: TextAlign.center,
-          style: t.secondary,
+          key: ValueKey('closeShift.final'),
+          center: true,
         ),
         const SizedBox(height: Space.x16),
         _back(),
@@ -276,47 +239,45 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     );
   }
 
-  Widget _reasonStep(OpenShift shift) {
-    final t = LodgingType.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Note.warning(
-          reasonNeededMessage,
-          key: ValueKey('closeShift.reasonNeeded'),
-        ),
-        const SizedBox(height: Space.x16),
-        LabeledField(
-          label: 'Reason',
-          controller: _reason,
-          fieldKey: const ValueKey('closeShift.reason'),
-          errorText: _reasonError,
-          autofocus: true,
-          helperText:
-              'The supervisor reviews it. At most $closeNoteMax characters.',
-        ),
-        if (_problem != null) ...[
-          const SizedBox(height: Space.x12),
-          Note.error(_problem!, key: const ValueKey('closeShift.problem')),
-        ],
-        const SizedBox(height: Space.x20),
-        AppButton.primary(
-          key: const ValueKey('closeShift.confirm'),
-          label: 'Close shift',
-          busy: _busy,
-          onPressed: () => _submitReason(shift),
-        ),
-        const SizedBox(height: Space.x8),
-        Text(
-          'A closed shift can’t be reopened.',
-          textAlign: TextAlign.center,
-          style: t.secondary,
-        ),
-        const SizedBox(height: Space.x16),
-        _back(),
-      ],
-    );
-  }
+  List<Widget> _problemLine() => [
+    if (_problem case final p?) ...[
+      const SizedBox(height: Space.x12),
+      Note.error(p, key: const ValueKey('closeShift.problem')),
+    ],
+  ];
+
+  Widget _reasonStep(OpenShift shift) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const FlowBanner(
+        reasonNeededMessage,
+        key: ValueKey('closeShift.reasonNeeded'),
+      ),
+      const SizedBox(height: Space.x16),
+      LabeledField(
+        label: 'Reason',
+        controller: _reason,
+        fieldKey: const ValueKey('closeShift.reason'),
+        errorText: _reasonError,
+        autofocus: true,
+        helperText: reasonHelper,
+        counterText: reasonCounter(_reason.text),
+        onChanged: (_) => setState(() {}),
+      ),
+      ..._problemLine(),
+      const SizedBox(height: Space.x20),
+      AppButton.primary(
+        key: const ValueKey('closeShift.confirm'),
+        label: 'Close shift',
+        busy: _busy,
+        onPressed: () => _submitReason(shift),
+      ),
+      const SizedBox(height: Space.x8),
+      const FlowMeta('A closed shift can’t be reopened.', center: true),
+      const SizedBox(height: Space.x16),
+      _back(),
+    ],
+  );
 
   Widget _doneStep(
     CloseFigures f, {
@@ -329,33 +290,42 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
       key: const ValueKey('closeShift.done'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: c.marine, size: 24),
-            const SizedBox(width: Space.x8),
-            Text('Shift closed', style: t.sectionTitle),
-          ],
-        ),
+        const FlowDone('Shift closed'),
         const SizedBox(height: Space.x8),
         Text(
           _needsReview
-              ? 'Your count and your reason are recorded for review.'
+              ? 'Your count and reason are recorded for review.'
               : 'Your count is recorded.',
+          key: const ValueKey('closeShift.recorded'),
           style: t.body.copyWith(color: c.inkSoft),
         ),
         if (seesFigures) ...[
           const SizedBox(height: Space.x16),
-          _Row('Expected cash', formatKes(f.expectedCash)),
-          _Row('Counted', formatKes(f.counted)),
-          if (recountLine(f.firstCount, f.counted) case final line?)
-            Text(line, style: t.secondary.copyWith(color: c.muted)),
-          _Row(
-            'Variance',
-            varianceLabel(f.variance),
-            strong: true,
-            valueKey: 'closeShift.variance',
+          Container(
+            key: const ValueKey('closeShift.figures'),
+            padding: const EdgeInsets.all(Space.x16),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(Radii.control),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Row('Expected', formatKes(f.expectedCash)),
+                _Row('Counted', formatKes(f.counted)),
+                if (recountLine(f.firstCount, f.counted) case final line?)
+                  Text(line, style: t.secondary.copyWith(color: c.muted)),
+                _Row(
+                  'Variance',
+                  varianceLabel(f.variance),
+                  strong: true,
+                  valueKey: 'closeShift.variance',
+                  valueColour: f.variance == 0 ? c.green : c.redText,
+                ),
+                _Row('M-Pesa taken', formatKes(f.expectedPaybill)),
+              ],
+            ),
           ),
-          _Row('M-Pesa taken', formatKes(f.expectedPaybill)),
         ],
         const SizedBox(height: Space.x20),
         if (own)
@@ -376,12 +346,19 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.label, this.value, {this.strong = false, this.valueKey});
+  const _Row(
+    this.label,
+    this.value, {
+    this.strong = false,
+    this.valueKey,
+    this.valueColour,
+  });
 
   final String label;
   final String value;
   final bool strong;
   final String? valueKey;
+  final Color? valueColour;
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +382,7 @@ class _Row extends StatelessWidget {
               final String k => ValueKey<String>(k),
               null => null,
             },
-            style: strong ? t.moneySmall : t.moneySmall,
+            style: t.moneySmall.copyWith(color: valueColour),
           ),
         ],
       ),

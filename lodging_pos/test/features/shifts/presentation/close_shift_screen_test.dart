@@ -95,7 +95,7 @@ void main() {
     await tapKey(tester, 'closeShift.confirm');
     expect(find.byKey(const ValueKey('closeShift.done')), findsOneWidget);
     expect(
-      find.text('Your count and your reason are recorded for review.'),
+      find.text('Your count and reason are recorded for review.'),
       findsOneWidget,
     );
     expectNothingGivenAway(tester);
@@ -134,11 +134,7 @@ void main() {
   ) async {
     await pumpDeskApp(tester, env);
     await signInAs(tester, 'tom', 'desk-pass');
-    expect(
-      text(tester, 'shift.askToClose'),
-      "Ask Desk to sign in and close it, or ask the supervisor to close Desk's "
-      'shift.',
-    );
+    expect(text(tester, 'shift.askToClose'), 'Ask Desk or the supervisor.');
     expect(find.byKey(const ValueKey('shift.closeOther')), findsNothing);
   });
 
@@ -152,7 +148,7 @@ void main() {
       await tapNav(tester, Routes.cash);
       expect(find.byKey(const ValueKey('cash.onShift')), findsOneWidget);
       await tapKey(tester, 'cash.onShift.close');
-      expect(text(tester, 'closeShift.whose'), startsWith('Desk MARY'));
+      expect(text(tester, 'flow.subtitle'), startsWith('Desk · since '));
       expect(find.textContaining('1,700'), findsNothing);
 
       await count(tester, '1800');
@@ -193,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapKey(tester, 'shift.closeOther');
     expect(locationOf(app), Routes.closeShift);
-    expect(text(tester, 'closeShift.whose'), startsWith('Desk MARY'));
+    expect(text(tester, 'flow.subtitle'), startsWith('Desk · since '));
   });
 
   testWidgets('a receptionist can’t open Cash, nor /shifts', (tester) async {
@@ -226,5 +222,77 @@ void main() {
     );
     expect(find.byKey(const ValueKey('cash.startCard')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every stage and text from the brief; the receptionist’s done '
+      'step shows no figures (v2 PR 7b)', (tester) async {
+    await pumpDeskApp(tester, env);
+    await signInAs(tester, 'mary', 'desk-pass');
+    await tapKey(tester, 'shift.continue');
+    await tapUserMenu(tester, 'shell.closeShift');
+    expect(text(tester, 'flow.title'), 'Close shift');
+    expect(text(tester, 'flow.subtitle'), 'Desk · since Wed 14 Oct 22:00');
+    expect(find.text('Count all the cash in the drawer.'), findsOneWidget);
+    expect(find.text('A closed shift can’t be reopened.'), findsOneWidget);
+    expect(find.text('Back to beds'), findsOneWidget);
+    // The flow has no top-left Back (its own buttons are in the card).
+    expect(find.byKey(const ValueKey('flow.back')), findsNothing);
+
+    await tapKey(tester, 'closeShift.submit');
+    expect(find.text('Enter the cash you counted.'), findsOneWidget);
+    await count(tester, '1500');
+    expect(
+      find.text(
+        'Doesn’t match. Count all the cash again. Your first count is kept.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Submit the recount'), findsOneWidget);
+    expectNothingGivenAway(tester);
+
+    await count(tester, '1600');
+    expect(
+      find.text('Still doesn’t match. Say why, then close.'),
+      findsOneWidget,
+    );
+    expect(find.text('At most 200 characters'), findsOneWidget);
+    expect(find.text('0/200'), findsOneWidget);
+    expect(find.textContaining('supervisor reviews'), findsNothing);
+    await enterKey(tester, 'closeShift.reason', 'y' * 201);
+    await tester.pump();
+    expect(find.text('201/200'), findsOneWidget);
+    await tapKey(tester, 'closeShift.confirm');
+    expect(find.text('Use at most 200 characters.'), findsOneWidget);
+    await enterKey(tester, 'closeShift.reason', 'Change');
+    await tapKey(tester, 'closeShift.confirm');
+
+    expect(find.text('Shift closed'), findsOneWidget);
+    expect(
+      find.text('Your count and reason are recorded for review.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('closeShift.figures')), findsNothing);
+    expectNothingGivenAway(tester);
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('the supervisor’s own close: the figures block, then Sign '
+      'out', (tester) async {
+    // Mary's shift closes first; the supervisor opens and closes their own.
+    await env.closeShiftWith(supervisor, shiftId, firstCount: 1700);
+    await env.openShift(supervisor);
+    final app = await pumpDeskApp(tester, env);
+    await signInAs(tester, 'supervisor', 'super-pass');
+    await tapUserMenu(tester, 'shell.closeShift');
+    await count(tester, '1,700');
+    expect(find.text('Shift closed'), findsOneWidget);
+    expect(find.text('Your count is recorded.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('closeShift.figures')), findsOneWidget);
+    expect(text(tester, 'closeShift.variance'), 'Exact');
+    for (final label in ['Expected', 'Counted', 'Variance', 'M-Pesa taken']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    await tapKey(tester, 'closeShift.signOut');
+    expect(locationOf(app), Routes.login);
   });
 }
