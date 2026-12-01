@@ -128,7 +128,7 @@ void main() {
       );
       expect(r.total, 700);
       expect(receiptFileName(r), 'R-000001 VOID.pdf');
-      final listed = await receipts.watchReceipts('').first;
+      final listed = (await receipts.watchReceiptPage('').first).rows;
       expect(listed.single.isVoid, isTrue);
       await receipts.markPrinted(desk, paymentId);
       expect(

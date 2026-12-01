@@ -121,8 +121,16 @@ void main() {
       'cancelled dialog counts nothing', (tester) async {
     await openReceipts(tester);
     await tapKey(tester, 'receipts.item.R-000001');
+    // The receipt opens in the side panel (v2 PR 8a).
+    expect(find.byKey(const ValueKey('receipts.panel')), findsOneWidget);
     expect(find.byKey(const ValueKey('receipt.view')), findsOneWidget);
-    expect(find.text('Room 7 · Bed A'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('receipt.view')),
+        matching: find.text('Room 7 · Bed A'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('receipt.copy')), findsNothing);
 
     env.receiptOutput.printResult = false; // cancelled

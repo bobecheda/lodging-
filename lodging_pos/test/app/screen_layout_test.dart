@@ -27,6 +27,7 @@ import 'package:lodging_pos/features/setup/data/prices_repository.dart';
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
 import 'package:lodging_pos/features/setup/data/staff_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
+import 'package:lodging_pos/features/voids/data/voids_repository.dart';
 import 'package:lodging_pos/features/setup/presentation/widgets/room_table.dart';
 
 import '../helpers/fake_cloud.dart';
@@ -1361,8 +1362,102 @@ void screens(Size size) {
       await tapNav(tester, Routes.receipts);
       await tapKey(tester, 'receipts.item.R-000012');
       await tapKey(tester, 'receipt.save');
-      await expectCleanLayout(tester, app, Routes.receipts, 'Receipts');
+      // No page title since v2 PR 8a: the open receipt is the check.
+      await expectCleanLayout(tester, app, Routes.receipts, 'Save PDF');
       expect(find.byKey(const ValueKey('receipt.saved')), findsOneWidget);
+    });
+
+    /// 34 receipts (two pages), a long guest name, one voided.
+    Future<ProviderContainer> busyReceipts(
+      WidgetTester tester, {
+      String user = 'supervisor',
+      String password = 'super-pass',
+    }) async {
+      await withOwner();
+      final supervisor = (await env.users.findByUsername('supervisor'))!
+          .account;
+      final mary = await env.addReceptionist('mary');
+      await env.openShift(mary, startingCash: 0);
+      final repo = RoomsRepository(env.db, env.audit);
+      String? first;
+      for (var n = 1; n <= 17; n++) {
+        final room = await repo.createRoom(
+          supervisor,
+          NewRoom(
+            number: '$n',
+            floor: null,
+            notes: null,
+            bedACategoryId: SeedIds.deluxe,
+            bedBCategoryId: SeedIds.comfort,
+          ),
+        );
+        for (final bed in room.beds) {
+          env.clock.advance(const Duration(minutes: 1));
+          await env.checkIn(bed.id, by: mary);
+        }
+        first ??= (await env.db.select(env.db.payments).get()).first.id;
+      }
+      await VoidsRepository(
+        env.db,
+        env.audit,
+      ).voidPayment(supervisor, first!, 'Duplicate');
+      final app = await pumpDeskApp(tester, env, size: size);
+      await signInAs(tester, user, password);
+      await tapNav(tester, Routes.receipts);
+      return app;
+    }
+
+    Future<void> atScales(
+      WidgetTester tester,
+      ProviderContainer app,
+      String visibleText,
+    ) async {
+      await expectCleanLayout(tester, app, Routes.receipts, visibleText);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      await tester.pumpAndSettle();
+      await expectCleanLayout(tester, app, Routes.receipts, visibleText);
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the table (v2 PR 8a), two pages, a voided row; text ×1 and '
+        '×1.5', (tester) async {
+      final app = await busyReceipts(tester);
+      await atScales(tester, app, 'Show older');
+      await tapKey(tester, 'receipts.showOlder');
+      await atScales(tester, app, 'VOID');
+    });
+
+    testWidgets('a receipt in the side panel, text ×1 and ×1.5', (
+      tester,
+    ) async {
+      final app = await busyReceipts(tester);
+      await tapKey(tester, 'receipts.item.R-000034');
+      await atScales(tester, app, 'Save PDF');
+    });
+
+    testWidgets('the owner’s table and panel: no Print, text ×1 and ×1.5', (
+      tester,
+    ) async {
+      final app = await busyReceipts(
+        tester,
+        user: 'owner',
+        password: 'owner-pass',
+      );
+      await atScales(tester, app, 'Show older');
+      await tapKey(tester, 'receipts.item.R-000034');
+      await atScales(tester, app, 'R-000034');
+    });
+
+    testWidgets('no receipt matches a search', (tester) async {
+      final app = await busyReceipts(tester);
+      await enterKey(tester, 'receipts.search', 'R-999');
+      await tester.pumpAndSettle();
+      await atScales(
+        tester,
+        app,
+        'No receipt matches. Search by receipt number or phone.',
+      );
     });
   });
 

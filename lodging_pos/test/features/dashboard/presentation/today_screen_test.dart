@@ -69,9 +69,10 @@ void main() {
     expect(navLabels(tester), [
       Routes.today,
       Routes.cash, // Story B: the drawer's chain
+      Routes.receipts, // v2 PR 8a: view and void, never print
       Routes.adminPrices,
       Routes.adminStaff,
-      'group.more', // Shifts, and Voids (AD-7: the owner voids on the desk)
+      'group.more', // Voids (AD-7: the owner voids on the desk), until 8b
     ]);
     expect(find.text('Prices'), findsOneWidget);
     expect(find.text('Staff'), findsOneWidget);

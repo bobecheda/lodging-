@@ -7,6 +7,7 @@ import '../../../core/audit/audit_writer.dart';
 import '../../../core/database/database_provider.dart';
 import '../data/receipts_repository.dart';
 import '../domain/receipt.dart';
+import '../domain/receipt_list.dart';
 import 'receipt_files.dart';
 
 part 'receipts_providers.g.dart';
@@ -22,10 +23,11 @@ ReceiptsRepository receiptsRepository(Ref ref) => ReceiptsRepository(
 Stream<Receipt> receipt(Ref ref, String paymentId) =>
     ref.watch(receiptsRepositoryProvider).watchReceipt(paymentId);
 
-/// The Receipts list for what's typed in its search box.
+/// The Receipts table for what's typed in its search box, down to [until]
+/// ("Show older"; null: the first page). v2 PR 8a.
 @riverpod
-Stream<List<ReceiptSummary>> receiptList(Ref ref, String text) =>
-    ref.watch(receiptsRepositoryProvider).watchReceipts(text);
+Stream<ReceiptPage> receiptPage(Ref ref, String text, ReceiptKey? until) =>
+    ref.watch(receiptsRepositoryProvider).watchReceiptPage(text, until: until);
 
 /// The bundled fonts, embedded in every receipt PDF.
 @Riverpod(keepAlive: true)

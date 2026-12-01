@@ -51,6 +51,10 @@ void main() {
       ),
     );
     expect(find.text('KES'), findsOneWidget);
+    // Empty means empty: no "0" placeholder (brief, v2 PR 8a).
+    expect(find.text('0'), findsNothing);
+    final field = tester.widget<TextField>(find.byKey(const ValueKey('money')));
+    expect(field.decoration?.hintText, isNull);
     await tester.enterText(find.byKey(const ValueKey('money')), '25000');
     expect(controller.text, '25,000');
   });

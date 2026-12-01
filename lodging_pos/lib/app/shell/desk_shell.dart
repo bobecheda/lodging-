@@ -49,7 +49,13 @@ class NavItem {
     this.shortLabel,
     this.fullLabelNeeds = const {},
     this.badge,
+    this.businessOrder,
   });
+
+  /// The tab's place for a user with no front-desk work (no `checkIn`: the
+  /// owner's business view), where it differs from the list's order: the
+  /// owner's tabs read Today, Cash, Receipts, Prices, Staff (v2 PR 8a).
+  final int? businessOrder;
 
   final String route;
   final String label;
@@ -129,9 +135,10 @@ List<NavItem> deskNavItems(Ref ref) => const [
   ),
   NavItem(
     route: Routes.receipts,
+    businessOrder: 2,
     label: 'Receipts',
     icon: LucideIcons.receipt,
-    permissions: {Permission.printReceipts},
+    permissions: {Permission.viewReceipts},
   ),
   NavItem(
     route: Routes.guests,
@@ -148,6 +155,7 @@ List<NavItem> deskNavItems(Ref ref) => const [
   ),
   NavItem(
     route: Routes.cash,
+    businessOrder: 1,
     label: 'Cash',
     icon: LucideIcons.banknote,
     permissions: {Permission.viewShiftTotals},
@@ -216,6 +224,15 @@ final class NavMenu extends NavEntry {
 /// Staff).
 List<NavEntry> navEntriesFor(UserAccount? user, List<NavItem> items) {
   final visible = items.where((i) => i.visibleTo(user)).toList();
+  if (user != null && !can(user, Permission.checkIn)) {
+    // The business view's own order; items without one keep theirs.
+    final index = {for (final (n, i) in visible.indexed) i: n};
+    int place(NavItem i) => i.businessOrder ?? index[i]!;
+    visible.sort((a, b) {
+      final byPlace = place(a) - place(b);
+      return byPlace != 0 ? byPlace : index[a]! - index[b]!;
+    });
+  }
   final setupGrouped = user != null && can(user, Permission.manageRooms);
   NavGroup? groupOf(NavItem i) =>
       i.group == NavGroup.setup && !setupGrouped ? null : i.group;

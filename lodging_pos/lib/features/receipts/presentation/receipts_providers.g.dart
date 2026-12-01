@@ -135,60 +135,61 @@ final class ReceiptFamily extends $Family
   String toString() => r'receiptProvider';
 }
 
-/// The Receipts list for what's typed in its search box.
+/// The Receipts table for what's typed in its search box, down to [until]
+/// ("Show older"; null: the first page). v2 PR 8a.
 
-@ProviderFor(receiptList)
-final receiptListProvider = ReceiptListFamily._();
+@ProviderFor(receiptPage)
+final receiptPageProvider = ReceiptPageFamily._();
 
-/// The Receipts list for what's typed in its search box.
+/// The Receipts table for what's typed in its search box, down to [until]
+/// ("Show older"; null: the first page). v2 PR 8a.
 
-final class ReceiptListProvider
+final class ReceiptPageProvider
     extends
         $FunctionalProvider<
-          AsyncValue<List<ReceiptSummary>>,
-          List<ReceiptSummary>,
-          Stream<List<ReceiptSummary>>
+          AsyncValue<ReceiptPage>,
+          ReceiptPage,
+          Stream<ReceiptPage>
         >
-    with
-        $FutureModifier<List<ReceiptSummary>>,
-        $StreamProvider<List<ReceiptSummary>> {
-  /// The Receipts list for what's typed in its search box.
-  ReceiptListProvider._({
-    required ReceiptListFamily super.from,
-    required String super.argument,
+    with $FutureModifier<ReceiptPage>, $StreamProvider<ReceiptPage> {
+  /// The Receipts table for what's typed in its search box, down to [until]
+  /// ("Show older"; null: the first page). v2 PR 8a.
+  ReceiptPageProvider._({
+    required ReceiptPageFamily super.from,
+    required (String, ReceiptKey?) super.argument,
   }) : super(
          retry: null,
-         name: r'receiptListProvider',
+         name: r'receiptPageProvider',
          isAutoDispose: true,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
 
   @override
-  String debugGetCreateSourceHash() => _$receiptListHash();
+  String debugGetCreateSourceHash() => _$receiptPageHash();
 
   @override
   String toString() {
-    return r'receiptListProvider'
+    return r'receiptPageProvider'
         ''
-        '($argument)';
+        '$argument';
   }
 
   @$internal
   @override
-  $StreamProviderElement<List<ReceiptSummary>> $createElement(
+  $StreamProviderElement<ReceiptPage> $createElement(
     $ProviderPointer pointer,
   ) => $StreamProviderElement(pointer);
 
   @override
-  Stream<List<ReceiptSummary>> create(Ref ref) {
-    final argument = this.argument as String;
-    return receiptList(ref, argument);
+  Stream<ReceiptPage> create(Ref ref) {
+    final argument = this.argument as (String, ReceiptKey?);
+    return receiptPage(ref, argument.$1, argument.$2);
   }
 
   @override
   bool operator ==(Object other) {
-    return other is ReceiptListProvider && other.argument == argument;
+    return other is ReceiptPageProvider && other.argument == argument;
   }
 
   @override
@@ -197,28 +198,30 @@ final class ReceiptListProvider
   }
 }
 
-String _$receiptListHash() => r'49072da8a3882cff5b22f0e0e6ed7b3429602c30';
+String _$receiptPageHash() => r'70c496bc0869c0ced75495374d9fac07e02ce709';
 
-/// The Receipts list for what's typed in its search box.
+/// The Receipts table for what's typed in its search box, down to [until]
+/// ("Show older"; null: the first page). v2 PR 8a.
 
-final class ReceiptListFamily extends $Family
-    with $FunctionalFamilyOverride<Stream<List<ReceiptSummary>>, String> {
-  ReceiptListFamily._()
+final class ReceiptPageFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<ReceiptPage>, (String, ReceiptKey?)> {
+  ReceiptPageFamily._()
     : super(
         retry: null,
-        name: r'receiptListProvider',
+        name: r'receiptPageProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  /// The Receipts list for what's typed in its search box.
+  /// The Receipts table for what's typed in its search box, down to [until]
+  /// ("Show older"; null: the first page). v2 PR 8a.
 
-  ReceiptListProvider call(String text) =>
-      ReceiptListProvider._(argument: text, from: this);
+  ReceiptPageProvider call(String text, ReceiptKey? until) =>
+      ReceiptPageProvider._(argument: (text, until), from: this);
 
   @override
-  String toString() => r'receiptListProvider';
+  String toString() => r'receiptPageProvider';
 }
 
 /// The bundled fonts, embedded in every receipt PDF.

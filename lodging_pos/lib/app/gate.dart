@@ -94,7 +94,7 @@ abstract final class Routes {
     refunds: {Permission.payRefund},
     guests: {Permission.registerGuests},
     checkIn: {Permission.checkIn},
-    receipts: {Permission.printReceipts},
+    receipts: {Permission.viewReceipts},
     closeShift: {Permission.closeShift, Permission.closeOtherShifts},
     shifts: {Permission.viewShiftTotals},
     voids: {Permission.voidRecords},
