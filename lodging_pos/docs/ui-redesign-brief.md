@@ -215,6 +215,66 @@ Open shift (gate; same centred card)
 Motion and states: flows use "Open a flow" motion; banners fade in 150 ms; no counting-up money. All buttons 44 px. Every state above works at 768 with no horizontal scroll.
 Badge: Cash tab badge = reviews this user may decide (unchanged).
 
+## Receipts and voids (PR 8)
+
+Access
+- New permission viewReceipts: owner, supervisor, receptionist.
+- printReceipts (print, Save PDF) stays desk-only: supervisor, receptionist.
+- voidRecords unchanged: supervisor, owner.
+- Owner's tabs: Today, Cash, Receipts, Prices, Staff.
+
+Dropped
+- The Voids page (/voids), its title and explanation line.
+- More ▾ altogether. [Confirm nothing besides Voids lives there.]
+- The Receipts page title (follows Cash's no-title pattern).
+- The footer "Newest first. Showing up to 50."
+
+Receipts page
+- Full-width table, as in the Figma frame: receipt, guest, bed, method, amount,
+  time, Print. Search unchanged (number anywhere, phone from the start).
+- 30 rows, then "Show older" with keyset paging, as in Cash History.
+  Search results page the same way.
+- Voided receipt: red VOID pill; the amount in muted text.
+- Print column: prints straight from the row. Label "Print" until the first
+  print, then "Print copy". Hidden for users without printReceipts (owner).
+- Clicking a row opens the receipt in the 440 px side panel (like the bed panel)
+  with Print, Save PDF (printReceipts) and Void… (voidRecords).
+  Users without voidRecords see no void control and no line about it.
+- Below 1024 wide, Method and Time move to a second line under the guest's
+  name; the other columns stay.
+
+Void
+- One "Void…" button in the side panel. Its dialog first asks
+  "This payment" or "The whole stay", each with today's help text, or with the
+  reason it can't be voided (refund exists, self-check-in, self-taken payment,
+  already voided). If only one option is possible, skip straight to it.
+- Then today's summary (what is voided, which beds become available, the
+  "void the stay instead" advice for a wrong method), "It can't be undone. The
+  owner sees it with your reason.", Reason (required, 200 max), Cancel / Void.
+- A two-bed payment: "The whole stay" voids both stays, as today.
+- The butter "Payment voided / Stay voided" card is dropped. The receipt's
+  VOID box must say which: "Payment voided Fri 16 Oct 2026, 08:05 by Grace
+  Supervisor: Duplicate" or "Stay voided …".
+- The PDF and the screen use the same VOID wording.
+
+REFUND receipts
+- No Void button. One line instead: "Refund payouts can't be voided here.
+  Write the correction in the corrections book."
+- REFUND receipts print from their row for printReceipts users, as today.
+
+Elsewhere
+- Bed panel "Void this stay" stays.
+- Bed panel receipt rows become tappable; the receipt opens in the side panel
+  in place of the bed panel, with Back to the bed.
+- Owner's Today "guest with no money behind the nights" opens
+  /receipts?receipt=<the voided payment's id> (the row gains the payment id;
+  desk-only change).
+- Owner's Today "voids held": unchanged, no tap.
+
+Left over from 7b
+- Starting cash with no receptionist: keep Back on its count step. Yes.
+- Remove the "0" placeholder in empty money fields. Yes.
+
 ## Colour system (v2)
 | Colour | Token | Meaning |
 |---|---|---|
