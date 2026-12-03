@@ -85,15 +85,15 @@ void main() {
       expect(find.text('Supervisor'), findsWidgets);
     });
 
-    testWidgets('the owner: Today, Cash, Prices, Staff and More ▾; no Setup', (
-      tester,
-    ) async {
+    testWidgets('the owner: Today, Cash, Receipts, Prices, Staff and More ▾; '
+        'no Setup (v2 PR 8a)', (tester) async {
       await env.createFirstSupervisor(testSetup);
       await pumpAt(tester, deskSize);
       await signInAs(tester, 'owner', 'owner-pass');
       expect(tabs(tester), [
         Routes.today,
         Routes.cash,
+        Routes.receipts,
         Routes.adminPrices,
         Routes.adminStaff,
         'group.more',

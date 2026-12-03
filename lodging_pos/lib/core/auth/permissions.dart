@@ -62,6 +62,11 @@ enum Permission {
   /// taken away (B2).
   collectCash,
 
+  /// See the Receipts table and open a receipt (v2 PR 8a): everyone. The
+  /// owner sees and voids receipts but never prints them
+  /// ([printReceipts] stays the desk's).
+  viewReceipts,
+
   /// Co-sign the starting cash with your own password: the receptionist
   /// who takes over that float (v2 PR 7b, decision 5).
   cosignStartingCash,
@@ -121,6 +126,7 @@ const _ownerOnly = {Role.owner};
 const _supervisorOnly = {Role.supervisor};
 const _ownerAndSupervisor = {Role.owner, Role.supervisor};
 const _receptionistOnly = {Role.receptionist};
+const _everyone = {Role.owner, Role.supervisor, Role.receptionist};
 
 /// The front desk: supervisors and receptionists. The owner works from the
 /// business view (Today, Prices, Staff), not the bed board.
@@ -151,6 +157,7 @@ const permissionMap = <Permission, Set<Role>>{
   Permission.collectCash: _ownerAndSupervisor,
   Permission.reviewCash: _ownerAndSupervisor,
   Permission.cosignStartingCash: _receptionistOnly,
+  Permission.viewReceipts: _everyone,
   // The supervisor: setup, staff, settings, shift oversight.
   Permission.requestPriceChange: _supervisorOnly,
   Permission.manageRooms: _supervisorOnly,

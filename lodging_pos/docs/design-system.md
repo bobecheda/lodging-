@@ -19,7 +19,8 @@ matching section of design.md is marked superseded.
 | 6 | `story/ui-6-check-in` | Check-in restyle, summary card, confirm line |
 | 7a | `story/ui-7a-cash` | Cash takes over Shifts: hero, On shift, To review, History; `/shifts` redirects to `/cash` |
 | 7b | `story/ui-7b-cash-flows` | The focused flows: Count drawer, Collect cash, Starting cash (co-signed), Close shift, Open shift |
-| 8 | `story/ui-8-receipts-voids` | Receipts, void on receipt (the bed panel's Void stay came with PR 5), Voids removed |
+| 8a | `story/ui-8a-receipts` | Receipts as a full-width table with keyset paging and Print per row; the side panel; `viewReceipts` (the owner sees receipts, never prints) |
+| 8b | `story/ui-8b-void-on-receipt` | Void… on the receipt (the bed panel's Void stay came with PR 5); Voids and More ▾ removed; bed panel receipt rows; Today's link |
 | 9 | `story/ui-9-owner-phone` | Phone Today (with Drawer should hold), Money, Beds, Prices, More |
 | — | `story/ui-floating-nav` | The floating top bar (asked 28 Nov) |
 
@@ -351,11 +352,13 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 - **Close shift** (`/close-shift`): "Count all the cash in the drawer." · Cash counted · Submit the count · "A closed shift can’t be reopened." · Back to beds (Back to Cash for someone else's). Recount: "Doesn’t match. Count all the cash again. Your first count is kept." Reason: "Still doesn’t match. Say why, then close." with the Reason helper and counter, then Close shift. Done: "Shift closed", "Your count is recorded." or "Your count and reason are recorded for review."; the receptionist sees no figures and signs out; the supervisor also sees Expected, Counted, the recount line, Variance (green Exact, red Short/Over) and M-Pesa taken, then Sign out (own) or Back to Cash.
 - **Open shift** (`/shift`, the gate's top bar over the same card): today's date and time; "Open your shift" with the avatar and name and Open shift (Back when sent from check-in); no starting cash: "The starting cash isn’t counted yet. Ask the supervisor." or, for the supervisor, "Count the starting cash first." and Count the starting cash; resume: "Welcome back, {first}", "Open since Tue 24 Nov 07:58", Continue my shift; another shift open: the butter "{first}’s shift must be closed first" with "Since …", then "Close {first}’s shift" (supervisor) or "Ask {first} or the supervisor." and Sign out.
 
-**Receipts:**
-- Search by receipt number or phone.
-- A table: receipt, guest, bed, method, amount, time, Print copy.
-- No totals.
-- For voiders: Void on the receipt view. The owner sees view and void, with no printing.
+**Receipts (PR 8a, brief "Receipts and voids (PR 8)"; as built):**
+- No page title. "Find by receipt number or phone" (the number anywhere, the phone from the start; never a name) above a full-width table: Receipt (with the red VOID pill), Guest (with the masked phone under the name, as before the redesign), Bed, Method, Amount (muted when voided), Time, Print. Below 1024 wide, Method and Time move to the line under the guest. No totals.
+- Newest first by (time, kind, row id), never by the receipt number, which is only unique per device (`domain/receipt_list.dart`); 30 rows, then "Show older" (keyset, so a new receipt never pushes a shown row off); a search pages the same way and starts again at the first page.
+- Print prints straight from the row: "Print" until the first print or save, then "Print copy"; the column is hidden without `printReceipts` (the owner).
+- A row opens the receipt in the 440 px side panel (`ReceiptSidePanel`) with Print and Save PDF for `printReceipts`; `/receipts?receipt=<id>` opens it too. PR 8b adds Void… there.
+- Empty: "No receipts yet. Each check-in issues one." / "No receipt matches. Search by receipt number or phone."
+- Money fields have no "0" placeholder (brief, left over from PR 7b).
 
 **Owner Today (phone):**
 - Order: Needs you, Collected today (marine hero), Beds now, Drawer should hold, This month.
@@ -374,3 +377,4 @@ Not designed yet:
 - The receptionist's monthly takings PDF (FD-12): it breaks the blind count.
 - The Cash page title and its explanation line ("The drawer's running ledger…"), 29 Nov 2026; the chain is explained in training.
 - The Shifts page and More ▾ → Shifts: Cash took over (PR 7a), 29 Nov 2026.
+- The Receipts page title and the footer "Newest first. Showing up to 50." (PR 8a), 1 Dec 2026.

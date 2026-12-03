@@ -44,7 +44,8 @@ class _VoidsScreenState extends ConsumerState<VoidsScreen> {
   Widget build(BuildContext context) {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
-    final list = ref.watch(receiptListProvider(_search.text));
+    // The newest page (removed with this screen in v2 PR 8b).
+    final list = ref.watch(receiptPageProvider(_search.text, null));
     final selected = _selected;
 
     final Widget items = switch (list) {
@@ -55,7 +56,7 @@ class _VoidsScreenState extends ConsumerState<VoidsScreen> {
       AsyncData(:final value) => () {
         // Payments only: refund payouts aren't voided here.
         final receipts = [
-          for (final r in value)
+          for (final r in value.rows)
             if (!r.isRefund) r,
         ];
         if (receipts.isEmpty) {

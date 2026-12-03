@@ -79,7 +79,6 @@ class MoneyInput extends StatelessWidget {
       onSubmitted: onSubmitted,
       onChanged: onChanged,
       textStyle: valueStyle,
-      hintText: '0',
       prefix: Padding(
         padding: const EdgeInsetsDirectional.only(
           start: Space.x14,

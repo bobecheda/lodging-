@@ -327,15 +327,19 @@ void main() {
     expect(r.chargeRows, [('2 nights refunded', '2 × 700')]);
     expect(r.isCopy, isFalse);
 
-    final listed = await receipts.watchReceipts('').first;
+    final listed = (await receipts.watchReceiptPage('').first).rows;
     final row = listed.firstWhere((s) => s.paymentId == key);
     expect((row.isRefund, row.total, row.receiptNumber), (true, -1400, number));
     expect(
-      [for (final s in await receipts.watchReceipts(number).first) s.paymentId],
+      [
+        for (final s in (await receipts.watchReceiptPage(number).first).rows)
+          s.paymentId,
+      ],
       [key],
     );
     expect([
-      for (final s in await receipts.watchReceipts('0700').first) s.paymentId,
+      for (final s in (await receipts.watchReceiptPage('0700').first).rows)
+        s.paymentId,
     ], contains(key));
 
     await receipts.markPrinted(desk, key);

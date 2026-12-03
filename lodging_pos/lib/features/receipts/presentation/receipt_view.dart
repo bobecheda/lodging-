@@ -6,6 +6,7 @@ import '../../../app/widgets/buttons.dart';
 import '../../../app/widgets/notes.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session.dart';
+import '../../../core/auth/user_account.dart';
 import '../domain/receipt.dart';
 import 'receipt_pdf.dart';
 import 'receipts_providers.dart';
@@ -79,6 +80,27 @@ class ReceiptPanel extends ConsumerWidget {
   }
 }
 
+/// Prints [key]'s receipt now (the Receipts table's Print, v2 PR 8a): the
+/// print dialog, then, once printed, `payment.print` / `refund.print`, so
+/// the next says COPY. A cancelled dialog counts nothing. Throws
+/// [NotPermitted] without `printReceipts`. True once printed.
+Future<bool> printReceiptNow(
+  WidgetRef ref,
+  UserAccount user,
+  String key,
+) async {
+  requirePermission(user, Permission.printReceipts);
+  final repo = ref.read(receiptsRepositoryProvider);
+  final receipt = await repo.receipt(key);
+  final fonts = await ref.read(receiptFontsProvider.future);
+  final pdf = await buildReceiptPdf(receipt, fonts);
+  final printed = await ref
+      .read(receiptOutputProvider)
+      .print(pdf, name: receiptFileName(receipt));
+  if (printed) await repo.markPrinted(user, key);
+  return printed;
+}
+
 /// Print (main) and Save PDF. Each one, once done, counts the receipt as
 /// printed (`payment.print`), so the next says COPY; a cancelled print
 /// dialog counts nothing.
@@ -147,6 +169,11 @@ class _ReceiptActionsState extends ConsumerState<ReceiptActions> {
   Widget build(BuildContext context) {
     final t = LodgingType.of(context);
     final saved = _savedPath;
+    final user = ref.watch(sessionProvider);
+    // The owner sees receipts but never prints them (v2 PR 8a).
+    if (user == null || !can(user, Permission.printReceipts)) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

@@ -9,6 +9,7 @@ import '../../guests/domain/guest.dart';
 import '../../payments/domain/payment_rules.dart';
 import '../../setup/domain/prices_settings.dart';
 import '../domain/receipt.dart';
+import '../domain/receipt_list.dart';
 
 /// A receipt in the Receipts list.
 final class ReceiptSummary {
@@ -23,6 +24,8 @@ final class ReceiptSummary {
     required this.method,
     this.isRefund = false,
     this.isVoid = false,
+    this.printCount = 0,
+    this._rowId,
   });
 
   /// The receipt's key: the payment's id, or [refundReceiptKey] for a
@@ -47,6 +50,44 @@ final class ReceiptSummary {
 
   /// A voided payment (AD-7, BR-11): listed with a VOID badge.
   final bool isVoid;
+
+  /// Prints and saves so far: the row's button says "Print" or "Print
+  /// copy" (`printLabel`).
+  final int printCount;
+
+  final String? _rowId;
+
+  /// Its place in the table (v2 PR 8a): time, kind, the payment's or the
+  /// refund's row id.
+  ReceiptKey get key => ReceiptKey(
+    at: receivedAt,
+    kind: isRefund ? ReceiptKind.refund : ReceiptKind.payment,
+    id: _rowId ?? paymentId,
+  );
+}
+
+/// What the Receipts table shows (v2 PR 8a): its rows, in table order, and
+/// whether "Show older" has more.
+final class ReceiptPage {
+  const ReceiptPage({required this.rows, required this.hasOlder});
+
+  final List<ReceiptSummary> rows;
+  final bool hasOlder;
+}
+
+/// What a search box's text looks for: a receipt number (anywhere in it)
+/// or a phone (from the start); never a name (FD-3's rule).
+final class _Search {
+  _Search(String text)
+    : number = text.trim().toUpperCase().replaceAll(RegExp(r'\s'), ''),
+      phone = GuestQuery.parse(text).phonePrefix,
+      searching = text.trim().isNotEmpty;
+
+  final String number;
+  final String? phone;
+  final bool searching;
+
+  bool get byNumber => RegExp(r'^[A-Z]*-?\d+$').hasMatch(number);
 }
 
 /// Receipts (FD-6): a payment and its charges, as printed. Reading is open
@@ -57,8 +98,6 @@ class ReceiptsRepository {
 
   final AppDatabase _db;
   final AuditWriter _audit;
-
-  static const listLimit = 50;
 
   /// The receipt with [key] (a payment's id, or a [refundReceiptKey]),
   /// watched: a print or save turns it into a COPY at once, a void into a
@@ -127,93 +166,38 @@ class ReceiptsRepository {
     );
   }
 
-  /// The newest [listLimit] receipts, or those whose number contains [text]
-  /// or whose guest's phone starts with it (FD-3's rule: no name search).
-  /// Watched, so a new check-in appears at once.
-  Stream<List<ReceiptSummary>> watchReceipts(String text) {
-    final number = text.trim().toUpperCase().replaceAll(RegExp(r'\s'), '');
-    final byNumber = RegExp(r'^[A-Z]*-?\d+$').hasMatch(number);
-    final phone = GuestQuery.parse(text).phonePrefix;
-    final searching = text.trim().isNotEmpty;
-
-    final query = _db.select(_db.payments).join([
-      innerJoin(
-        _db.stayCharges,
-        _db.stayCharges.paymentId.equalsExp(_db.payments.id),
-      ),
-      innerJoin(_db.stays, _db.stays.id.equalsExp(_db.stayCharges.stayId)),
-      innerJoin(_db.guests, _db.guests.id.equalsExp(_db.stays.guestId)),
-    ]);
-    if (searching) {
-      query.where(
-        Expression.or([
-          if (byNumber) _db.payments.receiptNumber.like('%$number%'),
-          if (phone != null) _db.guests.phone.like('$phone%'),
-          if (!byNumber && phone == null) const Constant(false),
-        ]),
-      );
-    }
-    query.orderBy([
-      OrderingTerm.desc(_db.payments.receivedAt),
-      // Same minute: the later number first.
-      OrderingTerm.desc(_db.payments.receiptNumber),
-      OrderingTerm.asc(_db.stays.bedLabel),
-    ]);
-    // Two beds give two rows per payment.
-    query.limit(listLimit * 2);
-
-    // REFUND receipts: paid refunds, searched the same way.
-    final refunds = _db.select(_db.refunds).join([
-      innerJoin(_db.stays, _db.stays.id.equalsExp(_db.refunds.stayId)),
-      innerJoin(_db.guests, _db.guests.id.equalsExp(_db.stays.guestId)),
-    ])..where(_db.refunds.paidAt.isNotNull());
-    if (searching) {
-      refunds.where(
-        Expression.or([
-          if (byNumber) _db.refunds.receiptNumber.like('%$number%'),
-          if (phone != null) _db.guests.phone.like('$phone%'),
-          if (!byNumber && phone == null) const Constant(false),
-        ]),
-      );
-    }
-    refunds
-      ..orderBy([OrderingTerm.desc(_db.refunds.paidAt)])
-      ..limit(listLimit);
-
-    Future<List<ReceiptSummary>> load() async {
-      final rows = await query.get();
-      final byPayment = <String, List<TypedResult>>{};
-      for (final row in rows) {
-        byPayment
-            .putIfAbsent(row.readTable(_db.payments).id, () => [])
-            .add(row);
+  /// The Receipts table for [text] (v2 PR 8a): the newest
+  /// [receiptPageSize] receipts, or with [until] every one down to it, and
+  /// whether there are older ones. Payments and REFUND receipts together,
+  /// in table order (`compareReceiptKeys`: time, kind, row id). Watched, so
+  /// a new receipt, a print or a void shows at once.
+  Stream<ReceiptPage> watchReceiptPage(String text, {ReceiptKey? until}) {
+    final search = _Search(text);
+    Future<ReceiptPage> load() async {
+      final List<ReceiptKey> keys;
+      final bool hasOlder;
+      if (until == null) {
+        final first = mergeReceiptKeys(
+          await _paymentKeys(search, limit: receiptPageSize + 1),
+          await _refundKeys(search, limit: receiptPageSize + 1),
+        );
+        final window = receiptWindow(first);
+        keys = window.shown;
+        hasOlder = window.hasOlder;
+      } else {
+        keys = mergeReceiptKeys(
+          await _paymentKeys(search, notOlderThan: until),
+          await _refundKeys(search, notOlderThan: until),
+        );
+        hasOlder =
+            (await _paymentKeys(
+              search,
+              olderThan: until,
+              limit: 1,
+            )).isNotEmpty ||
+            (await _refundKeys(search, olderThan: until, limit: 1)).isNotEmpty;
       }
-      final voided = {
-        for (final v
-            in await (_db.select(_db.voids)..where(
-                  (v) =>
-                      v.targetType.equals('payment') &
-                      v.targetId.isIn(byPayment.keys),
-                ))
-                .get())
-          v.targetId,
-      };
-      final all = [
-        for (final group in byPayment.values.take(listLimit))
-          _summary(
-            group,
-            isVoid: voided.contains(group.first.readTable(_db.payments).id),
-          ),
-        for (final row in await refunds.get()) _refundSummary(row),
-      ];
-      // Newest first; the same minute, the later number first.
-      all.sort((a, b) {
-        final byTime = b.receivedAt.compareTo(a.receivedAt);
-        return byTime != 0
-            ? byTime
-            : b.receiptNumber.compareTo(a.receiptNumber);
-      });
-      return all.take(listLimit).toList();
+      return ReceiptPage(rows: await _summaries(keys), hasOlder: hasOlder);
     }
 
     // Read again whenever a payment or a refund (payout, reprint) changes,
@@ -227,6 +211,193 @@ class ReceiptsRepository {
         yield await load();
       }
     }();
+  }
+
+  /// Where "Show older" moves the table to after [after] (its last row):
+  /// [receiptPageSize] receipts further, or the last one; null when none.
+  Future<ReceiptKey?> olderPageEnd(
+    String text, {
+    required ReceiptKey after,
+  }) async {
+    final search = _Search(text);
+    return receiptListOlderPageEnd(
+      mergeReceiptKeys(
+        await _paymentKeys(search, olderThan: after, limit: receiptPageSize),
+        await _refundKeys(search, olderThan: after, limit: receiptPageSize),
+      ),
+    );
+  }
+
+  /// A keyset bound on a table whose rows are all of [kind], with their
+  /// time [at] and row [id]: the rows not older than [cursor] (or, with
+  /// [older], the rows older than it), in `compareReceiptKeys` order.
+  static Expression<bool> _bound(
+    Expression<DateTime> at,
+    Expression<String> id,
+    ReceiptKind kind,
+    ReceiptKey cursor, {
+    required bool older,
+  }) {
+    // In the same instant: a higher kind comes first; the same kind goes by
+    // row id, the higher first.
+    final Expression<bool> sameInstant = kind.rank != cursor.kind.rank
+        ? Constant(older == kind.rank < cursor.kind.rank)
+        : older
+        ? id.isSmallerThanValue(cursor.id)
+        : id.isBiggerOrEqualValue(cursor.id);
+    return older
+        ? at.isSmallerThanValue(cursor.at) |
+              (at.equals(cursor.at) & sameInstant)
+        : at.isBiggerThanValue(cursor.at) |
+              (at.equals(cursor.at) & sameInstant);
+  }
+
+  /// Payments matching [search], newest first, as keys.
+  Future<List<ReceiptKey>> _paymentKeys(
+    _Search search, {
+    ReceiptKey? notOlderThan,
+    ReceiptKey? olderThan,
+    int? limit,
+  }) async {
+    final p = _db.payments;
+    final query = _db.selectOnly(p).join([
+      innerJoin(_db.stayCharges, _db.stayCharges.paymentId.equalsExp(p.id)),
+      innerJoin(_db.stays, _db.stays.id.equalsExp(_db.stayCharges.stayId)),
+      innerJoin(_db.guests, _db.guests.id.equalsExp(_db.stays.guestId)),
+    ])..addColumns([p.id, p.receivedAt]);
+    final filters = <Expression<bool>>[
+      if (search.searching)
+        Expression.or([
+          if (search.byNumber) p.receiptNumber.like('%${search.number}%'),
+          if (search.phone case final phone?) _db.guests.phone.like('$phone%'),
+          if (!search.byNumber && search.phone == null) const Constant(false),
+        ]),
+      if (notOlderThan case final c?)
+        _bound(p.receivedAt, p.id, ReceiptKind.payment, c, older: false),
+      if (olderThan case final c?)
+        _bound(p.receivedAt, p.id, ReceiptKind.payment, c, older: true),
+    ];
+    if (filters.isNotEmpty) query.where(Expression.and(filters));
+    query
+      ..groupBy([p.id])
+      ..orderBy([OrderingTerm.desc(p.receivedAt), OrderingTerm.desc(p.id)]);
+    if (limit != null) query.limit(limit);
+    return [
+      for (final row in await query.get())
+        ReceiptKey(
+          at: row.read(p.receivedAt)!,
+          kind: ReceiptKind.payment,
+          id: row.read(p.id)!,
+        ),
+    ];
+  }
+
+  /// Paid refunds (REFUND receipts) matching [search], newest first.
+  Future<List<ReceiptKey>> _refundKeys(
+    _Search search, {
+    ReceiptKey? notOlderThan,
+    ReceiptKey? olderThan,
+    int? limit,
+  }) async {
+    final r = _db.refunds;
+    final query = _db.selectOnly(r).join([
+      innerJoin(_db.stays, _db.stays.id.equalsExp(r.stayId)),
+      innerJoin(_db.guests, _db.guests.id.equalsExp(_db.stays.guestId)),
+    ])..addColumns([r.id, r.paidAt]);
+    final filters = <Expression<bool>>[
+      r.paidAt.isNotNull(),
+      if (search.searching)
+        Expression.or([
+          if (search.byNumber) r.receiptNumber.like('%${search.number}%'),
+          if (search.phone case final phone?) _db.guests.phone.like('$phone%'),
+          if (!search.byNumber && search.phone == null) const Constant(false),
+        ]),
+      if (notOlderThan case final c?)
+        _bound(r.paidAt, r.id, ReceiptKind.refund, c, older: false),
+      if (olderThan case final c?)
+        _bound(r.paidAt, r.id, ReceiptKind.refund, c, older: true),
+    ];
+    query
+      ..where(Expression.and(filters))
+      ..orderBy([OrderingTerm.desc(r.paidAt), OrderingTerm.desc(r.id)]);
+    if (limit != null) query.limit(limit);
+    return [
+      for (final row in await query.get())
+        ReceiptKey(
+          at: row.read(r.paidAt)!,
+          kind: ReceiptKind.refund,
+          id: row.read(r.id)!,
+        ),
+    ];
+  }
+
+  /// The rows for [keys], in their order.
+  Future<List<ReceiptSummary>> _summaries(List<ReceiptKey> keys) async {
+    final paymentIds = [
+      for (final k in keys)
+        if (k.kind == ReceiptKind.payment) k.id,
+    ];
+    final refundIds = [
+      for (final k in keys)
+        if (k.kind == ReceiptKind.refund) k.id,
+    ];
+    final byPayment = <String, List<TypedResult>>{};
+    if (paymentIds.isNotEmpty) {
+      final rows =
+          await (_db.select(_db.payments).join([
+                  innerJoin(
+                    _db.stayCharges,
+                    _db.stayCharges.paymentId.equalsExp(_db.payments.id),
+                  ),
+                  innerJoin(
+                    _db.stays,
+                    _db.stays.id.equalsExp(_db.stayCharges.stayId),
+                  ),
+                  innerJoin(
+                    _db.guests,
+                    _db.guests.id.equalsExp(_db.stays.guestId),
+                  ),
+                ])
+                ..where(_db.payments.id.isIn(paymentIds))
+                ..orderBy([OrderingTerm.asc(_db.stays.bedLabel)]))
+              .get();
+      for (final row in rows) {
+        byPayment
+            .putIfAbsent(row.readTable(_db.payments).id, () => [])
+            .add(row);
+      }
+    }
+    final voided = paymentIds.isEmpty
+        ? const <String>{}
+        : {
+            for (final v
+                in await (_db.select(_db.voids)..where(
+                      (v) =>
+                          v.targetType.equals('payment') &
+                          v.targetId.isIn(paymentIds),
+                    ))
+                    .get())
+              v.targetId,
+          };
+    final refunds = <String, TypedResult>{};
+    if (refundIds.isNotEmpty) {
+      for (final row in await (_db.select(_db.refunds).join([
+        innerJoin(_db.stays, _db.stays.id.equalsExp(_db.refunds.stayId)),
+        innerJoin(_db.guests, _db.guests.id.equalsExp(_db.stays.guestId)),
+      ])..where(_db.refunds.id.isIn(refundIds))).get()) {
+        refunds[row.readTable(_db.refunds).id] = row;
+      }
+    }
+    return [
+      for (final k in keys)
+        switch (k.kind) {
+          ReceiptKind.payment => _summary(
+            byPayment[k.id]!,
+            isVoid: voided.contains(k.id),
+          ),
+          ReceiptKind.refund => _refundSummary(refunds[k.id]!),
+        },
+    ];
   }
 
   ReceiptSummary _refundSummary(TypedResult row) {
@@ -243,6 +414,8 @@ class ReceiptsRepository {
       total: -refund.amount,
       method: PaymentMethod.parse(refund.method!),
       isRefund: true,
+      printCount: refund.printCount,
+      rowId: refund.id,
     );
   }
 
@@ -329,6 +502,7 @@ class ReceiptsRepository {
       total: payment.amount,
       method: PaymentMethod.parse(payment.method),
       isVoid: isVoid,
+      printCount: payment.printCount,
     );
   }
 
@@ -409,3 +583,8 @@ class ReceiptsRepository {
     );
   }
 }
+
+/// The domain's `olderPageEnd` (the repository's method of the same name
+/// hides it inside the class).
+ReceiptKey? receiptListOlderPageEnd(List<ReceiptKey> older) =>
+    olderPageEnd(older);

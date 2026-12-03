@@ -119,12 +119,29 @@ void main() {
     for (final p in receptionistOnly) {
       expect(permissionMap[p], {Role.receptionist}, reason: '$p');
     }
+    const everyone = {
+      // v2 PR 8a: the owner sees receipts too (and voids them), but never
+      // prints them.
+      Permission.viewReceipts,
+    };
+    for (final p in everyone) {
+      expect(permissionMap[p], {
+        Role.owner,
+        Role.supervisor,
+        Role.receptionist,
+      }, reason: '$p');
+    }
+    expect(permissionMap[Permission.printReceipts], {
+      Role.supervisor,
+      Role.receptionist,
+    });
     expect({
       ...ownerOnly,
       ...ownerAndSupervisor,
       ...supervisorOnly,
       ...desk,
       ...receptionistOnly,
+      ...everyone,
     }, Permission.values.toSet());
     for (final p in ownerOnly) {
       expect(permissionMap[p], {Role.owner}, reason: '$p');
