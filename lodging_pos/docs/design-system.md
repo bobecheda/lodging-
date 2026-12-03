@@ -365,6 +365,7 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 - The receipt's VOID box then says which: "Payment voided Wed 14 Oct 2026, 22:06 by Grace Supervisor: Duplicate" or "Stay voided …", the same in the PDF.
 - The bed panel's receipt rows are 44 px buttons (focus ring, chevron): one opens its receipt in place of the panel, with "Back to the bed"; Back or Esc returns, with the focus on the row again.
 - The owner's Today row "Guest in bed, payment voided" opens that voided receipt.
+- In the Receipts table a refund payout's row wears a "Refund" tag (the neutral badge, 12 px meta text) beside its number: in words, not colour alone.
 - The Voids page and More ▾ are gone; `/voids` redirects to `/receipts`. Each role's tabs fit at 1366 (or fold into the drawer) at text scale 1 and 1.5. The user's name also hides when, at a large text size, it and the line under it are taller than the 44 px user button (`barLayout(nameFitsHeight:)`).
 - Empty: "No receipts yet. Each check-in issues one." / "No receipt matches. Search by receipt number or phone."
 - Money fields have no "0" placeholder (brief, left over from PR 7b).

@@ -426,6 +426,24 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('the Receipts table tags a refund row "Refund" in words, at '
+      'least 12 px; payment rows have no tag', (tester) async {
+    await signIn(tester);
+    await tapNav(tester, Routes.receipts);
+    final tag = find.byKey(const ValueKey('receipts.refund.R-000099'));
+    expect(tag, findsOneWidget);
+    final label = tester.widget<Text>(
+      find.descendant(of: tag, matching: find.byType(Text)),
+    );
+    expect(label.data, 'Refund');
+    expect(label.style!.fontSize, greaterThanOrEqualTo(12));
+    expect(
+      find.byKey(ValueKey('receipts.refund.${solo.receiptNumber}')),
+      findsNothing,
+    );
+    await done(tester);
+  });
+
   testWidgets('a reprint of the voided receipt: the PDF names it VOID, with '
       'the same "Stay voided …" line as the screen', (tester) async {
     await VoidsRepository(

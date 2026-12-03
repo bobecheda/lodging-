@@ -17,6 +17,7 @@ import 'package:lodging_pos/features/backup/presentation/backup_providers.dart';
 import 'package:lodging_pos/features/guests/data/guests_repository.dart';
 import 'package:lodging_pos/features/guests/domain/guest.dart';
 import 'package:lodging_pos/features/price_requests/data/price_requests_repository.dart';
+import 'package:lodging_pos/features/payments/domain/payment_rules.dart';
 import 'package:lodging_pos/features/refunds/data/refunds_repository.dart';
 
 import 'package:lodging_pos/core/clock/nairobi.dart';
@@ -1401,6 +1402,27 @@ void screens(Size size) {
         env.db,
         env.audit,
       ).voidPayment(supervisor, first!, 'Duplicate');
+      // A paid refund: its row wears the Refund tag (v2 PR 8b).
+      final room = await repo.createRoom(
+        supervisor,
+        const NewRoom(
+          number: '18',
+          floor: null,
+          notes: null,
+          bedACategoryId: SeedIds.deluxe,
+          bedBCategoryId: null,
+        ),
+      );
+      env.clock.advance(const Duration(minutes: 1));
+      final stay = await env.checkIn(room.beds.single.id, by: mary, nights: 3);
+      await env.checkOut(stay, by: mary);
+      final refunds = RefundsRepository(env.db, env.audit);
+      final refund = (await env.db.select(env.db.refunds).get()).single;
+      await refunds.decide(env.owner!, refund.id, approve: true);
+      await refunds.pay(
+        mary,
+        PayoutRequest(refundId: refund.id, method: PaymentMethod.cash),
+      );
       final app = await pumpDeskApp(tester, env, size: size);
       await signInAs(tester, user, password);
       await tapNav(tester, Routes.receipts);
@@ -1420,9 +1442,10 @@ void screens(Size size) {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the table (v2 PR 8a), two pages, a voided row; text ×1 and '
-        '×1.5', (tester) async {
+    testWidgets('the table (v2 PR 8a), two pages, a voided row, a refund '
+        'row; text ×1 and ×1.5', (tester) async {
       final app = await busyReceipts(tester);
+      await atScales(tester, app, 'Refund');
       await atScales(tester, app, 'Show older');
       await tapKey(tester, 'receipts.showOlder');
       await atScales(tester, app, 'VOID');

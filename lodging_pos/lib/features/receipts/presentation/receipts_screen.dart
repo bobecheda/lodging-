@@ -249,9 +249,9 @@ class _HeaderRow extends StatelessWidget {
   }
 }
 
-/// One receipt: number (and VOID), guest with the masked phone, bed,
-/// method, amount, time, and Print. Below 1024 wide, Method and Time move
-/// under the guest's name.
+/// One receipt: number (and a Refund tag or VOID), guest with the masked
+/// phone, bed, method, amount, time, and Print. Below 1024 wide, Method and
+/// Time move under the guest's name.
 class _ReceiptRow extends ConsumerStatefulWidget {
   const _ReceiptRow(
     this.receipt, {
@@ -322,6 +322,12 @@ class _ReceiptRowState extends ConsumerState<_ReceiptRow> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(number, style: t.moneySmall),
+                        // In words, not colour alone (v2 PR 8b).
+                        if (r.isRefund)
+                          StatusBadge(
+                            'Refund',
+                            key: ValueKey('receipts.refund.$number'),
+                          ),
                         if (r.isVoid)
                           StatusBadge(
                             'VOID',
