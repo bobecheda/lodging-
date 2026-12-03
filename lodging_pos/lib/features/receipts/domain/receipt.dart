@@ -53,7 +53,11 @@ final class ReceiptVoid {
     required this.voidedAt,
     required this.voidedBy,
     required this.reason,
+    this.stay = false,
   });
+
+  /// Voided with its whole stay (v2 PR 8b), not the payment alone.
+  final bool stay;
 
   /// UTC.
   final DateTime voidedAt;
@@ -143,11 +147,14 @@ final class Receipt {
 
   bool get isVoid => voided != null;
 
-  /// `Voided Fri 16 Oct 2026, 08:05 by Grace Supervisor: Duplicate`.
+  /// `Payment voided Fri 16 Oct 2026, 08:05 by Grace Supervisor:
+  /// Duplicate`, or `Stay voided …` (v2 PR 8b); the same on screen and in
+  /// the PDF.
   String? get voidLine => switch (voided) {
     final v? =>
-      'Voided ${formatDayDate(v.voidedAt)} ${toNairobi(v.voidedAt).year}, '
-          '${formatTime(v.voidedAt)} by ${v.voidedBy}: ${v.reason}',
+      '${v.stay ? 'Stay' : 'Payment'} voided ${formatDayDate(v.voidedAt)} '
+          '${toNairobi(v.voidedAt).year}, ${formatTime(v.voidedAt)} by '
+          '${v.voidedBy}: ${v.reason}',
     null => null,
   };
 

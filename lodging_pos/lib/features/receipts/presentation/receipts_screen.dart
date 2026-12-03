@@ -12,6 +12,7 @@ import '../../../core/auth/session.dart';
 import '../../../core/clock/nairobi.dart';
 import '../../../core/contacts/phone.dart';
 import '../../../core/money/kes.dart';
+import '../../voids/presentation/void_dialog.dart';
 import '../data/receipts_repository.dart';
 import '../domain/receipt_list.dart';
 import 'receipt_view.dart';
@@ -407,7 +408,7 @@ class _ReceiptRowState extends ConsumerState<_ReceiptRow> {
 }
 
 /// A receipt in the 440 px side panel: the receipt, then Print and Save PDF
-/// for desk users (`printReceipts`). PR 8b adds Void…
+/// for desk users (`printReceipts`) and Void… for `voidRecords` (v2 PR 8b).
 class ReceiptSidePanel extends StatelessWidget {
   const ReceiptSidePanel({super.key, required this.paymentId});
 
@@ -437,7 +438,10 @@ class ReceiptSidePanel extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(Space.x24),
-            child: ReceiptPanel(paymentId: paymentId),
+            child: ReceiptPanel(
+              paymentId: paymentId,
+              actions: [ReceiptVoidAction(paymentId: paymentId)],
+            ),
           ),
         ),
       ],

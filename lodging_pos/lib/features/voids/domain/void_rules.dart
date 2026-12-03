@@ -295,3 +295,71 @@ void checkVoid(
     throw VoidRuleViolation(message);
   }
 }
+
+// ── The receipt's Void… dialog (v2 PR 8b) ─────────────────────────────────
+
+/// "This payment": today's help text.
+const voidPaymentHelp =
+    'Money that was never taken: it leaves the shift and the owner’s '
+    'figures. The guest stays in the bed.';
+
+/// "The whole stay": today's help text.
+const voidStayHelp =
+    'A wrong guest, bed or method: the stay and every payment behind it. '
+    'The bed becomes available and needs cleaning.';
+
+/// One of the dialog's two options.
+final class VoidOption {
+  const VoidOption({required this.plan, required this.blocker});
+
+  final VoidPlan plan;
+
+  /// Why it can't be voided, or null.
+  final String? blocker;
+
+  VoidTarget get target => plan.target;
+  bool get possible => blocker == null;
+
+  String get title =>
+      target == VoidTarget.payment ? 'This payment' : 'The whole stay';
+
+  String get help =>
+      target == VoidTarget.payment ? voidPaymentHelp : voidStayHelp;
+}
+
+/// Where the dialog starts: the choice, straight to the only possible
+/// option, or nothing possible (both reasons shown, no Void).
+enum VoidStart { choose, single, none }
+
+/// What the receipt's Void… offers [by] (the brief, "Void").
+final class VoidChoices {
+  const VoidChoices(this.options);
+
+  /// "This payment", then "The whole stay".
+  final List<VoidOption> options;
+
+  VoidStart get start => switch (options.where((o) => o.possible).length) {
+    0 => VoidStart.none,
+    1 => VoidStart.single,
+    _ => VoidStart.choose,
+  };
+
+  /// The only possible option, when there is exactly one.
+  VoidOption? get single =>
+      start == VoidStart.single ? options.firstWhere((o) => o.possible) : null;
+
+  /// Whether the receipt shows Void… at all: not once everything it could
+  /// void is voided (a voided receipt can't be voided again).
+  bool get offered => options.any((o) => o.plan.alreadyVoided == null);
+}
+
+/// The dialog's options for a payment's receipt: [paymentPlan] and the plan
+/// for the stay it paid ([stayPlan]), each with [by]'s blocker.
+VoidChoices voidChoices({
+  required VoidPlan paymentPlan,
+  required VoidPlan stayPlan,
+  required UserAccount by,
+}) => VoidChoices([
+  VoidOption(plan: paymentPlan, blocker: voidBlocker(paymentPlan, by)),
+  VoidOption(plan: stayPlan, blocker: voidBlocker(stayPlan, by)),
+]);

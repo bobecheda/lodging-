@@ -374,17 +374,15 @@ void main() {
       expect(find.byKey(ValueKey('cash.row.open.$maryShift')), findsOneWidget);
     });
 
-    testWidgets('/shifts goes to Cash; More ▾ keeps only Voids', (
-      tester,
-    ) async {
+    testWidgets('/shifts goes to Cash; no Shifts tab', (tester) async {
       final app = await pumpDeskApp(tester, env);
       await signInAs(tester, 'supervisor', 'super-pass');
       app.read(routerProvider).go(Routes.shifts);
       await tester.pumpAndSettle();
       expect(locationOf(app), Routes.cash);
       expect(find.byKey(const ValueKey('nav.${Routes.shifts}')), findsNothing);
-      await tapNav(tester, Routes.voids);
-      expect(locationOf(app), Routes.voids);
+      await tapNav(tester, Routes.receipts);
+      expect(locationOf(app), Routes.receipts);
       expect(find.byKey(const ValueKey('nav.${Routes.shifts}')), findsNothing);
     });
 

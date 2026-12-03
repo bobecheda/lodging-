@@ -16,7 +16,6 @@ import '../features/guests/presentation/guests_screen.dart';
 import '../features/receipts/presentation/receipts_screen.dart';
 import '../features/shifts/presentation/cash_screen.dart';
 import '../features/shifts/presentation/drawer_count_screen.dart';
-import '../features/voids/presentation/voids_screen.dart';
 import '../features/refunds/presentation/refund_detail_screen.dart';
 import '../features/refunds/presentation/refunds_screen.dart';
 import '../features/stays/presentation/check_in_screen.dart';
@@ -203,7 +202,8 @@ GoRouter router(Ref ref) {
           ),
           GoRoute(
             path: Routes.voids,
-            pageBuilder: (_, state) => deskPage(state, const VoidsScreen()),
+            // Voiding moved onto the receipt (v2 PR 8b).
+            redirect: (_, _) => Routes.receipts,
           ),
           GoRoute(
             path: Routes.cash,

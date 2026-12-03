@@ -45,6 +45,29 @@ void main() {
       ]);
       expect([for (final r in rows) r.figure], ['KES 700', 'KES 600']);
     });
+
+    test('on the desk the row knows its voided payment, to open that '
+        'receipt (v2 PR 8b); the phone gives none', () {
+      final desk = unpaidStays([
+        ActiveStayCharges(
+          stayId: 's-a',
+          roomNumber: '4',
+          bedLabel: 'A',
+          charges: const [
+            (receiptNumber: 'R-000041', amount: 700, paymentVoided: true),
+            (receiptNumber: 'R-000044', amount: 1400, paymentVoided: true),
+          ],
+          paymentIds: const {'R-000041': 'p-41', 'R-000044': 'p-44'},
+        ),
+      ]).single;
+      expect(desk.voidedPaymentId, 'p-44', reason: 'the latest voided one');
+      final phone = unpaidStays([
+        stay('s-a', 'A', [
+          (receiptNumber: 'R-000041', amount: 700, paymentVoided: true),
+        ]),
+      ]).single;
+      expect(phone.voidedPaymentId, isNull);
+    });
   });
 
   group('Needs your attention: voids the cloud refused', () {

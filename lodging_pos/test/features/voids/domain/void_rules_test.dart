@@ -336,4 +336,82 @@ void main() {
       'Voids R-000001 (KES 700).',
     );
   });
+
+  group('the receipt’s Void… dialog (v2 PR 8b)', () {
+    VoidChoices choices(VoidFacts facts, UserAccount by, {String id = '1'}) =>
+        voidChoices(
+          paymentPlan: paymentVoidPlan(facts, id),
+          stayPlan: stayVoidPlan(facts, facts.payments[id]!.stayIds.first),
+          by: by,
+        );
+
+    test('both possible: it asks "This payment" or "The whole stay", each '
+        'with its help', () {
+      final c = choices(oneBed(), supervisor);
+      expect(c.start, VoidStart.choose);
+      expect(
+        [for (final o in c.options) o.title],
+        ['This payment', 'The whole stay'],
+      );
+      expect(c.options.first.help, voidPaymentHelp);
+      expect(c.options.last.help, voidStayHelp);
+      expect([for (final o in c.options) o.blocker], [null, null]);
+      expect(c.offered, isTrue);
+    });
+
+    test('only one possible: straight to it', () {
+      // The supervisor took the extension (payment 2) but not the
+      // check-in: payment 1 alone is theirs to void; the stay isn't.
+      final c = choices(oneBed(extendedBy: 'supervisor'), supervisor);
+      expect(c.start, VoidStart.single);
+      expect(c.single!.target, VoidTarget.payment);
+      expect(
+        c.options.last.blocker,
+        'You took R-000002 yourself, so someone else must void this stay.',
+      );
+    });
+
+    test('a voided payment: only the whole stay is left (Today’s link)', () {
+      final facts = VoidFacts(
+        payments: [
+          payment('1', stays: ['s-a'], voided: true),
+        ],
+        stays: [
+          stay('s-a', payments: ['1']),
+        ],
+      );
+      final c = choices(facts, supervisor);
+      expect(c.start, VoidStart.single);
+      expect(c.single!.target, VoidTarget.stay);
+      expect(c.options.first.blocker, isNotNull);
+    });
+
+    test('none possible: both shown with today’s reasons, no Void', () {
+      final refund = choices(oneBed(refund: true), supervisor);
+      expect(refund.start, VoidStart.none);
+      expect(refund.single, isNull);
+      for (final o in refund.options) {
+        expect(o.blocker, contains('has a refund'));
+      }
+      expect(refund.offered, isTrue);
+
+      final own = choices(oneBed(checkedInBy: 'supervisor'), supervisor);
+      expect(own.start, VoidStart.none);
+      expect(own.options.first.blocker, contains('yourself'));
+    });
+
+    test('everything already voided: the receipt offers no Void… at all', () {
+      final facts = VoidFacts(
+        payments: [
+          payment('1', stays: ['s-a'], voided: true),
+        ],
+        stays: [
+          stay('s-a', payments: ['1'], voided: true),
+        ],
+      );
+      final c = choices(facts, supervisor);
+      expect(c.start, VoidStart.none);
+      expect(c.offered, isFalse);
+    });
+  });
 }

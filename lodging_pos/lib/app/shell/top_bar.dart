@@ -187,6 +187,9 @@ class _TopBarState extends ConsumerState<TopBar> {
                   tabWidths: tabWidths,
                   trailing: trailing,
                   nameWidth: _UserButton.nameWidthOf(ref, user, t, scaler),
+                  nameFitsHeight:
+                      _UserButton.nameHeightOf(ref, user, t, scaler) <=
+                      Sizes.target,
                 );
           final collapsed = layout == BarLayout.folded;
           final showName = layout == BarLayout.full;
@@ -811,6 +814,16 @@ class _UserButton extends ConsumerWidget {
         _textWidth(user.fullName, t.secondaryMedium, scaler),
         _textWidth(_userLine(ref, user), t.meta, scaler),
       );
+
+  /// The name and the line under it, stacked, at this text size.
+  static double nameHeightOf(
+    WidgetRef ref,
+    UserAccount user,
+    LodgingType t,
+    TextScaler scaler,
+  ) =>
+      _textHeight(user.fullName, t.secondaryMedium, scaler) +
+      _textHeight(_userLine(ref, user), t.meta, scaler);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

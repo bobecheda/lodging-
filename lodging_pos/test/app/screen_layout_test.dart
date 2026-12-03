@@ -1449,6 +1449,37 @@ void screens(Size size) {
       await atScales(tester, app, 'R-000034');
     });
 
+    testWidgets('Void… (v2 PR 8b): the choice, the reason with its error, '
+        'then the voided receipt; text ×1 and ×1.5', (tester) async {
+      final app = await busyReceipts(tester);
+      await tapKey(tester, 'receipts.item.R-000034');
+      await atScales(tester, app, 'Void…');
+      await tapKey(tester, 'receipt.voidOpen');
+      await atScales(tester, app, 'The whole stay');
+      await tapKey(tester, 'void.option.payment');
+      await tapKey(tester, 'void.confirm');
+      await atScales(tester, app, 'Say why it is being voided.');
+      await enterKey(tester, 'void.reason', 'Was M-Pesa, not cash');
+      await tapKey(tester, 'void.confirm');
+      await atScales(tester, app, 'VOID');
+    });
+
+    testWidgets('the bed panel’s receipt, opened from its row (v2 PR 8b)', (
+      tester,
+    ) async {
+      final app = await busyReceipts(tester);
+      await tapNav(tester, Routes.home);
+      await tapKey(tester, 'board.bed.1A');
+      final row = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('panel.receipt.'),
+      );
+      await tester.tap(row.first);
+      await tester.pumpAndSettle();
+      await expectCleanLayout(tester, app, Routes.home, 'Back to the bed');
+    });
+
     testWidgets('no receipt matches a search', (tester) async {
       final app = await busyReceipts(tester);
       await enterKey(tester, 'receipts.search', 'R-999');

@@ -434,7 +434,7 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 /// Goes to [route] through the desk's navigation (v2 PR 3): its tab, or
-/// the row in Setup ▾ / More ▾, or the drawer when the tabs don't fit
+/// the row in Setup ▾, or the drawer when the tabs don't fit
 /// (they always collapse with the tests' wide placeholder font).
 Future<void> tapNav(WidgetTester tester, String route) async {
   final row = find.byKey(ValueKey('nav.$route'));
@@ -444,7 +444,7 @@ Future<void> tapNav(WidgetTester tester, String route) async {
       await tester.tap(menu);
       await tester.pumpAndSettle();
     } else {
-      for (final group in ['group.setup', 'group.more']) {
+      for (final group in ['group.setup']) {
         final tab = find.byKey(ValueKey('nav.$group'));
         if (tab.evaluate().isEmpty) continue;
         await tester.tap(tab);

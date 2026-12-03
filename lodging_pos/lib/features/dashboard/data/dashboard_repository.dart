@@ -213,10 +213,12 @@ class DashboardRepository {
             List<({String receiptNumber, int amount, bool paymentVoided})>,
           )
         >{};
+    final paymentIds = <String, Map<String, String>>{};
     for (final r in rows) {
       final stay = r.readTable(_db.stays);
       if (voided.contains(('stay', stay.id))) continue;
       final payment = r.readTable(_db.payments);
+      (paymentIds[stay.id] ??= {})[payment.receiptNumber] = payment.id;
       byStay.putIfAbsent(stay.id, () => (stay, [])).$2.add((
         receiptNumber: payment.receiptNumber,
         amount: r.readTable(_db.stayCharges).amount,
@@ -230,6 +232,7 @@ class DashboardRepository {
           roomNumber: stay.roomNumber,
           bedLabel: stay.bedLabel,
           charges: charges,
+          paymentIds: paymentIds[stay.id] ?? const {},
         ),
     ];
   }

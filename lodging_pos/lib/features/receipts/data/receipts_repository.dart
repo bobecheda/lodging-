@@ -540,6 +540,18 @@ class ReceiptsRepository {
         : await (_db.select(
             _db.users,
           )..where((u) => u.id.equals(voided.voidedBy))).getSingle();
+    // Voided with its whole stay: the stay's void is the same operation,
+    // written in the same instant (v2 PR 8b).
+    final byStay =
+        voided != null &&
+        (await (_db.select(_db.voids)..where(
+                  (v) =>
+                      v.targetType.equals('stay') &
+                      v.targetId.isIn([for (final s in stays) s.id]) &
+                      v.voidedAt.equals(voided.voidedAt),
+                ))
+                .get())
+            .isNotEmpty;
 
     return Receipt(
       lodgingName:
@@ -579,6 +591,7 @@ class ReceiptsRepository {
               voidedAt: voided.voidedAt,
               voidedBy: voider!.fullName,
               reason: voided.reason,
+              stay: byStay,
             ),
     );
   }

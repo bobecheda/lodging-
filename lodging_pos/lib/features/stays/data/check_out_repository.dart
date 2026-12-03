@@ -20,6 +20,9 @@ typedef PaidCharge = ({
   ChargeLine charge,
   String receiptNumber,
   PaymentMethod method,
+
+  /// The payment's id: the bed panel's receipt row opens it (v2 PR 8b).
+  String paymentId,
 });
 
 /// A stay as the bed panel shows it.
@@ -167,6 +170,7 @@ class CheckOutRepository {
           charge: _line(r.readTable(_db.stayCharges)),
           receiptNumber: r.readTable(_db.payments).receiptNumber,
           method: PaymentMethod.parse(r.readTable(_db.payments).method),
+          paymentId: r.readTable(_db.payments).id,
         ),
     ];
     var stay = Stay.fromCheckIn(
