@@ -266,7 +266,7 @@ void main() {
       expect(find.text('October so far · net'), findsOneWidget);
       expect(text(tester, 'owner.money.net'), 'KES 4,200');
       expect(text(tester, 'owner.money.received'), 'KES 4,200');
-      expect(text(tester, 'owner.money.refunds'), '− KES 0');
+      expect(text(tester, 'owner.money.refunds'), 'KES 0');
       expect(find.text('Same point in September'), findsOneWidget);
       expect(text(tester, 'owner.money.before'), 'KES 0');
       expect(

@@ -174,7 +174,7 @@ final class VoidPlan {
       for (final p in payments) '${p.receiptNumber} (${formatKes(p.amount)})',
     ];
     final what = [
-      if (stays.isNotEmpty) _and([for (final s in stays) s.place]),
+      if (stays.isNotEmpty) _places(stays),
       if (money.isNotEmpty) _and(money),
     ];
     final closing = staysToClose;
@@ -184,7 +184,7 @@ final class VoidPlan {
       if (closing.length == 1)
         '${closing.single.place} becomes available and needs cleaning.'
       else if (closing.length > 1)
-        'Both beds become available and need cleaning.',
+        'Both become available and need cleaning.',
       if (inUse.isNotEmpty)
         '${_and([for (final s in inUse) s.place])} '
             '${inUse.length == 1 ? 'stays' : 'stay'} in use, with nights no '
@@ -192,6 +192,20 @@ final class VoidPlan {
             'the stay instead, mark the bed clean and check the guest in '
             'again.',
     ].join(' ');
+  }
+
+  /// "Room 8 · Beds A and B" for one room's beds, "Room 8 · Bed A" for one.
+  static String _places(List<VoidStay> stays) {
+    final byRoom = <String, List<String>>{};
+    for (final s in stays) {
+      (byRoom[s.roomNumber] ??= []).add(s.bedLabel);
+    }
+    return _and([
+      for (final MapEntry(key: room, value: beds) in byRoom.entries)
+        beds.length == 1
+            ? 'Room $room · Bed ${beds.single}'
+            : 'Room $room · Beds ${_and(beds..sort())}',
+    ]);
   }
 
   static String _and(List<String> items) => items.length <= 1
@@ -237,10 +251,13 @@ VoidPlan stayVoidPlan(VoidFacts facts, String stayId) {
     stays.add(s.id);
     for (final pid in s.paymentIds) {
       final p = facts.payments[pid];
-      // A voided payment no longer ties stays together.
-      if (p == null || p.voided || payments.contains(pid)) continue;
-      payments.add(pid);
+      if (p == null) continue;
+      // Even voided, a payment still ties its stays into one booking: the
+      // whole stay on a two-bed receipt voids both beds (brief, 3 Dec). It
+      // isn't voided again.
       queue.addAll(p.stayIds);
+      if (p.voided || payments.contains(pid)) continue;
+      payments.add(pid);
     }
   }
   final voidStays = [for (final id in stays) facts.stays[id]!];

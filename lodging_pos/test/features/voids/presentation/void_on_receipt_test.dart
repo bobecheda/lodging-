@@ -21,6 +21,7 @@ import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 import 'package:lodging_pos/features/stays/data/check_in_repository.dart';
 import 'package:lodging_pos/features/stays/domain/check_in.dart';
 import 'package:lodging_pos/features/stays/domain/stay_rules.dart';
+import 'package:lodging_pos/features/stays/presentation/bed_panel.dart';
 import 'package:lodging_pos/features/voids/data/voids_repository.dart';
 
 import '../../../helpers/fixtures.dart';
@@ -325,6 +326,31 @@ void main() {
       expect(find.text('Void this stay?'), findsOneWidget);
       expect(find.byKey(const ValueKey('void.back')), findsNothing);
       expect(find.byKey(const ValueKey('void.option.payment')), findsNothing);
+      // A two-bed receipt: both beds, even with the payment voided (brief,
+      // 3 Dec).
+      expect(
+        text(tester, 'void.summary'),
+        'Voids Room 8 · Beds A and B. Both become available and need '
+        'cleaning.',
+      );
+      await enterKey(tester, 'void.reason', 'Wrong guest');
+      await tapKey(tester, 'void.confirm');
+      await _expectRoom8Voided(env);
+      await done(tester);
+    });
+
+    testWidgets('a two-bed booking whose payment was voided: "Void this '
+        'stay" from Bed B’s panel voids both beds too', (tester) async {
+      await VoidsRepository(
+        env.db,
+        env.audit,
+      ).voidPayment(supervisor, twoBeds.paymentId, 'Was M-Pesa');
+      await signIn(tester);
+      await tapKey(tester, 'board.bed.8B');
+      await tapKey(tester, 'panel.void');
+      await enterKey(tester, 'panel.voidReason', 'Wrong guest');
+      await tapKey(tester, 'panel.voidConfirm');
+      await _expectRoom8Voided(env);
       await done(tester);
     });
 
@@ -426,17 +452,43 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('the Receipts table tags a refund row "Refund" in words, at '
-      'least 12 px; payment rows have no tag', (tester) async {
+  testWidgets('the Receipts table tags rows "Void" and "Refund": words, the '
+      'same case and size (12 px), inline after the number; refunds read '
+      '"−KES 1,400" (brief, 3 Dec)', (tester) async {
+    await VoidsRepository(
+      env.db,
+      env.audit,
+    ).voidPayment(supervisor, solo.paymentId, 'Duplicate');
     await signIn(tester);
     await tapNav(tester, Routes.receipts);
-    final tag = find.byKey(const ValueKey('receipts.refund.R-000099'));
-    expect(tag, findsOneWidget);
-    final label = tester.widget<Text>(
-      find.descendant(of: tag, matching: find.byType(Text)),
-    );
-    expect(label.data, 'Refund');
-    expect(label.style!.fontSize, greaterThanOrEqualTo(12));
+    for (final (key, number, words) in [
+      ('receipts.refund.R-000099', 'R-000099', 'Refund'),
+      ('receipts.void.${solo.receiptNumber}', solo.receiptNumber, 'Void'),
+    ]) {
+      final tag = find.byKey(ValueKey(key));
+      expect(tag, findsOneWidget, reason: key);
+      final label = tester.widget<Text>(
+        find.descendant(of: tag, matching: find.byType(Text)),
+      );
+      expect(label.data, words);
+      expect(label.style!.fontSize, 12, reason: key);
+      // Inline: on the number's line, just after it.
+      final numberRect = tester.getRect(
+        find.descendant(
+          of: find.byKey(ValueKey('receipts.item.$number')),
+          matching: find.text(number),
+        ),
+      );
+      final tagRect = tester.getRect(tag);
+      expect(tagRect.left, greaterThan(numberRect.right), reason: key);
+      expect(
+        (tagRect.center.dy - numberRect.center.dy).abs(),
+        lessThan(2),
+        reason: '$key on the number’s line',
+      );
+    }
+    // A refund's amount: a real minus sign (U+2212) before KES.
+    expect(text(tester, 'receipts.amount.R-000099'), '−KES 1,400');
     expect(
       find.byKey(ValueKey('receipts.refund.${solo.receiptNumber}')),
       findsNothing,
@@ -549,6 +601,36 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('the receipt panel is the bed panel’s slide-over: the window’s '
+      'right edge, full height under the top bar, the scrim over the whole '
+      'page (brief, 3 Dec)', (tester) async {
+    final app = await signIn(tester);
+    final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final barBottom = tester
+        .getRect(find.byKey(const ValueKey('shell.topBar')))
+        .bottom;
+    void expectSlideOver(Finder panel, String what) {
+      final r = tester.getRect(panel);
+      expect(r.right, window.width, reason: '$what: the right edge');
+      expect(r.top, barBottom, reason: '$what: under the top bar');
+      expect(r.bottom, window.height, reason: '$what: full height');
+      final scrim = tester.getRect(find.byType(ModalBarrier).last);
+      expect(
+        (scrim.left, scrim.right, scrim.top, scrim.bottom),
+        (0.0, window.width, barBottom, window.height),
+        reason: '$what: the scrim over the whole page',
+      );
+    }
+
+    await openReceipt(tester, app, twoBeds.paymentId);
+    expectSlideOver(find.byKey(const ValueKey('receipts.panel')), 'receipt');
+    await tapKey(tester, 'receipts.panel.close');
+    await tapNav(tester, Routes.home);
+    await tapKey(tester, 'board.bed.10A');
+    expectSlideOver(find.byType(BedPanel), 'bed panel');
+    await done(tester);
+  });
+
   testWidgets('removed: no Voids, no More ▾; /voids goes to Receipts', (
     tester,
   ) async {
@@ -560,6 +642,31 @@ void main() {
     expect(locationOf(app), Routes.receipts);
     await done(tester);
   });
+}
+
+/// Room 8's two stays are voided and closed; both beds need cleaning.
+Future<void> _expectRoom8Voided(TestEnv env) async {
+  final room = (await env.db.select(env.db.rooms).get()).firstWhere(
+    (r) => r.roomNumber == '8',
+  );
+  final beds = await (env.db.select(
+    env.db.beds,
+  )..where((b) => b.roomId.equals(room.id))).get();
+  expect(beds, hasLength(2));
+  final stays = await (env.db.select(
+    env.db.stays,
+  )..where((s) => s.bedId.isIn([for (final b in beds) b.id]))).get();
+  final voided = {
+    for (final v in await env.db.select(env.db.voids).get())
+      if (v.targetType == 'stay') v.targetId,
+  };
+  for (final s in stays) {
+    expect(voided, contains(s.id), reason: 'Bed ${s.bedLabel} voided');
+    expect(s.status, 'closed', reason: 'Bed ${s.bedLabel} closed');
+  }
+  for (final b in beds) {
+    expect(b.cleanliness, 'not_cleaned', reason: 'Bed ${b.label}');
+  }
 }
 
 /// The stay [r] paid for (one bed).

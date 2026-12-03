@@ -217,7 +217,7 @@ void main() {
       expect(r.chargeRows, [('3 nights refunded', '3 × 700')]);
       expect(
         (r.total, r.totalText, r.totalLabel),
-        (-2100, '− KES 2,100', 'Total refunded'),
+        (-2100, '−KES 2,100', 'Total refunded'),
       );
     });
 

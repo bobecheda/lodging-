@@ -691,7 +691,7 @@ class _BedPanelState extends ConsumerState<BedPanel> {
         for (final p in plan.payments)
           _InfoRow(
             [p.receiptNumber, ?methods[p.receiptNumber]?.label].join(' · '),
-            '− ${formatKes(p.amount)}',
+            formatKes(-p.amount),
             mono: true,
             valueColor: c.redText,
           ),

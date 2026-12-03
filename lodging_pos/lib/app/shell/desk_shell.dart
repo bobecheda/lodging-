@@ -269,24 +269,11 @@ class DeskShell extends ConsumerWidget {
         children: [
           TopBar(location: location, entries: entries, user: user),
           if (ref.watch(deskBehindProvider) != null) const _BehindBanner(),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: math.min(box.maxWidth, Sizes.contentMax),
-                  height: box.maxHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.x28,
-                      vertical: Space.x24,
-                    ),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // The pages' navigator fills everything under the top bar, so a
+          // side panel slides over from the window's right edge with its
+          // scrim over the whole page (brief, 3 Dec). Each page frames
+          // itself (`deskPage`, `PageFrame`).
+          Expanded(child: child),
         ],
       ),
     );

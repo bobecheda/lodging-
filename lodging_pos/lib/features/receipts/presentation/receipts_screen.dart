@@ -190,7 +190,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
 /// The columns' widths; Guest takes the rest.
 abstract final class _Col {
-  static const receipt = 120.0;
+  // The number and its tag ("Void", "Refund") on one line (brief, 3 Dec).
+  static const receipt = 140.0;
   static const bed = 150.0;
   static const method = 90.0;
   static const amount = 120.0;
@@ -330,7 +331,7 @@ class _ReceiptRowState extends ConsumerState<_ReceiptRow> {
                           ),
                         if (r.isVoid)
                           StatusBadge(
-                            'VOID',
+                            'Void',
                             key: ValueKey('receipts.void.$number'),
                             tone: BadgeTone.danger,
                           ),

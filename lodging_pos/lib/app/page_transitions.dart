@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,7 +32,7 @@ Page<void> deskPage(
   };
   return CustomTransitionPage<void>(
     key: state.pageKey,
-    child: child,
+    child: PageFrame(child: child),
     transitionDuration: inTime,
     reverseTransitionDuration: outTime,
     transitionsBuilder: (context, animation, _, child) {
@@ -49,6 +51,33 @@ Page<void> deskPage(
         PageKind.flow => _FlowTransition(animation: animation, child: child),
       };
     },
+  );
+}
+
+/// A page's frame inside the shell: at most `Sizes.contentMax` wide,
+/// centred, with the page padding. The navigator around it fills the whole
+/// area under the top bar, so side panels open over all of it.
+class PageFrame extends StatelessWidget {
+  const PageFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: math.min(box.maxWidth, Sizes.contentMax),
+        height: box.maxHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.x28,
+            vertical: Space.x24,
+          ),
+          child: child,
+        ),
+      ),
+    ),
   );
 }
 

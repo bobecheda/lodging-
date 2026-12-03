@@ -359,7 +359,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('R-000001 · Cash'), findsOneWidget);
-      expect(find.text('− KES 700'), findsOneWidget);
+      expect(find.text('−KES 700'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(BedPanel),

@@ -215,7 +215,7 @@ class _TotalCard extends StatelessWidget {
           ),
           _AmountRow(
             'Refunds paid',
-            '− ${formatKes(money.refundsPaid)}',
+            formatKes(-money.refundsPaid),
             amountKey: const ValueKey('owner.money.refunds'),
           ),
           _AmountRow(

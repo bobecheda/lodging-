@@ -1,4 +1,6 @@
-/// Money is whole KES as `int` (see CLAUDE.md). Display: `KES 1,000`.
+/// Money is whole KES as `int` (see CLAUDE.md). Display: `KES 1,000`, and
+/// `−KES 1,400` for a negative amount (a real minus sign, U+2212, before
+/// KES; brief, 3 Dec).
 String formatKes(int amount) {
   final digits = amount.abs().toString();
   final grouped = StringBuffer();
@@ -6,11 +8,11 @@ String formatKes(int amount) {
     if (i > 0 && (digits.length - i) % 3 == 0) grouped.write(',');
     grouped.write(digits[i]);
   }
-  return 'KES ${amount < 0 ? '-' : ''}$grouped';
+  return '${amount < 0 ? '−' : ''}KES $grouped';
 }
 
 /// `1,000`: [formatKes] without the KES prefix.
-String formatKesPlain(int amount) => formatKes(amount).substring('KES '.length);
+String formatKesPlain(int amount) => formatKes(amount).replaceFirst('KES ', '');
 
 final _kesInput = RegExp(
   r'^(?:kes\s*)?(\d{1,3}(?:,\d{3})+|\d+)$',

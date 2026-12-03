@@ -277,7 +277,8 @@ void main() {
       expect(plan.amount, 1900);
     });
 
-    test('a voided payment no longer ties two stays together', () {
+    test('a voided payment still ties the booking’s two beds: the whole '
+        'stay from either bed takes both (brief, 3 Dec)', () {
       final facts = VoidFacts(
         payments: [
           payment('1', stays: ['s-a', 's-b'], voided: true),
@@ -288,9 +289,16 @@ void main() {
           stay('s-b', bed: 'B', payments: ['1']),
         ],
       );
-      final plan = stayVoidPlan(facts, 's-a');
-      expect([for (final s in plan.stays) s.id], ['s-a']);
-      expect([for (final p in plan.payments) p.id], ['2']);
+      for (final (from, order) in const [
+        ('s-a', ['s-a', 's-b']),
+        ('s-b', ['s-b', 's-a']),
+      ]) {
+        final plan = stayVoidPlan(facts, from);
+        expect([for (final s in plan.stays) s.id], order, reason: from);
+        // The voided payment isn't voided again; the one still standing is.
+        expect([for (final p in plan.payments) p.id], ['2'], reason: from);
+        expect(plan.staysToClose, hasLength(2), reason: from);
+      }
     });
 
     test('a refund on the other bed of the booking blocks the whole void', () {
@@ -322,8 +330,22 @@ void main() {
     );
     expect(
       stayVoidPlan(facts, 's-a').summary,
-      'Voids Room 4 · Bed A and Room 4 · Bed B, and R-000001 (KES 1,300). '
-      'Both beds become available and need cleaning.',
+      'Voids Room 4 · Beds A and B, and R-000001 (KES 1,300). Both become '
+      'available and need cleaning.',
+    );
+    // After the payment was voided: the beds alone (brief, 3 Dec).
+    final paymentGone = VoidFacts(
+      payments: [
+        payment('1', stays: ['s-a', 's-b'], amount: 1300, voided: true),
+      ],
+      stays: [
+        stay('s-a', payments: ['1']),
+        stay('s-b', bed: 'B', payments: ['1']),
+      ],
+    );
+    expect(
+      stayVoidPlan(paymentGone, 's-b').summary,
+      'Voids Room 4 · Beds A and B. Both become available and need cleaning.',
     );
     expect(
       paymentVoidPlan(oneBed(), '2').summary,

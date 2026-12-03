@@ -184,7 +184,7 @@ void main() {
       expect(await status(), RefundStatus.paid);
       expect(text(tester, 'receipt.title'), 'REFUND');
       expect(text(tester, 'receipt.number'), 'R-000002');
-      expect(text(tester, 'receipt.total'), '− KES 1,400');
+      expect(text(tester, 'receipt.total'), '−KES 1,400');
       expect(find.text('2 nights refunded'), findsOneWidget);
       await tapKey(tester, 'receipt.print');
       expect(env.receiptOutput.printed, ['R-000002.pdf']);

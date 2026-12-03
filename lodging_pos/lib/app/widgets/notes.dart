@@ -81,8 +81,9 @@ class Note extends StatelessWidget {
 /// [danger]: a voided record (VOID).
 enum BadgeTone { neutral, active, warning, disabled, danger }
 
-/// A small caps status label, e.g. ACTIVE, CLOSED · REPAIRS, MUST SET
-/// PASSWORD, DISABLED. Pass the text in capitals.
+/// A small status label, e.g. ACTIVE, CLOSED · REPAIRS, MUST SET PASSWORD,
+/// DISABLED, or the Receipts table's sentence-case "Void" and "Refund"
+/// tags (brief, 3 Dec). The text is shown as given.
 class StatusBadge extends StatelessWidget {
   const StatusBadge(this.text, {super.key, this.tone = BadgeTone.neutral});
 

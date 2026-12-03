@@ -1448,7 +1448,7 @@ void screens(Size size) {
       await atScales(tester, app, 'Refund');
       await atScales(tester, app, 'Show older');
       await tapKey(tester, 'receipts.showOlder');
-      await atScales(tester, app, 'VOID');
+      await atScales(tester, app, 'Void');
     });
 
     testWidgets('a receipt in the side panel, text ×1 and ×1.5', (

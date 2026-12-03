@@ -229,9 +229,8 @@ final class Receipt {
     return isRefund ? -sum : sum;
   }
 
-  /// `KES 2,100`, or `− KES 2,100` on a REFUND receipt.
-  String get totalText =>
-      total < 0 ? '− ${formatKes(-total)}' : formatKes(total);
+  /// `KES 2,100`, or `−KES 2,100` on a REFUND receipt.
+  String get totalText => formatKes(total);
 
   String get totalLabel => isRefund ? 'Total refunded' : 'Total paid';
   String get paidBy => method.label;
