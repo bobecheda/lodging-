@@ -275,6 +275,51 @@ Left over from 7b
 - Starting cash with no receptionist: keep Back on its count step. Yes.
 - Remove the "0" placeholder in empty money fields. Yes.
 
+Decisions after the 8b screenshots (3 Dec)
+- Dialog title "Void this receipt". A fully voided receipt shows no Void… at all.
+- Receipts table tags: "Void" and "Refund", both sentence case, same place (inline after the receipt number), same size (12 px meta). The receipt's own stamp stays "VOID".
+- Refund amounts show as "−KES 1,400" (a real minus sign, U+2212), here and on Money.
+- The whole-room rule above holds even after the payment was voided: "The whole stay" on a two-bed receipt voids both stays, and the dialog names both beds ("Voids Room 8 · Beds A and B. Both become available and need cleaning."). Voiding from the bed panel of either bed does the same.
+- The receipt side panel is the same slide-over as the bed panel: anchored to the window's right edge, full height under the top bar, scrim over the whole page.
+
+## Owner phone (PR 9) — decided 3 Dec 2026, from Claude Code's inventory
+Scope: the owner only (the supervisor's phone is AD-11, after go-live). No cloud changes: the phone already reads drawer_events, shifts, payments and refunds, and decides refunds and cash reviews cloud-first. Built as 9a (frame, Today, Refund request, Sign in), 9c (More, Cash, Audit, Staff, Password), then 9b (Money, Beds, Prices). 9b is restyling only and may follow go-live if time runs short.
+Frames: only Today has a v2 frame. The rest are restyled from this section with v2 tokens, no new frames (as decided 29 Nov for undesigned desk pages).
+
+Everywhere
+- Header: light, like the desk: white, 1 px line at the bottom (no marine band). Left: wordmark and the long date. Under it one Meta line: freshness ("Updated 2 min ago" / butter "Offline · showing 08:10") and the desk line with its dot ("Desk online · up to date", "Desk offline · last seen 07:50", red-text "Desk · sync problem"). Status stays visible (principle 6); the marine budget goes to the Today hero.
+- Bottom bar: Today, Money, Beds, Prices, More with Lucide icons, labels always shown, 44 px+ targets.
+- Lucide icons everywhere; sentence case everywhere ("Daily net · last 14 days"); "could not" → "couldn't".
+- Errors: never raw error text. Offline: "No internet. Showing what was loaded at 08:10." Other failures: "<Screen> couldn't be loaded." + Try again on every screen.
+- Session ended by the cloud: back to Sign in with the line "You were signed out. Sign in again." (today it says nothing).
+- Loading: a skeleton shaped like the cards after 300 ms, not a spinner.
+- Web build: content capped at 480 px, centred, on a wider window.
+- Fits 360×640 and 412×915 at text ×1 and ×1.5; no text under 12 px.
+
+Today (Figma "Phone · Owner Today"), in this order
+1. Needs you (was "Needs your attention"; "Nothing needs you right now."). Rows that open something: Refund to approve → Refund request; rejected cash review → Cash with that entry expanded; price decided → Prices; a shift short → Cash. Rows with nothing to open on the phone (payment voided, records not in the cloud, a void) have no chevron and are not tappable.
+2. Collected today: the marine hero (white money), cash / M-Pesa as two shades of marine, the "▲ 8% vs last Wednesday" line (arrow + number, never colour alone).
+3. Beds now: count line and the four counts in v2 tile colours.
+4. Drawer should hold: KES, "Last count Tue 14:10 · Mary". Computed on the phone with the desk's drawer rules from the same shared code, with a test that both give the same figure for the same rows.
+5. This month.
+The desk owner's Today uses the same cards and changes with it.
+
+More: Cash, Audit trail, Staff, Change password, then Signed in as and Sign out. No subtitles on the menu rows.
+
+More → Cash (replaces Shifts, which is dropped)
+- The desk's Cash on a phone, one column: To review → Drawer should hold (marine hero, no buttons: counting happens at the desk) → On shift (float, cash taken, M-Pesa) → History.
+- To review: Approve / Reject on items the owner may decide, cloud-first through decide_cash_review; offline the buttons are disabled with "Needs internet". Blocker lines as on the desk.
+- History: same rows, chips and expand as the desk; 30 rows then "Show older".
+
+Money / Beds / Prices (9b): today's content and actions, restyled.
+- Beds: v2 tiles (Ready white + marine border, Occupied marine-tint, Overstay red, To clean butter dashed) with the category stripe; still no guest names.
+- Money: amounts as on the desk (refunds "−KES …").
+- Prices: unchanged flow; the Edit price sheet keeps its warnings.
+
+Explanatory lines (principle 11)
+- Kept: Change password "It is also your password at the desk…"; Prices "A new price applies to new check-ins only."; Money's category foot shortened to "Nights stayed, not money paid — the two won't match."
+- Dropped to training: Sign-in's two lines, Beds "Read-only…", Audit "The latest 200 entries…", Staff "Adding staff… at the desk."
+
 ## Colour system (v2)
 | Colour | Token | Meaning |
 |---|---|---|
