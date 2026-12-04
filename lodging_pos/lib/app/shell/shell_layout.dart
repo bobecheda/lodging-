@@ -65,12 +65,16 @@ enum BarLayout { full, noName, folded }
 
 /// [leading]: padding, wordmark and gap; [trailing]: status, user block
 /// (with its name, [nameWidth] of it) and Lock, with padding.
+/// [nameFitsHeight]: false when the name and the line under it are taller
+/// than the user button at this text size; the name then hides even with
+/// room across (v2 PR 8b).
 BarLayout barLayout({
   required double barWidth,
   required double leading,
   required List<double> tabWidths,
   required double trailing,
   required double nameWidth,
+  bool nameFitsHeight = true,
 }) {
   bool fits(double right) => tabsFit(
     barWidth: barWidth,
@@ -78,7 +82,7 @@ BarLayout barLayout({
     trailing: right,
     tabWidths: tabWidths,
   );
-  if (fits(trailing)) return BarLayout.full;
+  if (nameFitsHeight && fits(trailing)) return BarLayout.full;
   if (fits(trailing - nameWidth)) return BarLayout.noName;
   return BarLayout.folded;
 }

@@ -678,12 +678,17 @@ final class ActiveStayCharges {
     required this.roomNumber,
     required this.bedLabel,
     required this.charges,
+    this.paymentIds = const {},
   });
 
   final String stayId;
   final String roomNumber;
   final String bedLabel;
   final List<({String receiptNumber, int amount, bool paymentVoided})> charges;
+
+  /// Each receipt's payment id, by receipt number: the desk's only (v2 PR
+  /// 8b, Today's row opens the voided receipt); the phone gives none.
+  final Map<String, String> paymentIds;
 }
 
 /// A guest still in a bed whose payment was voided (AD-7): nights with no
@@ -695,7 +700,12 @@ final class UnpaidStay {
     required this.bedLabel,
     required this.receipts,
     required this.amount,
+    this.voidedPaymentId,
   });
+
+  /// The latest voided receipt's payment id, on the desk: Today's row
+  /// opens it (v2 PR 8b). Null on the phone.
+  final String? voidedPaymentId;
 
   final String stayId;
   final String roomNumber;
@@ -731,6 +741,10 @@ List<UnpaidStay> unpaidStays(Iterable<ActiveStayCharges> stays) => [
         amount: s.charges
             .where((c) => c.paymentVoided)
             .fold(0, (sum, c) => sum + c.amount),
+        voidedPaymentId:
+            s.paymentIds[s.charges
+                .lastWhere((c) => c.paymentVoided)
+                .receiptNumber],
       ),
 ];
 

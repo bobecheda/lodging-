@@ -93,11 +93,7 @@ class NavItem {
 enum NavGroup {
   /// The supervisor's setup pages. The owner's few (Prices, Staff) are tabs
   /// of their own.
-  setup('Setup', LucideIcons.slidersHorizontal),
-
-  /// Voids only since Cash took over Shifts (PR 7a), until voiding moves
-  /// onto the receipt (PR 8). Temporary: removed in PR 8.
-  more('More', LucideIcons.ellipsis);
+  setup('Setup', LucideIcons.slidersHorizontal);
 
   const NavGroup(this.label, this.icon);
 
@@ -193,13 +189,6 @@ List<NavItem> deskNavItems(Ref ref) => const [
     },
     group: NavGroup.setup,
   ),
-  NavItem(
-    route: Routes.voids,
-    label: 'Voids',
-    icon: LucideIcons.ban,
-    permissions: {Permission.voidRecords},
-    group: NavGroup.more,
-  ),
 ];
 
 /// A tab: one destination, or a group's menu.
@@ -239,7 +228,7 @@ List<NavEntry> navEntriesFor(UserAccount? user, List<NavItem> items) {
   return [
     for (final i in visible)
       if (groupOf(i) == null) NavLink(i),
-    for (final g in const [NavGroup.more, NavGroup.setup])
+    for (final g in const [NavGroup.setup])
       if (visible.where((i) => groupOf(i) == g).toList() case final rows
           when rows.isNotEmpty)
         NavMenu(g, rows),
@@ -280,24 +269,11 @@ class DeskShell extends ConsumerWidget {
         children: [
           TopBar(location: location, entries: entries, user: user),
           if (ref.watch(deskBehindProvider) != null) const _BehindBanner(),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: math.min(box.maxWidth, Sizes.contentMax),
-                  height: box.maxHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.x28,
-                      vertical: Space.x24,
-                    ),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // The pages' navigator fills everything under the top bar, so a
+          // side panel slides over from the window's right edge with its
+          // scrim over the whole page (brief, 3 Dec). Each page frames
+          // itself (`deskPage`, `PageFrame`).
+          Expanded(child: child),
         ],
       ),
     );
@@ -407,4 +383,16 @@ double _textWidth(String text, TextStyle style, TextScaler scaler) {
   final width = measuredWidth(painter.width);
   painter.dispose();
   return width;
+}
+
+double _textHeight(String text, TextStyle style, TextScaler scaler) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+    maxLines: 1,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
 }

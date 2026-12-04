@@ -11,8 +11,10 @@ void main() {
     });
 
     test('shows negatives (shift variance) with a minus sign', () {
-      expect(formatKes(-100), 'KES -100');
-      expect(formatKes(-1500), 'KES -1,500');
+      // A real minus sign, before KES (brief, 3 Dec).
+      expect(formatKes(-100), '−KES 100');
+      expect(formatKes(-1500), '−KES 1,500');
+      expect(formatKesPlain(-1500), '−1,500');
     });
   });
 

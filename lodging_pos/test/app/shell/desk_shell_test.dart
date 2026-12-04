@@ -12,7 +12,7 @@ import 'package:lodging_pos/core/settings/settings_repository.dart';
 import '../../helpers/fixtures.dart';
 
 /// The v2 top bar (docs/ui-redesign-brief.md, "Desk navigation" and "Shell
-/// states"): each role's tabs, Setup ▾ and More ▾, the drawer when the tabs
+/// states"): each role's tabs, Setup ▾ (More ▾ went in v2 PR 8b), the drawer when the tabs
 /// don't fit, the user menu, the status and the keyboard.
 void main() {
   late TestEnv env;
@@ -69,7 +69,9 @@ void main() {
       expect(find.byKey(const ValueKey('shell.indicator')), findsOneWidget);
     });
 
-    testWidgets('the supervisor: Cash, More ▾ and Setup ▾ too', (tester) async {
+    testWidgets('the supervisor: Cash and Setup ▾ too; no More ▾ (v2 PR 8b)', (
+      tester,
+    ) async {
       await env.createFirstSupervisor(testSetup);
       await pumpAt(tester, deskSize);
       await signInAs(tester, 'supervisor', 'super-pass');
@@ -79,14 +81,13 @@ void main() {
         Routes.guests,
         Routes.refunds,
         Routes.cash,
-        'group.more',
         'group.setup',
       ]);
       expect(find.text('Supervisor'), findsWidgets);
     });
 
-    testWidgets('the owner: Today, Cash, Receipts, Prices, Staff and More ▾; '
-        'no Setup (v2 PR 8a)', (tester) async {
+    testWidgets('the owner: Today, Cash, Receipts, Prices, Staff; no Setup, '
+        'no More ▾ (v2 PR 8a, 8b)', (tester) async {
       await env.createFirstSupervisor(testSetup);
       await pumpAt(tester, deskSize);
       await signInAs(tester, 'owner', 'owner-pass');
@@ -96,7 +97,6 @@ void main() {
         Routes.receipts,
         Routes.adminPrices,
         Routes.adminStaff,
-        'group.more',
       ]);
       expect(find.text('Prices'), findsOneWidget);
       expect(find.text('Staff'), findsOneWidget);
@@ -126,6 +126,85 @@ void main() {
     expect(tester.getTopLeft(indicator).dx, greaterThan(under));
   });
 
+  group('without More ▾ (v2 PR 8b): the supervisor’s and the owner’s bar at '
+      'every size and text scale', () {
+    const destinations = {
+      'supervisor': [
+        Routes.home,
+        Routes.receipts,
+        Routes.guests,
+        Routes.refunds,
+        Routes.cash,
+        Routes.adminRooms,
+        Routes.adminPrices,
+        Routes.adminStaff,
+      ],
+      'owner': [
+        Routes.today,
+        Routes.cash,
+        Routes.receipts,
+        Routes.adminPrices,
+        Routes.adminStaff,
+      ],
+    };
+    for (final size in deskSizes) {
+      for (final scale in const [1.0, 1.5]) {
+        for (final MapEntry(key: who, value: routes) in destinations.entries) {
+          testWidgets('$who at ${size.width.toInt()}×${size.height.toInt()}, '
+              'text ×$scale: nothing clipped; every page in the bar or the '
+              'drawer', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            await env.createFirstSupervisor(testSetup);
+            await pumpAt(tester, size);
+            await signInAs(
+              tester,
+              who,
+              who == 'owner' ? 'owner-pass' : 'super-pass',
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(tabs(tester), isNot(contains('group.more')));
+            if (scale > 1) {
+              // The name and its line would be taller than the bar's button.
+              expect(
+                find.byKey(const ValueKey('shell.userName')),
+                findsNothing,
+              );
+            }
+            final folded = find
+                .byKey(const ValueKey('shell.menu'))
+                .evaluate()
+                .isNotEmpty;
+            if (folded) {
+              await tapKey(tester, 'shell.menu');
+              expect(
+                find.byKey(const ValueKey('shell.drawer')),
+                findsOneWidget,
+              );
+              expect(tester.takeException(), isNull);
+            } else if (who == 'supervisor') {
+              await tapKey(tester, 'nav.group.setup');
+            }
+            for (final route in routes) {
+              expect(
+                find.byKey(ValueKey('nav.$route')),
+                findsOneWidget,
+                reason: '$route ${folded ? 'in the drawer' : 'in the bar'}',
+              );
+            }
+            expect(
+              find.byKey(const ValueKey('nav.${Routes.voids}')),
+              findsNothing,
+            );
+          });
+        }
+      }
+    }
+  });
+
   group('the drawer when the tabs don’t fit (768 wide)', () {
     testWidgets('a menu button instead of tabs, the name hidden; the '
         'drawer has the pages, the sections and the foot', (tester) async {
@@ -144,7 +223,7 @@ void main() {
         Sizes.drawerWidth,
       );
       expect(find.text('Setup'), findsOneWidget);
-      expect(find.text('More'), findsOneWidget);
+      expect(find.text('More'), findsNothing, reason: 'gone in v2 PR 8b');
       expect(find.byKey(const ValueKey('shell.drawer.lock')), findsOneWidget);
       expect(find.byKey(const ValueKey('shell.drawer.status')), findsOneWidget);
       expect(find.byKey(const ValueKey('shell.version')), findsOneWidget);
@@ -310,21 +389,20 @@ void main() {
       );
     });
 
-    // As before the bar floated: the supervisor's seven tabs stay in the
-    // bar at 1366 with the name, and at 1280 without it; never the drawer.
-    for (final (width, name) in const [(1366.0, true), (1280.0, false)]) {
+    // The supervisor's tabs stay in the bar at 1366 and 1280, never the
+    // drawer; since More ▾ went (v2 PR 8b) the name fits at both.
+    for (final width in const [1366.0, 1280.0]) {
       testWidgets('the supervisor at $width: every tab in the bar', (
         tester,
       ) async {
         await env.createFirstSupervisor(testSetup);
         await pumpAt(tester, Size(width, 768));
         await signInAs(tester, 'supervisor', 'super-pass');
-        expect(tabs(tester), hasLength(7));
+        // Beds, Receipts, Guests, Refunds, Cash, Setup ▾ (More ▾ went in
+        // v2 PR 8b).
+        expect(tabs(tester), hasLength(6));
         expect(find.byKey(const ValueKey('shell.menu')), findsNothing);
-        expect(
-          find.byKey(const ValueKey('shell.userName')),
-          name ? findsOneWidget : findsNothing,
-        );
+        expect(find.byKey(const ValueKey('shell.userName')), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

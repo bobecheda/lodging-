@@ -217,7 +217,7 @@ void main() {
       expect(r.chargeRows, [('3 nights refunded', '3 × 700')]);
       expect(
         (r.total, r.totalText, r.totalLabel),
-        (-2100, '− KES 2,100', 'Total refunded'),
+        (-2100, '−KES 2,100', 'Total refunded'),
       );
     });
 
@@ -276,6 +276,22 @@ void main() {
   });
 
   group('a voided payment (AD-7, BR-11)', () {
+    test('the VOID box says which void: the payment, or the whole stay '
+        '(v2 PR 8b)', () {
+      final r = receipt(
+        voided: ReceiptVoid(
+          voidedAt: oct(16, 8, 5),
+          voidedBy: 'Grace Supervisor',
+          reason: 'Wrong bed',
+          stay: true,
+        ),
+      );
+      expect(
+        r.voidLine,
+        'Stay voided Fri 16 Oct 2026, 08:05 by Grace Supervisor: Wrong bed',
+      );
+    });
+
     test('says VOID, when, by whom and why; the figures stay as taken', () {
       final r = receipt(
         voided: ReceiptVoid(
@@ -287,8 +303,8 @@ void main() {
       expect(r.isVoid, isTrue);
       expect(
         r.voidLine,
-        'Voided Fri 16 Oct 2026, 08:05 by Grace Supervisor: Was M-Pesa, not '
-        'cash',
+        'Payment voided Fri 16 Oct 2026, 08:05 by Grace Supervisor: Was '
+        'M-Pesa, not cash',
       );
       expect(r.total, 1200);
       expect(receiptFileName(r), 'R-000041 VOID.pdf');

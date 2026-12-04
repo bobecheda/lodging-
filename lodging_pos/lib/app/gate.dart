@@ -97,7 +97,6 @@ abstract final class Routes {
     receipts: {Permission.viewReceipts},
     closeShift: {Permission.closeShift, Permission.closeOtherShifts},
     shifts: {Permission.viewShiftTotals},
-    voids: {Permission.voidRecords},
     cash: {Permission.viewShiftTotals},
     drawerCount: {Permission.checkDrawer, Permission.collectCash},
     adminRooms: {Permission.manageRooms},

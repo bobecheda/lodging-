@@ -12,6 +12,7 @@ import '../../../core/auth/session.dart';
 import '../../../core/clock/nairobi.dart';
 import '../../../core/contacts/phone.dart';
 import '../../../core/money/kes.dart';
+import '../../voids/presentation/void_dialog.dart';
 import '../data/receipts_repository.dart';
 import '../domain/receipt_list.dart';
 import 'receipt_view.dart';
@@ -189,7 +190,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
 /// The columns' widths; Guest takes the rest.
 abstract final class _Col {
-  static const receipt = 120.0;
+  // The number and its tag ("Void", "Refund") on one line (brief, 3 Dec).
+  static const receipt = 140.0;
   static const bed = 150.0;
   static const method = 90.0;
   static const amount = 120.0;
@@ -248,9 +250,9 @@ class _HeaderRow extends StatelessWidget {
   }
 }
 
-/// One receipt: number (and VOID), guest with the masked phone, bed,
-/// method, amount, time, and Print. Below 1024 wide, Method and Time move
-/// under the guest's name.
+/// One receipt: number (and a Refund tag or VOID), guest with the masked
+/// phone, bed, method, amount, time, and Print. Below 1024 wide, Method and
+/// Time move under the guest's name.
 class _ReceiptRow extends ConsumerStatefulWidget {
   const _ReceiptRow(
     this.receipt, {
@@ -321,9 +323,15 @@ class _ReceiptRowState extends ConsumerState<_ReceiptRow> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(number, style: t.moneySmall),
+                        // In words, not colour alone (v2 PR 8b).
+                        if (r.isRefund)
+                          StatusBadge(
+                            'Refund',
+                            key: ValueKey('receipts.refund.$number'),
+                          ),
                         if (r.isVoid)
                           StatusBadge(
-                            'VOID',
+                            'Void',
                             key: ValueKey('receipts.void.$number'),
                             tone: BadgeTone.danger,
                           ),
@@ -407,7 +415,7 @@ class _ReceiptRowState extends ConsumerState<_ReceiptRow> {
 }
 
 /// A receipt in the 440 px side panel: the receipt, then Print and Save PDF
-/// for desk users (`printReceipts`). PR 8b adds Void…
+/// for desk users (`printReceipts`) and Void… for `voidRecords` (v2 PR 8b).
 class ReceiptSidePanel extends StatelessWidget {
   const ReceiptSidePanel({super.key, required this.paymentId});
 
@@ -437,7 +445,10 @@ class ReceiptSidePanel extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(Space.x24),
-            child: ReceiptPanel(paymentId: paymentId),
+            child: ReceiptPanel(
+              paymentId: paymentId,
+              below: [ReceiptVoidAction(paymentId: paymentId)],
+            ),
           ),
         ),
       ],

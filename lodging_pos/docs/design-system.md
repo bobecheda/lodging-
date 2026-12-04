@@ -250,7 +250,7 @@ The full sentence ("Online · synced 2 min ago") stays in the drawer and the Clo
 - Foot (above a 1 px line): the full sync sentence, the avatar, name and shift or role, the user menu's rows, then a full-width "Lock screen".
 - It slides in (220 ms) and out (200 ms) as the scrim fades (150 ms). It closes on X, the scrim, Escape or choosing a page; focus stays inside while it's open and returns to the menu button.
 
-**Groups:** rarely used pages sit under a tab with a menu (`NavGroup`). Future pages (reports, expenses, stock) join a group once a role passes about 6 tabs. **More ▾** (Voids only since PR 7a, when Cash took over Shifts) is temporary, for the supervisor and the owner, and goes in PR 8.
+**Groups:** rarely used pages sit under a tab with a menu (`NavGroup`). Future pages (reports, expenses, stock) join a group once a role passes about 6 tabs. **More ▾** held Shifts and Voids for the supervisor and the owner; it went in PR 8b, once Cash took over Shifts (PR 7a) and voiding moved onto the receipt.
 
 **Focused flows** (close shift, sign-in, change password, first run) have no navigation and sit outside the shell (`FocusedFlow`). Close shift has its own way back: "Back to beds", or "Back to Cash" when closing someone else's shift.
 
@@ -267,8 +267,8 @@ The full sentence ("Online · synced 2 min ago") stays in the drawer and the Clo
 | Role | Desk tabs (home first) | Built in |
 |---|---|---|
 | Receptionist | Beds, Receipts, Guests, Refunds | PR 3 |
-| Supervisor | Beds, Receipts, Guests, Refunds, Cash, More ▾ (Voids), Setup ▾ (Rooms & beds, Prices & settings, Staff) | PR 3; More ▾ goes in PR 8 |
-| Owner | Today, Cash, Prices, Staff, More ▾ (Voids); Receipts (view and void; no printing) comes in PR 8 | PR 3; Receipts in PR 8 |
+| Supervisor | Beds, Receipts, Guests, Refunds, Cash, Setup ▾ (Rooms & beds, Prices & settings, Staff) | PR 3; More ▾ goes in PR 8 |
+| Owner | Today, Cash, Receipts (view and void, no printing), Prices, Staff; Receipts (view and void; no printing) comes in PR 8 | PR 3; Receipts in PR 8 |
 
 **Removed as destinations:**
 - Shifts, merged into Cash (PR 7). Cash takes its open shifts with Close, its needs-review rows and its voided-after-close marks.
@@ -321,7 +321,7 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 - Check out: early (nights paid and used, the refund card, "Check out and request KES …") or on time; Back.
 - Extend: nights with the new checkout, the check-in price, Cash or M-Pesa, a confirm line, "Extend and print receipt". During an overstay the panel opens here with the red banner ("2 h past 10:00 · paid to Wed 11 Nov"), and the second button charges the nights started and checks out with the same payment.
 - To clean (the cleaning panel): the butter banner with the last checkout, the housekeeper, Assign cleaning and Mark clean (already cleaned: both at once); once assigned, Mark clean and Reassign.
-- Void stay: the Story A rules as built (`void_rules.dart`, `VoidsRepository.voidStay`): the receipts it voids, the other bed's stay when one payment paid both, the bed after ("To clean"), a reason; the rule that stops it (e.g. you checked the guest in yourself) shows instead of the button.
+- Void stay: the Story A rules as built (`void_rules.dart`, `VoidsRepository.voidStay`): the receipts it voids, the other bed's stay when one payment paid both (even once that payment was voided: either bed's panel voids both, brief 3 Dec), the bed after ("To clean"), a reason; the rule that stops it (e.g. you checked the guest in yourself) shows instead of the button.
 
 **Check-in (PR 6, Figma "Desk · Check-in (full)" and "Check-in · variants"; as built):**
 - A form card (Bed, Guest, Nights, Payment) and a 360 px summary card. The frame's state fits 1366×768 without scrolling; longer states scroll inside the form card while the summary stays put. Side by side from about 860 px of content; narrower (768), the summary sits under the form.
@@ -353,10 +353,22 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 - **Open shift** (`/shift`, the gate's top bar over the same card): today's date and time; "Open your shift" with the avatar and name and Open shift (Back when sent from check-in); no starting cash: "The starting cash isn’t counted yet. Ask the supervisor." or, for the supervisor, "Count the starting cash first." and Count the starting cash; resume: "Welcome back, {first}", "Open since Tue 24 Nov 07:58", Continue my shift; another shift open: the butter "{first}’s shift must be closed first" with "Since …", then "Close {first}’s shift" (supervisor) or "Ask {first} or the supervisor." and Sign out.
 
 **Receipts (PR 8a, brief "Receipts and voids (PR 8)"; as built):**
-- No page title. "Find by receipt number or phone" (the number anywhere, the phone from the start; never a name) above a full-width table: Receipt (with the red VOID pill), Guest (with the masked phone under the name, as before the redesign), Bed, Method, Amount (muted when voided), Time, Print. Below 1024 wide, Method and Time move to the line under the guest. No totals.
+- No page title. "Find by receipt number or phone" (the number anywhere, the phone from the start; never a name) above a full-width table: Receipt (with a red "Void" tag inline after the number), Guest (with the masked phone under the name, as before the redesign), Bed, Method, Amount (muted when voided), Time, Print. Below 1024 wide, Method and Time move to the line under the guest. No totals.
 - Newest first by (time, kind, row id), never by the receipt number, which is only unique per device (`domain/receipt_list.dart`); 30 rows, then "Show older" (keyset, so a new receipt never pushes a shown row off); a search pages the same way and starts again at the first page.
 - Print prints straight from the row: "Print" until the first print or save, then "Print copy"; the column is hidden without `printReceipts` (the owner).
-- A row opens the receipt in the 440 px side panel (`ReceiptSidePanel`) with Print and Save PDF for `printReceipts`; `/receipts?receipt=<id>` opens it too. PR 8b adds Void… there.
+- A row opens the receipt in the 440 px side panel (`ReceiptSidePanel`) with Print and Save PDF for `printReceipts`; `/receipts?receipt=<id>` opens it too.
+
+**Void on the receipt (PR 8b; as built):**
+- Under the receipt in the side panel, at its foot (below the receipt itself, away from Print, like the bed panel's "Void this stay"; `ReceiptPanel.below`), "Void…" (Danger) for `voidRecords` only; anyone else sees no control and no line. A REFUND receipt shows instead "Refund payouts can't be voided here. Write the correction in the corrections book." A receipt with nothing left to void (its payment and its stay already voided) shows nothing.
+- The dialog first shows "This payment" and "The whole stay", each with its help ("Money that was never taken…", "A wrong guest, bed or method…") or the reason it can't be voided (a refund, your own record, already voided), which can't be chosen. When only one is possible it opens straight on it; when none is, only the reasons and Cancel.
+- Then "Void this payment?" or "Void this stay?": what it voids, which beds become available, the advice to void the stay for a wrong method, "It can't be undone. The owner sees it with your reason.", Reason ("At most 200 characters" and a live counter), Back (or Cancel) and "Void payment" / "Void stay". It writes through the same repository methods as the bed panel's "Void this stay".
+- The receipt's VOID box then says which: "Payment voided Wed 14 Oct 2026, 22:06 by Grace Supervisor: Duplicate" or "Stay voided …", the same in the PDF.
+- The bed panel's receipt rows are 44 px buttons (focus ring, chevron): one opens its receipt in place of the panel, with "Back to the bed"; Back or Esc returns, with the focus on the row again.
+- The owner's Today row "Guest in bed, payment voided" opens that voided receipt.
+- In the Receipts table a refund payout's row wears a "Refund" tag (the neutral badge) and a voided row a "Void" tag (danger): sentence case, 12 px meta text, inline after the number, in words, not colour alone. The receipt's own stamp stays VOID (paper capitals). Refund amounts read "−KES 1,400" (U+2212 before KES, `formatKes`), here, on receipts, in the bed panel and on Money.
+- "The whole stay" on a receipt that paid two beds voids both stays, even after its payment was voided, and says so: "Voids Room 8 · Beds A and B. Both become available and need cleaning."
+- Every side panel (bed, receipt, refunds, cleaning, rooms, sync) is the same slide-over: the window's right edge, the full height under the top bar, the scrim over the whole page. The shell's Navigator fills everything under the top bar; each page is framed (`Sizes.contentMax`, padding) by `PageFrame` inside `deskPage`.
+- The Voids page and More ▾ are gone; `/voids` redirects to `/receipts`. Each role's tabs fit at 1366 (or fold into the drawer) at text scale 1 and 1.5. The user's name also hides when, at a large text size, it and the line under it are taller than the 44 px user button (`barLayout(nameFitsHeight:)`).
 - Empty: "No receipts yet. Each check-in issues one." / "No receipt matches. Search by receipt number or phone."
 - Money fields have no "0" placeholder (brief, left over from PR 7b).
 
@@ -378,3 +390,4 @@ Not designed yet:
 - The Cash page title and its explanation line ("The drawer's running ledger…"), 29 Nov 2026; the chain is explained in training.
 - The Shifts page and More ▾ → Shifts: Cash took over (PR 7a), 29 Nov 2026.
 - The Receipts page title and the footer "Newest first. Showing up to 50." (PR 8a), 1 Dec 2026.
+- The Voids page (`/voids`), its title and explanation line, and More ▾ altogether (PR 8b), 3 Dec 2026.

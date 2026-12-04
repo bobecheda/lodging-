@@ -81,9 +81,15 @@ class TodayScreen extends ConsumerWidget {
                     AttentionRow.rejectedReview(r),
                   // A guest in a bed with no money behind the nights.
                   for (final u in d.unpaid)
+                    // Opens the voided receipt, where Void… → The whole
+                    // stay is (v2 PR 8b).
                     AttentionRow.unpaid(
                       u,
-                      onTap: () => context.go(Routes.voids),
+                      onTap: () => context.go(
+                        u.voidedPaymentId == null
+                            ? Routes.receipts
+                            : Routes.receiptFor('', u.voidedPaymentId!),
+                      ),
                     ),
                   for (final p in d.prices)
                     AttentionRow.price(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -23,6 +24,8 @@ import '../../bed_board/domain/bed_board.dart';
 import '../../bed_board/presentation/bed_board_providers.dart';
 import '../../payments/domain/payment_rules.dart';
 import '../../receipts/presentation/receipt_view.dart';
+import '../../voids/presentation/void_dialog.dart';
+import '../../../app/widgets/focus_ring.dart';
 import '../../shifts/domain/shift_rules.dart';
 import '../../shifts/presentation/shift_providers.dart';
 import '../../voids/domain/void_rules.dart';
@@ -89,6 +92,9 @@ class _BedPanelState extends ConsumerState<BedPanel> {
   void dispose() {
     _code.dispose();
     _reason.dispose();
+    for (final f in _receiptRows.values) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -170,6 +176,29 @@ class _BedPanelState extends ConsumerState<BedPanel> {
         if (mounted) setState(() => _extended = result);
       });
 
+  /// The receipt opened from a receipt row (v2 PR 8b), in place of the
+  /// panel; null shows the bed.
+  String? _receiptOpen;
+
+  /// Each receipt row's focus, by payment id: Back returns to it.
+  final _receiptRows = <String, FocusNode>{};
+
+  FocusNode _rowFocus(String paymentId) =>
+      _receiptRows[paymentId] ??= FocusNode(debugLabel: 'receipt $paymentId');
+
+  void _openReceipt(String paymentId) =>
+      setState(() => _receiptOpen = paymentId);
+
+  /// Back to the bed, with the focus on the receipt's row again.
+  void _backToBed() {
+    final row = _receiptOpen;
+    setState(() => _receiptOpen = null);
+    if (row == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _receiptRows[row]?.requestFocus();
+    });
+  }
+
   Future<void> _void(UserAccount user, StayDetail detail, VoidPlan plan) =>
       _run(() async {
         await ref
@@ -220,6 +249,30 @@ class _BedPanelState extends ConsumerState<BedPanel> {
       _ when _voided != null => (
         [_Voided(plan: _voided!, onDone: _close)],
         const <Widget>[],
+      ),
+      _ when _receiptOpen != null => (
+        [
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _backToBed,
+            },
+            child: Focus(
+              autofocus: true,
+              child: ReceiptPanel(
+                key: const ValueKey('panel.receiptView'),
+                paymentId: _receiptOpen!,
+                below: [ReceiptVoidAction(paymentId: _receiptOpen!)],
+              ),
+            ),
+          ),
+        ],
+        [
+          AppButton.secondary(
+            key: const ValueKey('panel.backToBed'),
+            label: 'Back to the bed',
+            onPressed: _backToBed,
+          ),
+        ],
       ),
       _ when !detail.isActive => (
         [
@@ -308,7 +361,7 @@ class _BedPanelState extends ConsumerState<BedPanel> {
         ),
         _InfoRow('Nights', '$nights × ${formatKes(first.pricePerNight)}'),
         const SizedBox(height: Space.x12),
-        _Receipts(detail.charges),
+        _Receipts(detail.charges, onOpen: _openReceipt, focusFor: _rowFocus),
       ],
       [
         Row(
@@ -638,7 +691,7 @@ class _BedPanelState extends ConsumerState<BedPanel> {
         for (final p in plan.payments)
           _InfoRow(
             [p.receiptNumber, ?methods[p.receiptNumber]?.label].join(' · '),
-            '− ${formatKes(p.amount)}',
+            formatKes(-p.amount),
             mono: true,
             valueColor: c.redText,
           ),
@@ -768,44 +821,61 @@ class _InfoRow extends StatelessWidget {
 }
 
 /// "Receipts", then each receipt once: number, method and this stay's
-/// share of it.
+/// share of it. Each row opens its receipt (v2 PR 8b): 44 px, focusable.
 class _Receipts extends StatelessWidget {
-  const _Receipts(this.charges);
+  const _Receipts(this.charges, {required this.onOpen, required this.focusFor});
 
   final List<PaidCharge> charges;
+  final ValueChanged<String> onOpen;
+  final FocusNode Function(String paymentId) focusFor;
 
   @override
   Widget build(BuildContext context) {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
-    final byReceipt = <String, (PaymentMethod, int)>{};
+    final byReceipt = <String, (PaymentMethod, int, String)>{};
     for (final p in charges) {
-      final (method, sum) = byReceipt[p.receiptNumber] ?? (p.method, 0);
-      byReceipt[p.receiptNumber] = (method, sum + p.charge.amount);
+      final (method, sum, id) =
+          byReceipt[p.receiptNumber] ?? (p.method, 0, p.paymentId);
+      byReceipt[p.receiptNumber] = (method, sum + p.charge.amount, id);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Receipts', style: t.secondary.copyWith(color: c.muted)),
         const SizedBox(height: Space.x6),
-        for (final MapEntry(key: number, value: (method, amount))
+        for (final MapEntry(key: number, value: (method, amount, id))
             in byReceipt.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.x4),
-            child: Row(
-              key: ValueKey('panel.receipt.$number'),
-              children: [
-                Expanded(
-                  child: Text(
-                    '$number · ${method.label}',
-                    style: t.moneySmall.copyWith(color: c.ink),
+          Semantics(
+            button: true,
+            label: 'Receipt $number',
+            child: FocusRing(
+              radius: Radii.control,
+              child: InkWell(
+                key: ValueKey('panel.receipt.$number'),
+                focusNode: focusFor(id),
+                borderRadius: BorderRadius.circular(Radii.control),
+                onTap: () => onOpen(id),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: Sizes.target),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$number · ${method.label}',
+                          style: t.moneySmall.copyWith(color: c.ink),
+                        ),
+                      ),
+                      Text(
+                        formatKes(amount),
+                        style: t.moneySmall.copyWith(color: c.ink),
+                      ),
+                      const SizedBox(width: Space.x8),
+                      Icon(LucideIcons.chevronRight, size: 16, color: c.muted),
+                    ],
                   ),
                 ),
-                Text(
-                  formatKes(amount),
-                  style: t.moneySmall.copyWith(color: c.ink),
-                ),
-              ],
+              ),
             ),
           ),
       ],

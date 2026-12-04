@@ -157,12 +157,13 @@ class TestEnv {
   ];
 
   /// Until AD-4 adds user management, tests create receptionists directly
-  /// through the writer.
+  /// through the writer. [fullName] defaults to `Desk <USERNAME>`.
   Future<UserAccount> addReceptionist(
     String username, {
     String password = 'desk-pass',
     bool mustChangePassword = false,
     bool isActive = true,
+    String? fullName,
   }) async {
     final hash = await hasher.hash(password);
     final row = await audit.writeWithAudit(
@@ -171,7 +172,7 @@ class TestEnv {
       body: (w) => w.insert(
         db.users,
         UsersCompanion.insert(
-          fullName: 'Desk ${username.toUpperCase()}',
+          fullName: fullName ?? 'Desk ${username.toUpperCase()}',
           username: username,
           passwordHash: hash,
           role: Role.receptionist.name,
@@ -434,7 +435,7 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 /// Goes to [route] through the desk's navigation (v2 PR 3): its tab, or
-/// the row in Setup ▾ / More ▾, or the drawer when the tabs don't fit
+/// the row in Setup ▾, or the drawer when the tabs don't fit
 /// (they always collapse with the tests' wide placeholder font).
 Future<void> tapNav(WidgetTester tester, String route) async {
   final row = find.byKey(ValueKey('nav.$route'));
@@ -444,7 +445,7 @@ Future<void> tapNav(WidgetTester tester, String route) async {
       await tester.tap(menu);
       await tester.pumpAndSettle();
     } else {
-      for (final group in ['group.setup', 'group.more']) {
+      for (final group in ['group.setup']) {
         final tab = find.byKey(ValueKey('nav.$group'));
         if (tab.evaluate().isEmpty) continue;
         await tester.tap(tab);
@@ -517,6 +518,12 @@ Future<void> _loadAppFonts() async {
     ],
     'PirataOne': ['assets/fonts/pirata_one/PirataOne-Regular.ttf'],
     'IMFellEnglishSC': ['assets/fonts/im_fell_english_sc/IMFeENsc28P.ttf'],
+    // The icon fonts, as the app bundles them (FontManifest.json), so
+    // screenshots show icons, not empty squares.
+    'packages/lucide_icons_flutter/Lucide': [
+      'packages/lucide_icons_flutter/assets/lucide.ttf',
+    ],
+    'MaterialIcons': ['fonts/MaterialIcons-Regular.otf'],
   };
   for (final MapEntry(key: family, value: files) in families.entries) {
     final loader = FontLoader(family);

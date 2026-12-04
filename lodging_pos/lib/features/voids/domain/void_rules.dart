@@ -174,7 +174,7 @@ final class VoidPlan {
       for (final p in payments) '${p.receiptNumber} (${formatKes(p.amount)})',
     ];
     final what = [
-      if (stays.isNotEmpty) _and([for (final s in stays) s.place]),
+      if (stays.isNotEmpty) _places(stays),
       if (money.isNotEmpty) _and(money),
     ];
     final closing = staysToClose;
@@ -184,7 +184,7 @@ final class VoidPlan {
       if (closing.length == 1)
         '${closing.single.place} becomes available and needs cleaning.'
       else if (closing.length > 1)
-        'Both beds become available and need cleaning.',
+        'Both become available and need cleaning.',
       if (inUse.isNotEmpty)
         '${_and([for (final s in inUse) s.place])} '
             '${inUse.length == 1 ? 'stays' : 'stay'} in use, with nights no '
@@ -192,6 +192,20 @@ final class VoidPlan {
             'the stay instead, mark the bed clean and check the guest in '
             'again.',
     ].join(' ');
+  }
+
+  /// "Room 8 · Beds A and B" for one room's beds, "Room 8 · Bed A" for one.
+  static String _places(List<VoidStay> stays) {
+    final byRoom = <String, List<String>>{};
+    for (final s in stays) {
+      (byRoom[s.roomNumber] ??= []).add(s.bedLabel);
+    }
+    return _and([
+      for (final MapEntry(key: room, value: beds) in byRoom.entries)
+        beds.length == 1
+            ? 'Room $room · Bed ${beds.single}'
+            : 'Room $room · Beds ${_and(beds..sort())}',
+    ]);
   }
 
   static String _and(List<String> items) => items.length <= 1
@@ -237,10 +251,13 @@ VoidPlan stayVoidPlan(VoidFacts facts, String stayId) {
     stays.add(s.id);
     for (final pid in s.paymentIds) {
       final p = facts.payments[pid];
-      // A voided payment no longer ties stays together.
-      if (p == null || p.voided || payments.contains(pid)) continue;
-      payments.add(pid);
+      if (p == null) continue;
+      // Even voided, a payment still ties its stays into one booking: the
+      // whole stay on a two-bed receipt voids both beds (brief, 3 Dec). It
+      // isn't voided again.
       queue.addAll(p.stayIds);
+      if (p.voided || payments.contains(pid)) continue;
+      payments.add(pid);
     }
   }
   final voidStays = [for (final id in stays) facts.stays[id]!];
@@ -295,3 +312,71 @@ void checkVoid(
     throw VoidRuleViolation(message);
   }
 }
+
+// ── The receipt's Void… dialog (v2 PR 8b) ─────────────────────────────────
+
+/// "This payment": today's help text.
+const voidPaymentHelp =
+    'Money that was never taken: it leaves the shift and the owner’s '
+    'figures. The guest stays in the bed.';
+
+/// "The whole stay": today's help text.
+const voidStayHelp =
+    'A wrong guest, bed or method: the stay and every payment behind it. '
+    'The bed becomes available and needs cleaning.';
+
+/// One of the dialog's two options.
+final class VoidOption {
+  const VoidOption({required this.plan, required this.blocker});
+
+  final VoidPlan plan;
+
+  /// Why it can't be voided, or null.
+  final String? blocker;
+
+  VoidTarget get target => plan.target;
+  bool get possible => blocker == null;
+
+  String get title =>
+      target == VoidTarget.payment ? 'This payment' : 'The whole stay';
+
+  String get help =>
+      target == VoidTarget.payment ? voidPaymentHelp : voidStayHelp;
+}
+
+/// Where the dialog starts: the choice, straight to the only possible
+/// option, or nothing possible (both reasons shown, no Void).
+enum VoidStart { choose, single, none }
+
+/// What the receipt's Void… offers [by] (the brief, "Void").
+final class VoidChoices {
+  const VoidChoices(this.options);
+
+  /// "This payment", then "The whole stay".
+  final List<VoidOption> options;
+
+  VoidStart get start => switch (options.where((o) => o.possible).length) {
+    0 => VoidStart.none,
+    1 => VoidStart.single,
+    _ => VoidStart.choose,
+  };
+
+  /// The only possible option, when there is exactly one.
+  VoidOption? get single =>
+      start == VoidStart.single ? options.firstWhere((o) => o.possible) : null;
+
+  /// Whether the receipt shows Void… at all: not once everything it could
+  /// void is voided (a voided receipt can't be voided again).
+  bool get offered => options.any((o) => o.plan.alreadyVoided == null);
+}
+
+/// The dialog's options for a payment's receipt: [paymentPlan] and the plan
+/// for the stay it paid ([stayPlan]), each with [by]'s blocker.
+VoidChoices voidChoices({
+  required VoidPlan paymentPlan,
+  required VoidPlan stayPlan,
+  required UserAccount by,
+}) => VoidChoices([
+  VoidOption(plan: paymentPlan, blocker: voidBlocker(paymentPlan, by)),
+  VoidOption(plan: stayPlan, blocker: voidBlocker(stayPlan, by)),
+]);

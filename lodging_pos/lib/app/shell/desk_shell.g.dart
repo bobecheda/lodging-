@@ -55,4 +55,4 @@ final class DeskNavItemsProvider
   }
 }
 
-String _$deskNavItemsHash() => r'6e835c4d16c1a5221379ac540a6a633242e987a1';
+String _$deskNavItemsHash() => r'a8325693bb898802e16ce47a0b23fcce12a068a4';

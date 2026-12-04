@@ -124,7 +124,8 @@ void main() {
       final r = await receipts.receipt(paymentId);
       expect(
         r.voidLine,
-        'Voided Tue 10 Nov 2026, 08:05 by Grace Supervisor: Duplicate',
+        'Payment voided Tue 10 Nov 2026, 08:05 by Grace Supervisor: '
+        'Duplicate',
       );
       expect(r.total, 700);
       expect(receiptFileName(r), 'R-000001 VOID.pdf');

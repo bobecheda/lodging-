@@ -97,6 +97,21 @@ void main() {
       expect(at(523), BarLayout.folded);
     });
 
+    test('the name and its line taller than the button (large text, '
+        'v2 PR 8b): the name hides even when it would fit across', () {
+      BarLayout tall(double width) => barLayout(
+        barWidth: width,
+        leading: 100,
+        tabWidths: const [148, 148],
+        trailing: 200,
+        nameWidth: 80,
+        nameFitsHeight: false,
+      );
+      expect(tall(2000), BarLayout.noName);
+      expect(tall(524), BarLayout.noName);
+      expect(tall(523), BarLayout.folded);
+    });
+
     test('labels are measured whole: a fraction rounds up', () {
       expect(measuredWidth(33.2), 34);
       expect(measuredWidth(33), 33);
