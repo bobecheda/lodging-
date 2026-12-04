@@ -162,30 +162,16 @@ class _Header extends ConsumerWidget {
               if (snapshot != null) ...[
                 const SizedBox(height: Space.x6),
                 // One Meta line: freshness, then the desk with its dot.
+                // Offline there is no freshness item: Today's butter note
+                // says it, once.
                 Wrap(
                   spacing: Space.x12,
                   runSpacing: Space.x4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (snapshot.offline)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.x6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.butterTint,
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                        ),
-                        child: Text(
-                          updatedLine(snapshot.loadedAt, now, offline: true),
-                          key: const ValueKey('owner.updated'),
-                          style: meta.copyWith(color: c.butterText),
-                        ),
-                      )
-                    else
+                    if (!snapshot.offline)
                       Text(
-                        updatedLine(snapshot.loadedAt, now, offline: false),
+                        updatedLine(snapshot.loadedAt, now),
                         key: const ValueKey('owner.updated'),
                         style: meta,
                       ),

@@ -225,7 +225,7 @@ Use a test guest you will then check out; all money in this test is small and re
 - [ ] **Turn Wi-Fi off: mobile data only** for this check.
 - [ ] Sign in with the owner's email and desk password: Today loads with the smoke test's figures.
 - [ ] Swipe the app away completely, open it again: **still signed in** (this confirms the R8 rules for secure storage).
-- [ ] Airplane mode: "Offline · showing …"; off again: pull down, "Updated just now".
+- [ ] Airplane mode: Today says "No internet. Showing what was loaded at …"; off again: pull down, "Updated just now".
 
 ## 7. If something fails on site (rollback)
 

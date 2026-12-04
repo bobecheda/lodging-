@@ -318,6 +318,10 @@ void main() {
         'No internet. Showing what was loaded at 09:30.',
       );
       expect(text(tester, 'today.money.total'), 'KES 1,400');
+      // Said once: no offline pill in the header, the desk line stays.
+      expect(find.byKey(const ValueKey('owner.updated')), findsNothing);
+      expect(find.textContaining('Offline'), findsNothing);
+      expect(find.byKey(const ValueKey('owner.desk')), findsOneWidget);
     });
 
     testWidgets('loading: nothing for 300 ms, then a skeleton shaped like '

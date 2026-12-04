@@ -271,7 +271,11 @@ void main() {
     clock.advance(const Duration(minutes: 3));
     await app.read(ownerTodayDataProvider.notifier).refresh();
     await tester.pumpAndSettle();
-    expect(text(tester, 'owner.updated'), 'Offline · showing 09:30');
+    expect(find.byKey(const ValueKey('owner.updated')), findsNothing);
+    expect(
+      text(tester, 'owner.today.offline'),
+      'No internet. Showing what was loaded at 09:30.',
+    );
     expect(text(tester, 'today.money.total'), 'KES 1,400');
 
     cloud.offline = false;

@@ -106,14 +106,9 @@ bool _sameDay(DateTime a, DateTime b) {
   return x.year == y.year && x.month == y.month && x.day == y.day;
 }
 
-/// "Updated just now", "Updated 4 min ago", "Updated today 09:15"; offline,
-/// "Offline · showing 09:15" (the last figures loaded; an earlier day keeps
-/// its date).
-String updatedLine(DateTime loadedAt, DateTime now, {required bool offline}) {
-  if (offline) {
-    final when = formatWhen(loadedAt, now: now);
-    return 'Offline · showing ${when.replaceFirst(RegExp('^today '), '')}';
-  }
+/// "Updated just now", "Updated 4 min ago", "Updated today 09:15". Online
+/// only: offline, Today's butter note says it once (no header pill).
+String updatedLine(DateTime loadedAt, DateTime now) {
   final minutes = now.difference(loadedAt).inMinutes;
   if (minutes < 1) return 'Updated just now';
   if (minutes < 60) return 'Updated $minutes min ago';
