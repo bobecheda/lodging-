@@ -43,7 +43,7 @@ class _OwnerMoneyState extends ConsumerState<OwnerMoneyScreen> {
                     ? 'No internet connection. Money shows once the phone is '
                           'online.'
                     : '${data.error}',
-                title: 'Money could not be loaded.',
+                title: 'Money couldn’t be loaded.',
               ),
             )
           : const Center(child: CircularProgressIndicator());

@@ -202,6 +202,50 @@ class ShiftRepository {
     ];
   }
 
+  /// Today's "Drawer should hold" (v2 PR 9a): the shared rule
+  /// ([drawerHold]) over every count, named, and the open shift's float and
+  /// cash; the phone computes it from the same rows, and it equals
+  /// [expectedNow]. Needs [Permission.viewShiftTotals].
+  Future<DrawerHold?> drawerHoldNow(UserAccount user) async {
+    requirePermission(user, Permission.viewShiftTotals);
+    final names = {
+      for (final u in await _db.select(_db.users).get()) u.id: u.fullName,
+    };
+    final open = await openShiftOnThisDevice();
+    return drawerHold(
+      anchors: [
+        for (final d in await _db.select(_db.drawerEvents).get())
+          DrawerAnchor(
+            id: d.id,
+            kind: AnchorKind.values.byName(d.kind),
+            at: d.countedAt,
+            counted: d.counted,
+            removed: d.removed,
+            countedBy: names[d.countedBy] ?? '',
+            shiftId: d.shiftId,
+          ),
+        for (final s in await (_db.select(
+          _db.shifts,
+        )..where((s) => s.status.equals('closed'))).get())
+          DrawerAnchor(
+            id: s.id,
+            kind: AnchorKind.close,
+            at: s.closedAt!,
+            counted: s.countedCash!,
+            countedBy: names[s.closedBy] ?? '',
+          ),
+      ],
+      open: open == null
+          ? null
+          : OpenShiftCash(
+              shiftId: open.id,
+              float: open.openingFloat,
+              moves: await _shiftCashMoves(open.id),
+            ),
+      now: _audit.now(),
+    );
+  }
+
   // The starting cash is counted through DrawerRepository.startDrawer, with
   // the receptionist's co-sign (v2 PR 7b).
 

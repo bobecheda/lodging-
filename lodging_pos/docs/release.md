@@ -99,10 +99,10 @@ On the phone, with the desk connected to the same cloud:
 2. Sign in with the owner's email and desk password: Today loads, the header says "Updated just now" and the desk's state.
 3. **Close the app completely (swipe it away) and open it again: still signed in, no sign-in screen.** (This is the R8 / secure storage check.)
 4. Today's figures match the desk's Today.
-5. A refund requested at the desk shows under Needs your attention within a minute (pull down to refresh); approve it on the phone; the desk shows it under Refunds → To pay after its next pull.
+5. A refund requested at the desk shows under Needs you within a minute (pull down to refresh); approve it on the phone; the desk shows it under Refunds → To pay after its next pull.
 6. Prices: change a price on the phone; the desk's Prices shows it after its next pull. Change the same category at the desk with the old price still showing: the desk says "… was changed to KES … on the phone".
 7. Money, Beds and More → Shifts, Audit trail and Staff open and show the desk's data; no guest phone or ID number appears anywhere.
-8. Airplane mode: the header says "Offline · showing …"; approving says it needs the internet. Turn it off: pull down, "Updated just now".
+8. Airplane mode: Today says "No internet. Showing what was loaded at …"; approving says it needs the internet. Turn it off: pull down, "Updated just now".
 9. More → Change password, then sign in at the desk: the old password gets "Your password was changed on your phone…", the new one works (online). Change it back the same way if needed.
 10. More → Sign out: back to sign-in; reopening the app stays signed out.
 

@@ -121,7 +121,7 @@ void main() {
     expect(locationOf(app), Routes.today);
     expect(text(tester, 'today.date'), 'Wednesday 21 October');
 
-    // Needs your attention: the refund.
+    // Needs you: the refund.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('today.attention.count')),
@@ -133,23 +133,19 @@ void main() {
     expect(find.text('Test Guest · Room 5 A · 2 nights'), findsOneWidget);
     expect(find.text('KES 1,400'), findsWidgets);
 
-    // Today's money: 600 today against 1,400 last Wednesday by 14:00.
+    // Collected today: 600 today against 1,400 last Wednesday by 14:00.
+    expect(find.text('Collected today'), findsOneWidget);
     expect(text(tester, 'today.money.total'), 'KES 600');
-    // ▼ drawn as an icon in ink-soft, then the words.
+    // A drawn ▼ before the words (v2 PR 9a), never the grey caret.
     expect(text(tester, 'today.money.vs'), '57% vs last Wednesday (KES 1,400)');
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('today.money')),
-        matching: find.byIcon(Icons.arrow_drop_down_rounded),
-      ),
-      findsOneWidget,
-    );
-    // Screen readers hear the whole line, arrow included.
+    expect(find.byKey(const ValueKey('today.money.vs.down')), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_drop_down_rounded), findsNothing);
+    // Screen readers hear the direction in words.
     expect(
       find.byWidgetPredicate(
         (w) =>
             w is Semantics &&
-            w.properties.label == '▼ 57% vs last Wednesday (KES 1,400)',
+            w.properties.label == 'Down 57% vs last Wednesday (KES 1,400)',
       ),
       findsOneWidget,
     );
@@ -172,6 +168,14 @@ void main() {
     // This month: 1,400 + 2,100 + 600 = 4,100 received; no refund paid.
     expect(text(tester, 'today.month.revenue'), 'KES 4,100');
     expect(find.text('This month · October'), findsOneWidget);
+
+    // Drawer should hold (v2 PR 9a): the starting cash (0, counted on the
+    // 14th) and all 4,100 in cash since, in the desk's one open shift.
+    expect(text(tester, 'today.drawer.amount'), 'KES 4,100');
+    expect(
+      text(tester, 'today.drawer.lastCount'),
+      startsWith('Last count Wed 14 Oct 09:00 · '),
+    );
   });
 
   testWidgets("the owner's Staff: adds a supervisor; receptionists aren't "

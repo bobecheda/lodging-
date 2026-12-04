@@ -9,7 +9,9 @@ import '../data/owner_cloud.dart';
 import 'owner_providers.dart';
 
 /// The owner signs in with the email and password of their cloud account
-/// (the desk's owner password). The phone stays signed in until Sign out.
+/// (the desk's owner password). The phone stays signed in until Sign out;
+/// when the cloud ends the session, this says so (v2 PR 9a). No
+/// explanatory lines: training covers them.
 class OwnerSignInScreen extends ConsumerStatefulWidget {
   const OwnerSignInScreen({super.key});
 
@@ -56,9 +58,11 @@ class _OwnerSignInState extends ConsumerState<OwnerSignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final noCloud = ref.watch(ownerCloudProvider) == null;
+    final ended =
+        _problem == null &&
+        ref.read(ownerSessionProvider.notifier).endedByCloud;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -74,12 +78,14 @@ class _OwnerSignInState extends ConsumerState<OwnerSignInScreen> {
                       header: true,
                       child: Text('Owner sign in', style: t.pageTitle),
                     ),
-                    const SizedBox(height: Space.x6),
-                    Text(
-                      'Your email and the password you use at the desk.',
-                      style: t.body.copyWith(color: c.inkSoft),
-                    ),
                     const SizedBox(height: Space.x20),
+                    if (ended) ...[
+                      const Note.info(
+                        'You were signed out. Sign in again.',
+                        key: ValueKey('ownerSignIn.ended'),
+                      ),
+                      const SizedBox(height: Space.x16),
+                    ],
                     if (noCloud) ...[
                       const Note.warning(
                         'This build has no cloud set up. Build it with '
@@ -120,12 +126,6 @@ class _OwnerSignInState extends ConsumerState<OwnerSignInScreen> {
                       large: true,
                       busy: _busy,
                       onPressed: noCloud ? null : _signIn,
-                    ),
-                    const SizedBox(height: Space.x16),
-                    Text(
-                      'Forgot your password? Ask whoever set up the cloud to '
-                      'reset it.',
-                      style: t.secondary.copyWith(color: c.muted),
                     ),
                   ],
                 ),

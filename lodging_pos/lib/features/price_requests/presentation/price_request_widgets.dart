@@ -254,7 +254,7 @@ class _SupervisorPriceRequestsCardState
       ),
       AsyncError(:final error) => Note.error(
         '$error',
-        title: 'Price requests could not be loaded.',
+        title: 'Price requests couldn’t be loaded.',
       ),
       _ => const Center(child: CircularProgressIndicator()),
     };
@@ -536,7 +536,7 @@ class _OwnerPriceRequestsState extends ConsumerState<OwnerPriceRequests> {
           ),
           AsyncError(:final error) => Note.error(
             '$error',
-            title: 'Price requests could not be loaded.',
+            title: 'Price requests couldn’t be loaded.',
           ),
           _ => const SizedBox.shrink(),
         },

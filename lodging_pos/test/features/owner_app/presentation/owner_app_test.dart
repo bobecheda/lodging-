@@ -7,6 +7,7 @@ import 'package:lodging_pos/core/clock/clock.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
 import 'package:lodging_pos/features/dashboard/domain/dashboard.dart';
 import 'package:lodging_pos/features/owner_app/presentation/owner_app.dart';
+import 'package:lodging_pos/features/owner_app/presentation/owner_states.dart';
 import 'package:lodging_pos/features/owner_app/presentation/owner_providers.dart';
 
 import '../../../helpers/fake_owner_cloud.dart';
@@ -28,6 +29,7 @@ Future<ProviderContainer> pumpOwnerApp(
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final container = ProviderContainer(
+    retry: ownerNoRetry,
     overrides: [
       ownerCloudProvider.overrideWithValue(cloud),
       clockProvider.overrideWithValue(clock),
@@ -134,7 +136,7 @@ void main() {
   });
 
   testWidgets('a guest in a bed whose payment was voided, and a void the '
-      'desk holds, show under Needs your attention (AD-7)', (tester) async {
+      'desk holds, show under Needs you (AD-7)', (tester) async {
     // Jane's R-000042 (Room 5 · Bed A, still in the bed) voided.
     cloud.table('voids').add({
       'id': 'v-2',
@@ -269,7 +271,11 @@ void main() {
     clock.advance(const Duration(minutes: 3));
     await app.read(ownerTodayDataProvider.notifier).refresh();
     await tester.pumpAndSettle();
-    expect(text(tester, 'owner.updated'), 'Offline · showing today 09:30');
+    expect(find.byKey(const ValueKey('owner.updated')), findsNothing);
+    expect(
+      text(tester, 'owner.today.offline'),
+      'No internet. Showing what was loaded at 09:30.',
+    );
     expect(text(tester, 'today.money.total'), 'KES 1,400');
 
     cloud.offline = false;

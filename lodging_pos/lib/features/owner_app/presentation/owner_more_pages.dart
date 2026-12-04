@@ -83,7 +83,7 @@ Widget _loading<T>(
     error is OwnerCloudOffline
         ? 'No internet connection. $what shows once the phone is online.'
         : '$error',
-    title: '$what could not be loaded.',
+    title: '$what couldn’t be loaded.',
   ),
   _ => const Padding(
     padding: EdgeInsets.all(Space.x24),

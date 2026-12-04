@@ -65,6 +65,17 @@ class FakeOwnerCloud implements OwnerCloud {
   /// The phone can't reach the cloud.
   var offline = false;
 
+  /// Every read and call fails with this refusal (not a network problem),
+  /// e.g. a server error; null for none.
+  String? refuseWith;
+
+  /// Every read and call waits this long first (a slow connection).
+  Duration? delay;
+
+  /// The cloud stops renewing the session (e.g. the password was changed
+  /// elsewhere): the next read or call is refused for the sign-in.
+  void endSession() => _session = stored = null;
+
   OwnerSignIn? _session;
 
   /// The sign-in kept on the phone from an earlier run.
@@ -137,6 +148,7 @@ class FakeOwnerCloud implements OwnerCloud {
 
   void _online() {
     if (offline) throw const OwnerCloudOffline('no network');
+    if (refuseWith case final message?) throw OwnerCloudRefused(message);
   }
 
   void _signedIn() {
@@ -187,6 +199,7 @@ class FakeOwnerCloud implements OwnerCloud {
     final forbidden = columns.toSet().intersection(forbiddenOwnerColumns);
     if (forbidden.isNotEmpty) fail('The phone read $forbidden from $table.');
     if (table == 'guests') fail('The phone read guests; use owner_guests.');
+    if (delay case final d?) await Future<void>.delayed(d);
     _online();
     _signedIn();
     reads.add(table);
@@ -238,6 +251,7 @@ class FakeOwnerCloud implements OwnerCloud {
 
   @override
   Future<Object?> rpc(String name, Map<String, Object?> params) async {
+    if (delay case final d?) await Future<void>.delayed(d);
     _online();
     _signedIn();
     calls.add((name, params));

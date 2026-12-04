@@ -41,7 +41,7 @@ void main() {
       );
       expect(
         deskLine([desk(ago: Duration.zero, problem: 'refused')], now).text,
-        'Desk online · sync problem',
+        'Desk · sync problem',
       );
     });
 
@@ -108,29 +108,22 @@ void main() {
   group('the updated line', () {
     final at = nairobiInstant(2026, 10, 24, 9, 15);
     test('online: how long ago', () {
-      expect(updatedLine(at, at, offline: false), 'Updated just now');
+      expect(updatedLine(at, at), 'Updated just now');
       expect(
-        updatedLine(at, at.add(const Duration(seconds: 59)), offline: false),
+        updatedLine(at, at.add(const Duration(seconds: 59))),
         'Updated just now',
       );
       expect(
-        updatedLine(at, at.add(const Duration(minutes: 1)), offline: false),
+        updatedLine(at, at.add(const Duration(minutes: 1))),
         'Updated 1 min ago',
       );
       expect(
-        updatedLine(at, at.add(const Duration(minutes: 59)), offline: false),
+        updatedLine(at, at.add(const Duration(minutes: 59))),
         'Updated 59 min ago',
       );
       expect(
-        updatedLine(at, at.add(const Duration(hours: 2)), offline: false),
+        updatedLine(at, at.add(const Duration(hours: 2))),
         'Updated today 09:15',
-      );
-    });
-
-    test('offline: when the shown figures are from', () {
-      expect(
-        updatedLine(at, at.add(const Duration(minutes: 3)), offline: true),
-        'Offline · showing today 09:15',
       );
     });
   });

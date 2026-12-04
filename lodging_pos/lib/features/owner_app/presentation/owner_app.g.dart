@@ -48,4 +48,4 @@ final class OwnerRouterProvider
   }
 }
 
-String _$ownerRouterHash() => r'b8460280d6dd466faa2bc403c37a984b8a293f7b';
+String _$ownerRouterHash() => r'b100e8f4f649b01a0e3863841b51905af3cf74f2';

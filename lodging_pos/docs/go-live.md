@@ -199,14 +199,14 @@ Use a test guest you will then check out; all money in this test is small and re
 | # | At the desk | On the owner's phone |
 |---|---|---|
 | 1 | Receptionist opens a shift: no float to type (it is the starting cash). | More → Shifts: the shift is **OPEN**. |
-| 2 | Check a test guest into a bed, 1 night, cash; receipt prints. | Beds: that bed **Occupied**. Today's money and Money: the amount, **Cash**. Audit trail: "Checked a guest in", "Took a payment", "Printed a receipt", on the desk. |
-| 3 | Check the guest out early (the night not used): a refund is requested. | Beds: the bed **Needs cleaning**. Today → Needs your attention: **Refund to approve**, the guest's name and masked phone. |
+| 2 | Check a test guest into a bed, 1 night, cash; receipt prints. | Beds: that bed **Occupied**. Collected today and Money: the amount, **Cash**. Audit trail: "Checked a guest in", "Took a payment", "Printed a receipt", on the desk. |
+| 3 | Check the guest out early (the night not used): a refund is requested. | Beds: the bed **Needs cleaning**. Today → Needs you: **Refund to approve**, the guest's name and masked phone. |
 | 4 | — | Open it → **Approve** (owner). |
 | 5 | Within a minute: Refunds → **To pay** shows it; pay it in cash from the open shift; the REFUND receipt prints with "Approved by" the owner. | Money: **Refunds paid**; the net goes down. |
 | 6 | Housekeeping: assign the bed, then mark it clean. | Beds: the bed **Ready**. Audit trail: "Assigned a cleaning", "Marked a bed clean". |
-| 7 | Receptionist closes the shift with a blind count: the screen never shows what's expected. Count right → "Your count is recorded". (Also try a wrong first count on a test shift: "Your count doesn't match", no amount; the recount closes it.) The supervisor's Cash shows the chain: starting cash → opened → closed. | More → Shifts: the shift closed, "Exact" (or "KES … short/over"); a shortage also shows under Needs your attention. |
+| 7 | Receptionist closes the shift with a blind count: the screen never shows what's expected. Count right → "Your count is recorded". (Also try a wrong first count on a test shift: "Your count doesn't match", no amount; the recount closes it.) The supervisor's Cash shows the chain: starting cash → opened → closed. | More → Shifts: the shift closed, "Exact" (or "KES … short/over"); a shortage also shows under Needs you. |
 | 7b | The supervisor checks the drawer (Cash → Check the drawer): the receptionist types her own password, the supervisor counts. The screen ends on "Counted." with no figure. | Nothing new; the desk's Cash shows the check in the chain. |
-| 8 | A second test guest checked in (cash) by the receptionist; then the **supervisor** voids that stay (Voids → the receipt → Void stay…, reason "Smoke test"). The receipt shows VOID; the bed needs cleaning. | Money: the amount is gone again. Beds: the bed **Needs cleaning**. Audit trail: "Voided a record". No "Void not in the cloud" under Needs your attention. |
+| 8 | A second test guest checked in (cash) by the receptionist; then the **supervisor** voids that stay (Voids → the receipt → Void stay…, reason "Smoke test"). The receipt shows VOID; the bed needs cleaning. | Money: the amount is gone again. Beds: the bed **Needs cleaning**. Audit trail: "Voided a record". No "Void not in the cloud" under Needs you. |
 | 9 | Sync pill: **"Online · synced just now"**, nothing waiting (no "void not in the cloud"). | Header: "Desk online · up to date". |
 
 - [ ] All 9 rows pass. Delete nothing: the test stays stay in the books, as every real record does (the first one has a refund, so it can't be voided; the owner can note it in the corrections book).
@@ -225,7 +225,7 @@ Use a test guest you will then check out; all money in this test is small and re
 - [ ] **Turn Wi-Fi off: mobile data only** for this check.
 - [ ] Sign in with the owner's email and desk password: Today loads with the smoke test's figures.
 - [ ] Swipe the app away completely, open it again: **still signed in** (this confirms the R8 rules for secure storage).
-- [ ] Airplane mode: "Offline · showing …"; off again: pull down, "Updated just now".
+- [ ] Airplane mode: Today says "No internet. Showing what was loaded at …"; off again: pull down, "Updated just now".
 
 ## 7. If something fails on site (rollback)
 

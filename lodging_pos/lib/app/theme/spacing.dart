@@ -66,6 +66,10 @@ abstract final class Sizes {
   /// Page content is capped at this width on very wide screens; the top
   /// bar stays full width.
   static const contentMax = 1280.0;
+
+  /// The owner's phone app on a wide (web) window: content at most this
+  /// wide, centred (v2 PR 9a).
+  static const phoneMax = 480.0;
   static const bedPanelWidth = 440.0;
   static const borderThin = 1.0;
   static const borderStrong = 1.5;

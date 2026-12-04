@@ -15,6 +15,7 @@ import 'package:lodging_pos/features/owner_app/data/owner_today_repository.dart'
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
 import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
+import 'package:lodging_pos/features/shifts/domain/drawer.dart';
 
 import '../../helpers/fake_cloud.dart';
 import '../../helpers/fake_owner_cloud.dart';
@@ -254,5 +255,66 @@ void main() {
     ).counts;
     expect(counts(phone.rooms), counts(deskBoard));
     expect(counts(phone.rooms)[BoardStatus.overstay], 1);
+  });
+
+  test('Drawer should hold: the phone, the desk’s Today card and the desk’s '
+      'own expected cash agree (v2 PR 9a)', () async {
+    final a = room.beds.first.id; // Deluxe 700
+    final b = room.beds.last.id; // Comfort 600
+    final shifts = ShiftRepository(env.db, env.audit);
+    // The starting cash, then the desk's shift: 700 in, closed exact.
+    await env.startDrawer(counted: 2000);
+    await env.checkIn(a, by: desk);
+    await env.closeShiftWith(
+      desk,
+      (await shifts.openShiftOnThisDevice())!.id,
+      firstCount: 2700,
+    );
+    final closedAt = env.clock.now();
+    // A new shift: 600 in, and a 700 entered by mistake, voided.
+    env.clock.set(nairobiInstant(2026, 9, 30, 9));
+    await env.checkIn(b, by: desk);
+    env.clock.set(nairobiInstant(2026, 9, 30, 11));
+    final stayA = (await (env.db.select(
+      env.db.stays,
+    )..where((s) => s.bedId.equals(a))).getSingle()).id;
+    await env.checkOut(stayA, by: desk);
+    await clean(a);
+    final mistake = await env.checkIn(a, by: desk);
+    await voidRow('payment', await paymentOf(mistake));
+    final now = nairobiInstant(2026, 9, 30, 12);
+    env.clock.set(now);
+
+    final deskCloud = FakeCloud(serverNow: () => env.clock.now());
+    final engine = SyncEngine(
+      db: env.db,
+      audit: env.audit,
+      cloud: deskCloud,
+      secrets: MemoryDeskSecretStore(),
+      clock: env.clock,
+    );
+    addTearDown(engine.dispose);
+    await engine.start();
+    await engine.connect(
+      owner: owner,
+      installCode: 'ABCD-EFGH-JKLM',
+      ownerEmail: testOwnerEmail,
+      password: testOwner.password,
+    );
+    final phone = await OwnerTodayRepository(
+      FakeOwnerCloud.fromDesk(deskCloud, serverNow: () => env.clock.now()),
+    ).load(now);
+
+    final deskHold = (await shifts.drawerHoldNow(owner))!;
+    expect(await shifts.expectedNow(), 3300);
+    expect(deskHold.amount, 3300);
+    expect(phone.drawer!.amount, 3300);
+    expect(phone.drawer!.lastCount.at, closedAt);
+    expect(deskHold.lastCount.at, closedAt);
+    expect(
+      lastCountLine(phone.drawer!, now: now),
+      lastCountLine(deskHold, now: now),
+    );
+    expect(lastCountLine(deskHold, now: now), 'Last count Tue 19:00 · Desk');
   });
 }

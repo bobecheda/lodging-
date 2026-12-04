@@ -45,7 +45,7 @@ class _OwnerBedsState extends ConsumerState<OwnerBedsScreen> {
                     ? 'No internet connection. Beds show once the phone is '
                           'online.'
                     : '${data.error}',
-                title: 'Beds could not be loaded.',
+                title: 'Beds couldn’t be loaded.',
               ),
             )
           : const Center(child: CircularProgressIndicator());

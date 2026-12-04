@@ -15,6 +15,7 @@
 ///   an edited database, or shifts from before the chain, have one).
 library;
 
+import '../../../core/clock/nairobi.dart';
 import '../../../core/money/kes.dart';
 import 'shift_close.dart' as close;
 import 'shift_close.dart'
@@ -31,6 +32,8 @@ final class DrawerAnchor {
     required this.at,
     required this.counted,
     this.removed = 0,
+    this.countedBy = '',
+    this.shiftId,
   });
 
   /// The shift's id for a close, else the drawer event's.
@@ -43,6 +46,13 @@ final class DrawerAnchor {
 
   /// Cash taken away at a collection (Story B2).
   final int removed;
+
+  /// Who counted, by full name (the closer at a close), where it's shown:
+  /// Today's "Last count … · Mary". Empty where nobody reads it.
+  final String countedBy;
+
+  /// The shift a check or collection was counted during, if any.
+  final String? shiftId;
 
   /// What the drawer holds after it.
   int get balance => counted - removed;
@@ -88,6 +98,67 @@ int expectedAt({
     moves
         .where((m) => m.at.isAfter(anchor.at) && !m.at.isAfter(at))
         .fold(0, (sum, m) => sum + m.amount);
+
+/// Today's "Drawer should hold" (v2 PR 9a), the same on the desk and the
+/// phone: [amount] at now and the count it starts from.
+final class DrawerHold {
+  const DrawerHold({required this.amount, required this.lastCount});
+
+  final int amount;
+  final DrawerAnchor lastCount;
+}
+
+/// The open shift as Today's drawer figure needs it: its float and its
+/// own cash in and out, voided ones left out.
+final class OpenShiftCash {
+  const OpenShiftCash({
+    required this.shiftId,
+    required this.float,
+    required this.moves,
+  });
+
+  final String shiftId;
+  final int float;
+  final List<CashMove> moves;
+}
+
+/// What the drawer should hold at [now], exactly as the desk works it out
+/// (`ShiftRepository.expectedNow`): with no shift open, the latest of
+/// [anchors]; with [open], its float plus its cash, or, after a check or
+/// collection during it, that count plus the shift's cash after it. Null
+/// before the starting cash.
+DrawerHold? drawerHold({
+  required Iterable<DrawerAnchor> anchors,
+  OpenShiftCash? open,
+  required DateTime now,
+}) {
+  final last = openingFloatFrom(anchors);
+  if (last == null) return null;
+  if (open == null) return DrawerHold(amount: last.balance, lastCount: last);
+  final mid = openingFloatFrom([
+    for (final a in anchors)
+      if (a.shiftId == open.shiftId) a,
+  ]);
+  return DrawerHold(
+    amount: mid == null
+        ? open.float + open.moves.fold(0, (sum, m) => sum + m.amount)
+        : expectedAt(anchor: mid, moves: open.moves, at: now),
+    lastCount: last,
+  );
+}
+
+/// `Last count today 09:15 · Mary`, `Last count Tue 14:10 · Mary`, or with
+/// the date (`Tue 24 Nov 14:10`) once the count is a week old.
+String lastCountLine(DrawerHold hold, {required DateTime now}) {
+  final at = hold.lastCount.at;
+  final when = formatWhen(at, now: now).startsWith('today ')
+      ? formatWhen(at, now: now)
+      : now.difference(at) < const Duration(days: 6)
+      ? formatWeekdayTime(at)
+      : '${formatDayDate(at)} ${formatTime(at)}';
+  final name = hold.lastCount.countedBy.trim().split(RegExp(r'\s+')).first;
+  return name.isEmpty ? 'Last count $when' : 'Last count $when · $name';
+}
 
 // ── Drawer checks and collections (B2) ───────────────────────────────────
 

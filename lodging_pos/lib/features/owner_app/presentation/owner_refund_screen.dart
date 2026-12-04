@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
-import '../../../app/widgets/notes.dart';
 import '../../../core/auth/permissions.dart';
 import '../../refunds/domain/refund.dart';
 import '../../refunds/presentation/refund_detail_body.dart';
@@ -11,6 +11,7 @@ import '../data/owner_cloud.dart';
 import '../data/owner_refunds_repository.dart';
 import 'owner_app.dart';
 import 'owner_providers.dart';
+import 'owner_states.dart';
 
 /// "Refund request" on the phone (AD-7): the desk's layout, deciding in the
 /// cloud at once. Offline it is refused.
@@ -82,24 +83,32 @@ class _OwnerRefundState extends ConsumerState<OwnerRefundScreen> {
     final signedIn = ref.watch(ownerSessionProvider).value;
     final refund = ref.watch(ownerRefundProvider(widget.refundId));
     final Widget body = switch (refund) {
-      AsyncData(:final value) => RefundDetailBody(
-        detail: value.detail,
-        maskedPhone: value.maskedPhone,
-        canDecide:
-            signedIn != null &&
-            can(ownerAccount(signedIn), Permission.approveRefund),
-        busy: _busy,
-        problem: _problem,
-        onApprove: () => _decide(value, approve: true),
-        onReject: () => _decide(value, approve: false),
+      AsyncData(:final value) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.x16,
+          Space.x8,
+          Space.x16,
+          Space.x16,
+        ),
+        child: RefundDetailBody(
+          detail: value.detail,
+          maskedPhone: value.maskedPhone,
+          canDecide:
+              signedIn != null &&
+              can(ownerAccount(signedIn), Permission.approveRefund),
+          busy: _busy,
+          problem: _problem,
+          onApprove: () => _decide(value, approve: true),
+          onReject: () => _decide(value, approve: false),
+        ),
       ),
-      AsyncError(:final error) => Note.error(
-        error is OwnerCloudOffline
-            ? 'No internet connection. Try again once the phone is online.'
-            : '$error',
-        title: 'The refund could not be loaded.',
+      AsyncError(:final error) => OwnerProblem(
+        screen: 'The refund',
+        keyPrefix: 'owner.refund',
+        offline: error is OwnerCloudOffline,
+        onRetry: () => ref.invalidate(ownerRefundProvider(widget.refundId)),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const OwnerLoading(),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,22 +120,12 @@ class _OwnerRefundState extends ConsumerState<OwnerRefundScreen> {
             child: TextButton.icon(
               key: const ValueKey('refund.back'),
               onPressed: () => context.go(OwnerRoutes.today),
-              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              icon: const Icon(LucideIcons.arrowLeft, size: 18),
               label: Text('Today', style: t.bodyMedium),
             ),
           ),
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              Space.x16,
-              Space.x8,
-              Space.x16,
-              Space.x16,
-            ),
-            child: body,
-          ),
-        ),
+        Expanded(child: body),
       ],
     );
   }
