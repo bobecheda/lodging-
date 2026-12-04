@@ -12,10 +12,10 @@ import '../../../core/sync/sync_providers.dart';
 import 'dashboard_providers.dart';
 import 'today_cards.dart';
 
-/// The owner's Today on the desk (`viewBusinessDashboard`), matching the
-/// phone design (Figma "01 Today"): Needs your attention, Today's money,
-/// Beds right now and This month. Read-only; the figures come from
-/// `domain/dashboard.dart`.
+/// The owner's Today on the desk (`viewBusinessDashboard`), the same cards
+/// as the phone's (v2 PR 9a): Needs you and Collected today, Beds now and
+/// Drawer should hold, then This month. Read-only; the figures come from
+/// `domain/dashboard.dart` and the drawer's rule (`drawerHold`).
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -30,7 +30,7 @@ class TodayScreen extends ConsumerWidget {
 
     final Widget body;
     if (data.error ?? rooms.error case final error?) {
-      body = Note.error('$error', title: 'Today could not be loaded.');
+      body = Note.error('$error', title: 'Today couldn’t be loaded.');
     } else if (now == null ||
         grace == null ||
         data.value == null ||
@@ -105,7 +105,12 @@ class TodayScreen extends ConsumerWidget {
               MoneyCard(money, vsLine: vsLastWeekLine(money, now)),
             ),
             const SizedBox(height: Space.x20),
-            row(BedsCard(beds), MonthCard(month, now: now)),
+            row(
+              BedsCard(beds),
+              DrawerCard(ref.watch(todayDrawerProvider).value, now: now),
+            ),
+            const SizedBox(height: Space.x20),
+            MonthCard(month, now: now),
           ],
         ),
       );

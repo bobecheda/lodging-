@@ -42,21 +42,30 @@ class OwnerSession extends _$OwnerSession {
   Future<OwnerSignIn?> build() async =>
       await ref.watch(ownerCloudProvider)?.restore();
 
+  /// The cloud ended the last session (not the owner's Sign out): Sign in
+  /// says "You were signed out. Sign in again." (v2 PR 9a).
+  bool endedByCloud = false;
+
   /// Throws [OwnerSignInRefused] or [OwnerCloudOffline].
   Future<void> signIn({required String email, required String password}) async {
     final cloud = ref.read(ownerCloudProvider);
     if (cloud == null) return;
     final owner = await cloud.signIn(email: email, password: password);
+    endedByCloud = false;
     state = AsyncData(owner);
   }
 
   Future<void> signOut() async {
     await ref.read(ownerCloudProvider)?.signOut();
+    endedByCloud = false;
     state = const AsyncData(null);
   }
 
-  /// The cloud refused the session: back to sign-in.
-  void ended() => state = const AsyncData(null);
+  /// The cloud refused the session: back to sign-in, saying so.
+  void ended() {
+    endedByCloud = true;
+    state = const AsyncData(null);
+  }
 }
 
 /// The signed-in owner as the domain rules see them. The cloud checked the

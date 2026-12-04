@@ -6,6 +6,7 @@ import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/clock/clock.dart';
 import '../../shifts/domain/cash_review.dart';
+import '../../shifts/domain/drawer.dart';
 import '../../shifts/presentation/shift_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../data/dashboard_repository.dart';
@@ -67,4 +68,16 @@ Future<TodayData> todayData(Ref ref) async {
       _ => const [],
     },
   );
+}
+
+/// Today's "Drawer should hold" (v2 PR 9a), for [Permission.viewShiftTotals]
+/// users only (null for anyone else, and before the starting cash). Read
+/// again whenever the drawer's chain or Today's money changes.
+@riverpod
+Future<DrawerHold?> todayDrawer(Ref ref) async {
+  final user = ref.watch(sessionProvider);
+  if (user == null || !can(user, Permission.viewShiftTotals)) return null;
+  ref.watch(drawerChainProvider);
+  ref.watch(todayDataProvider);
+  return ref.watch(shiftRepositoryProvider).drawerHoldNow(user);
 }

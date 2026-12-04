@@ -3,17 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/theme.dart';
-import '../../../app/widgets/buttons.dart';
-import '../../../app/widgets/notes.dart';
 import '../../bed_board/domain/bed_board.dart';
 import '../../dashboard/domain/dashboard.dart';
 import '../../dashboard/presentation/today_cards.dart';
 import '../data/owner_cloud.dart';
 import 'owner_app.dart';
 import 'owner_providers.dart';
+import 'owner_states.dart';
 
-/// The owner's Today on the phone (Figma "01 Today"): the desk's cards,
-/// stacked, with shortages and voided payments under Needs your attention.
+/// The owner's Today on the phone (v2 PR 9a, Figma "Phone · Owner
+/// Today"): Needs you, Collected today (the hero), Beds now, Drawer should
+/// hold and This month, the desk owner's cards stacked. Rows open
+/// something only where the phone can: a refund its request, a price
+/// Prices (a shift short and a rejected review wait for More → Cash, 9c).
 /// Pull down to reload.
 class OwnerTodayScreen extends ConsumerWidget {
   const OwnerTodayScreen({super.key});
@@ -28,28 +30,14 @@ class OwnerTodayScreen extends ConsumerWidget {
     final snapshot = data.value;
     if (snapshot == null) {
       if (data.hasError) {
-        final offline = data.error is OwnerCloudOffline;
-        return ListView(
-          padding: const EdgeInsets.all(Space.x16),
-          children: [
-            Note.error(
-              offline
-                  ? 'No internet connection. Today shows once the phone is '
-                        'online.'
-                  : '${data.error}',
-              key: const ValueKey('owner.today.problem'),
-              title: 'Today could not be loaded.',
-            ),
-            const SizedBox(height: Space.x12),
-            AppButton.secondary(
-              key: const ValueKey('owner.today.retry'),
-              label: 'Try again',
-              onPressed: reload,
-            ),
-          ],
+        return OwnerProblem(
+          screen: 'Today',
+          keyPrefix: 'owner.today',
+          offline: data.error is OwnerCloudOffline,
+          onRetry: reload,
         );
       }
-      return const Center(child: CircularProgressIndicator());
+      return const OwnerLoading();
     }
 
     final d = snapshot.today;
@@ -75,6 +63,10 @@ class OwnerTodayScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(Space.x16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          if (snapshot.offline) ...[
+            OwnerOfflineNote(loadedAt: snapshot.loadedAt, now: now),
+            const SizedBox(height: Space.x16),
+          ],
           AttentionCard(
             rows: [
               for (final r in d.refunds)
@@ -82,13 +74,19 @@ class OwnerTodayScreen extends ConsumerWidget {
                   r,
                   onTap: () => context.go(OwnerRoutes.refundFor(r.refundId)),
                 ),
-              // A cash review rejected (Story B3).
+              // A cash review rejected (Story B3): opens Cash in 9c.
               for (final r in d.rejectedReviews) AttentionRow.rejectedReview(r),
               // A guest in a bed with no money behind the nights (AD-7).
               for (final u in d.unpaid) AttentionRow.unpaid(u),
-              // Decided on Prices, in the next update.
-              for (final p in d.prices) AttentionRow.price(p, now: now),
+              // Decided on Prices.
+              for (final p in d.prices)
+                AttentionRow.price(
+                  p,
+                  now: now,
+                  onTap: () => context.go(OwnerRoutes.prices),
+                ),
               ?AttentionRow.heldVoids(d.voidsHeld),
+              // A shift short: opens Cash in 9c.
               for (final s in d.shortages)
                 AttentionRow(
                   key: ValueKey('today.attention.short.${s.shiftId}'),
@@ -111,6 +109,8 @@ class OwnerTodayScreen extends ConsumerWidget {
           MoneyCard(money, vsLine: vsLastWeekLine(money, now)),
           const SizedBox(height: Space.x16),
           BedsCard(beds),
+          const SizedBox(height: Space.x16),
+          DrawerCard(d.drawer, now: now),
           const SizedBox(height: Space.x16),
           MonthCard(month, now: now),
         ],

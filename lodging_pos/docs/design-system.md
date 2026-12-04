@@ -377,8 +377,21 @@ Until AD-11, Cash's "Review" opens the existing approve/reject box.
 - Drawer should hold is new: computed on the phone with the desk's drawer rules, with a test that it matches the desk.
 - Then Money, Beds, Prices and More, restyled.
 
+As built in PR 9a (4 Dec 2026):
+- The cards are shared (`today_cards.dart`), so the desk owner's Today changes too: Needs you and Collected today side by side, then Beds now and Drawer should hold, then This month across.
+- Trend arrows: a ▲ (green) or ▼ (redText) triangle the height of the line's text, before the number, never a small grey caret; on the marine hero the light tints (greenTint, redTint) for contrast. No change, no arrow. The words still say it for screen readers ("Up 8% vs last Thursday").
+- Collected today: marine card, "Collected today" in marineTint, the amount in white (Money hero); the split bar on marine: cash a marine fill with a marineTint outline, M-Pesa marineTint.
+- Beds now: Occupied marineTint (marine text), Overstay red (white text), To clean butter (butterText), Ready white with a marine border. A count of 0 is calm: white, inkSoft, a line border.
+- Drawer should hold: the amount (or "Not counted yet" before the starting cash) and "Last count Tue 14:10 · Mary" ("today 09:15" for today, the weekday under 6 days old, else the date). The rule is the desk's `expectedNow`, by shift (`drawerHold` in `shifts/domain/drawer.dart`); `parity_test.dart` checks the phone, the desk's card and the desk's own figure agree.
+- Needs you: Lucide icons in the tiles; a chevron only where the row opens something (a refund, a price request). "Shift short" and "Review rejected" have none until PR 9c (Cash on the phone).
+- Phone header: white with a line under it; the wordmark (no word) and the date; one meta line, "Updated 4 min ago" (offline: a butter pill), and the desk's state with a dot (green online, grey offline, red with redText for "Desk · sync problem").
+- Bottom bar: Lucide icons (house, banknote, bed, tag, ellipsis), labels always shown, 44 px targets.
+- Wider than a phone (web): the app sits in a centred 480 px column (`Sizes.phoneMax`).
+- States, every phone screen (`owner_states.dart`): loading shows nothing for 300 ms, then grey blocks shaped like the cards, never a spinner; a failed load says "<Screen> couldn’t be loaded." (with "No internet." when offline) and Try again, never the error text; figures already loaded stay when offline, under "No internet. Showing what was loaded at 09:30." on butter. No automatic retry (`ownerNoRetry`).
+- Sign in: the two explanatory lines are gone; a session the cloud ended comes back to Sign in with "You were signed out. Sign in again."; signing out yourself says nothing.
+
 Not designed yet:
-- refunds, guests, setup screens and the owner's desk Today;
+- refunds, guests, setup screens and the owner's desk Today beyond the shared cards (PR 9a);
 - phone Money, Beds, Prices and More;
 - the 768 menu drawer;
 - the bar's offline, hover and focus states.

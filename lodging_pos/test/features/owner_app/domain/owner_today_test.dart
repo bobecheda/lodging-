@@ -41,7 +41,7 @@ void main() {
       );
       expect(
         deskLine([desk(ago: Duration.zero, problem: 'refused')], now).text,
-        'Desk online · sync problem',
+        'Desk · sync problem',
       );
     });
 
@@ -127,10 +127,17 @@ void main() {
       );
     });
 
-    test('offline: when the shown figures are from', () {
+    test('offline: when the shown figures are from (brief: "Offline · '
+        'showing 08:10"; an earlier day keeps its date)', () {
       expect(
         updatedLine(at, at.add(const Duration(minutes: 3)), offline: true),
-        'Offline · showing today 09:15',
+        'Offline · showing 09:15',
+      );
+      expect(
+        updatedLine(at, at.add(const Duration(days: 1)), offline: true),
+        startsWith(
+          'Offline · showing ${formatWhen(at, now: at.add(const Duration(days: 1)))}',
+        ),
       );
     });
   });

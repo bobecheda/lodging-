@@ -169,4 +169,107 @@ void main() {
       );
     });
   });
+
+  group(
+    'Today’s "Drawer should hold" (v2 PR 9a: desk and phone, one rule)',
+    () {
+      final tue = nairobiInstant(2026, 11, 24, 14, 10); // Tue 24 Nov 14:10
+      DrawerAnchor count(
+        DateTime at,
+        int counted, {
+        AnchorKind kind = AnchorKind.close,
+        int removed = 0,
+        String by = 'Mary Wanjiku',
+      }) => DrawerAnchor(
+        id: '$at',
+        kind: kind,
+        at: at,
+        counted: counted,
+        removed: removed,
+        countedBy: by,
+      );
+
+      test('before the starting cash: nothing to show', () {
+        expect(drawerHold(anchors: const [], now: tue), isNull);
+      });
+
+      test('no shift open: the latest count’s balance (after a collection, '
+          'what was left)', () {
+        final hold = drawerHold(
+          anchors: [
+            count(tue.subtract(const Duration(days: 1)), 9000),
+            count(tue, 7000, kind: AnchorKind.collect, removed: 5000),
+          ],
+          now: tue.add(const Duration(hours: 3)),
+        )!;
+        expect(hold.amount, 2000);
+        expect(hold.lastCount.at, tue);
+      });
+
+      test('a shift open: its float plus its own cash, even cash in the same '
+          'instant as the count before it', () {
+        final hold = drawerHold(
+          anchors: [count(tue, 4000)],
+          open: OpenShiftCash(
+            shiftId: 'open',
+            float: 4000,
+            moves: [
+              CashMove(at: tue, amount: 1400),
+              CashMove(at: tue.add(const Duration(hours: 1)), amount: -600),
+            ],
+          ),
+          now: tue.add(const Duration(hours: 2)),
+        )!;
+        expect(hold.amount, 4000 + 1400 - 600);
+        expect(hold.lastCount.at, tue);
+      });
+
+      test('a check during the open shift: its count plus the shift’s cash '
+          'after it', () {
+        final check = DrawerAnchor(
+          id: 'check',
+          kind: AnchorKind.check,
+          at: tue.add(const Duration(hours: 2)),
+          counted: 5000,
+          countedBy: 'Grace Supervisor',
+          shiftId: 'open',
+        );
+        final hold = drawerHold(
+          anchors: [count(tue, 4000), check],
+          open: OpenShiftCash(
+            shiftId: 'open',
+            float: 4000,
+            moves: [
+              CashMove(at: tue.add(const Duration(hours: 1)), amount: 1300),
+              CashMove(at: tue.add(const Duration(hours: 3)), amount: 700),
+              CashMove(at: tue.add(const Duration(hours: 9)), amount: 500),
+            ],
+          ),
+          now: tue.add(const Duration(hours: 4)),
+        )!;
+        expect(hold.amount, 5000 + 700);
+        expect(hold.lastCount, check);
+      });
+
+      test('"Last count Tue 14:10 · Mary": the weekday within the week, the '
+          'date after', () {
+        final hold = drawerHold(
+          anchors: [count(tue, 4000)],
+          now: tue.add(const Duration(days: 2)),
+        )!;
+        expect(
+          lastCountLine(hold, now: tue.add(const Duration(hours: 3))),
+          'Last count today 14:10 · Mary',
+        );
+        expect(
+          lastCountLine(hold, now: tue.add(const Duration(days: 2))),
+          'Last count Tue 14:10 · Mary',
+        );
+        expect(
+          lastCountLine(hold, now: tue.add(const Duration(days: 8))),
+          'Last count Tue 24 Nov 14:10 · Mary',
+        );
+      });
+    },
+  );
 }

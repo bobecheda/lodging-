@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/brand_wordmark.dart';
@@ -11,9 +12,10 @@ import '../domain/owner_today.dart';
 import 'owner_app.dart';
 import 'owner_providers.dart';
 
-/// The phone's frame (Figma "01 Today"): the marine header (wordmark,
-/// date, when the figures were loaded, the desk's state), the screen, and
-/// the bottom bar. Coming back to the app reloads Today.
+/// The phone's frame (v2 PR 9a): the light header (wordmark and date, then
+/// one Meta line: how fresh the figures are and the desk's state), the
+/// screen, and the bottom bar with Lucide icons and labels. Coming back to
+/// the app reloads Today.
 class OwnerShell extends ConsumerStatefulWidget {
   const OwnerShell({super.key, required this.location, required this.child});
 
@@ -70,35 +72,32 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
       bottomNavigationBar: NavigationBar(
         key: const ValueKey('owner.nav'),
         selectedIndex: index < 0 ? 0 : index,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (i) => context.go(OwnerRoutes.tabs[i]),
         destinations: const [
           NavigationDestination(
             key: ValueKey('owner.nav.today'),
-            icon: Icon(Icons.today_outlined),
-            selectedIcon: Icon(Icons.today_rounded),
+            icon: Icon(LucideIcons.house),
             label: 'Today',
           ),
           NavigationDestination(
             key: ValueKey('owner.nav.money'),
-            icon: Icon(Icons.payments_outlined),
-            selectedIcon: Icon(Icons.payments_rounded),
+            icon: Icon(LucideIcons.banknote),
             label: 'Money',
           ),
           NavigationDestination(
             key: ValueKey('owner.nav.beds'),
-            icon: Icon(Icons.bed_outlined),
-            selectedIcon: Icon(Icons.bed_rounded),
+            icon: Icon(LucideIcons.bedDouble),
             label: 'Beds',
           ),
           NavigationDestination(
             key: ValueKey('owner.nav.prices'),
-            icon: Icon(Icons.sell_outlined),
-            selectedIcon: Icon(Icons.sell_rounded),
+            icon: Icon(LucideIcons.tag),
             label: 'Prices',
           ),
           NavigationDestination(
             key: ValueKey('owner.nav.more'),
-            icon: Icon(Icons.more_horiz_rounded),
+            icon: Icon(LucideIcons.ellipsis),
             label: 'More',
           ),
         ],
@@ -117,10 +116,14 @@ class _Header extends ConsumerWidget {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final snapshot = ref.watch(ownerTodayDataProvider).value;
-    final onMarine = t.secondary.copyWith(color: c.brandCream);
+    final meta = t.meta.copyWith(color: c.inkSoft);
     final desk = snapshot == null ? null : deskLine(snapshot.today.desks, now);
-    return ColoredBox(
-      color: c.marine,
+    return Container(
+      key: const ValueKey('owner.header'),
+      decoration: BoxDecoration(
+        color: c.white,
+        border: Border(bottom: BorderSide(color: c.line)),
+      ),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -133,50 +136,86 @@ class _Header extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Wrap(
+                spacing: Space.x12,
+                runSpacing: Space.x4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: BrandWordmark(
-                      name: snapshot?.today.lodgingName ?? '',
+                  // Not before the first load: the name comes with it, and
+                  // the wordmark's "[LODGING NAME]" placeholder is for setup.
+                  if (snapshot?.today.lodgingName.trim() case final name?
+                      when name.isNotEmpty)
+                    BrandWordmark(
+                      key: const ValueKey('owner.wordmark'),
+                      name: name,
                       size: WordmarkSize.bar,
+                      onDark: false,
+                      showWord: false,
                     ),
-                  ),
-                  const SizedBox(width: Space.x12),
                   Text(
                     formatLongDate(now),
                     key: const ValueKey('owner.date'),
-                    style: onMarine,
+                    style: t.secondary.copyWith(color: c.inkSoft),
                   ),
                 ],
               ),
               if (snapshot != null) ...[
-                const SizedBox(height: Space.x8),
-                Text(
-                  updatedLine(
-                    snapshot.loadedAt,
-                    now,
-                    offline: snapshot.offline,
-                  ),
-                  key: const ValueKey('owner.updated'),
-                  style: t.meta.copyWith(
-                    color: snapshot.offline ? c.butter : c.white,
-                  ),
-                ),
-                Row(
+                const SizedBox(height: Space.x6),
+                // One Meta line: freshness, then the desk with its dot.
+                Wrap(
+                  spacing: Space.x12,
+                  runSpacing: Space.x4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
-                      Icons.circle,
-                      size: Space.x8,
-                      color: desk!.online ? c.syncOnline : c.navMuted,
-                    ),
-                    const SizedBox(width: Space.x6),
-                    Expanded(
-                      child: Text(
-                        desk.text,
-                        key: const ValueKey('owner.desk'),
-                        style: onMarine,
+                    if (snapshot.offline)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.x6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.butterTint,
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                        ),
+                        child: Text(
+                          updatedLine(snapshot.loadedAt, now, offline: true),
+                          key: const ValueKey('owner.updated'),
+                          style: meta.copyWith(color: c.butterText),
+                        ),
+                      )
+                    else
+                      Text(
+                        updatedLine(snapshot.loadedAt, now, offline: false),
+                        key: const ValueKey('owner.updated'),
+                        style: meta,
                       ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          key: const ValueKey('owner.desk.dot'),
+                          width: Space.x8,
+                          height: Space.x8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: desk!.problem
+                                ? c.red
+                                : desk.online
+                                ? c.green
+                                : c.muted,
+                          ),
+                        ),
+                        const SizedBox(width: Space.x6),
+                        Flexible(
+                          child: Text(
+                            desk.text,
+                            key: const ValueKey('owner.desk'),
+                            style: desk.problem
+                                ? meta.copyWith(color: c.redText)
+                                : meta,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

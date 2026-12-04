@@ -13,6 +13,7 @@ import 'owner_providers.dart';
 import 'owner_refund_screen.dart';
 import 'owner_shell.dart';
 import 'owner_sign_in_screen.dart';
+import 'owner_states.dart';
 import 'owner_today_screen.dart';
 
 part 'owner_app.g.dart';
@@ -28,6 +29,17 @@ class OwnerApp extends ConsumerWidget {
     theme: buildLodgingTheme(),
     debugShowCheckedModeBanner: false,
     routerConfig: ref.watch(ownerRouterProvider),
+    // On a wide (web) window: a phone-wide column, centred (v2 PR 9a).
+    builder: (context, child) => ColoredBox(
+      color: LodgingColors.of(context).surface,
+      child: Center(
+        child: ConstrainedBox(
+          key: const ValueKey('owner.frame'),
+          constraints: const BoxConstraints(maxWidth: Sizes.phoneMax),
+          child: child,
+        ),
+      ),
+    ),
   );
 }
 
@@ -78,8 +90,7 @@ GoRouter ownerRouter(Ref ref) {
     routes: [
       GoRoute(
         path: OwnerRoutes.starting,
-        builder: (_, _) =>
-            const Scaffold(body: Center(child: CircularProgressIndicator())),
+        builder: (_, _) => const Scaffold(body: OwnerLoading()),
       ),
       GoRoute(
         path: OwnerRoutes.signIn,

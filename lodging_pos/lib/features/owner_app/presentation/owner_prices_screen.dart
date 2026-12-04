@@ -133,7 +133,7 @@ class _OwnerPricesState extends ConsumerState<OwnerPricesScreen> {
                     ? 'No internet connection. Prices show once the phone is '
                           'online.'
                     : '${data.error}',
-                title: 'Prices could not be loaded.',
+                title: 'Prices couldn’t be loaded.',
               ),
             )
           : const Center(child: CircularProgressIndicator());

@@ -102,3 +102,53 @@ final class TodayDataProvider
 }
 
 String _$todayDataHash() => r'1ea3c303d1a31194d3bdecd5ab66a7ffd9a199f8';
+
+/// Today's "Drawer should hold" (v2 PR 9a), for [Permission.viewShiftTotals]
+/// users only (null for anyone else, and before the starting cash). Read
+/// again whenever the drawer's chain or Today's money changes.
+
+@ProviderFor(todayDrawer)
+final todayDrawerProvider = TodayDrawerProvider._();
+
+/// Today's "Drawer should hold" (v2 PR 9a), for [Permission.viewShiftTotals]
+/// users only (null for anyone else, and before the starting cash). Read
+/// again whenever the drawer's chain or Today's money changes.
+
+final class TodayDrawerProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<DrawerHold?>,
+          DrawerHold?,
+          FutureOr<DrawerHold?>
+        >
+    with $FutureModifier<DrawerHold?>, $FutureProvider<DrawerHold?> {
+  /// Today's "Drawer should hold" (v2 PR 9a), for [Permission.viewShiftTotals]
+  /// users only (null for anyone else, and before the starting cash). Read
+  /// again whenever the drawer's chain or Today's money changes.
+  TodayDrawerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'todayDrawerProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$todayDrawerHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<DrawerHold?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<DrawerHold?> create(Ref ref) {
+    return todayDrawer(ref);
+  }
+}
+
+String _$todayDrawerHash() => r'520c45300a41135803e1228460c8216c63ddc4a8';

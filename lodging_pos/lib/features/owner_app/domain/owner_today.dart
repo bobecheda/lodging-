@@ -8,6 +8,7 @@ import '../../../core/money/kes.dart';
 import '../../bed_board/domain/bed_board.dart';
 import '../../dashboard/domain/dashboard.dart';
 import '../../shifts/domain/cash_review.dart';
+import '../../shifts/domain/drawer.dart';
 import '../../price_requests/domain/price_request.dart';
 import '../../setup/domain/bed_category.dart';
 
@@ -42,16 +43,19 @@ final class DeskStatus {
 
 /// The header's line about the desk.
 final class DeskLine {
-  const DeskLine(this.text, {required this.online});
+  const DeskLine(this.text, {required this.online, this.problem = false});
   final String text;
   final bool online;
+
+  /// The desk reports a sync problem (shown in red text, v2 PR 9a).
+  final bool problem;
 }
 
 /// Heard from within this long: online (two heartbeats may be missed).
 const deskOnlineWithin = Duration(minutes: 11);
 
-/// "Desk online · up to date", "Desk online · 3 changes waiting", "Desk
-/// online · sync problem" or "Desk offline · last seen today 09:18", for the
+/// "Desk online · up to date", "Desk online · 3 changes waiting", "Desk ·
+/// sync problem" or "Desk offline · last seen today 09:18", for the
 /// desk heard from last.
 DeskLine deskLine(List<DeskStatus> desks, DateTime now) {
   if (desks.isEmpty) {
@@ -67,8 +71,10 @@ DeskLine deskLine(List<DeskStatus> desks, DateTime now) {
       online: false,
     );
   }
+  if (d.problem != null) {
+    return const DeskLine('Desk · sync problem', online: true, problem: true);
+  }
   final state = switch (d) {
-    DeskStatus(problem: _?) => 'sync problem',
     DeskStatus(pending: 0) => 'up to date',
     DeskStatus(pending: 1) => '1 change waiting',
     DeskStatus(:final pending) => '$pending changes waiting',
@@ -101,9 +107,13 @@ bool _sameDay(DateTime a, DateTime b) {
 }
 
 /// "Updated just now", "Updated 4 min ago", "Updated today 09:15"; offline,
-/// "Offline · showing today 09:15" (the last figures loaded).
+/// "Offline · showing 09:15" (the last figures loaded; an earlier day keeps
+/// its date).
 String updatedLine(DateTime loadedAt, DateTime now, {required bool offline}) {
-  if (offline) return 'Offline · showing ${formatWhen(loadedAt, now: now)}';
+  if (offline) {
+    final when = formatWhen(loadedAt, now: now);
+    return 'Offline · showing ${when.replaceFirst(RegExp('^today '), '')}';
+  }
   final minutes = now.difference(loadedAt).inMinutes;
   if (minutes < 1) return 'Updated just now';
   if (minutes < 60) return 'Updated $minutes min ago';
@@ -253,6 +263,7 @@ final class OwnerToday {
     this.priceRequests = const [],
     this.unpaid = const [],
     this.rejectedReviews = const [],
+    this.drawer,
   });
 
   final String lodgingName;
@@ -284,6 +295,10 @@ final class OwnerToday {
 
   /// Cash reviews rejected since [attentionSince] (Story B3).
   final List<RejectedReview> rejectedReviews;
+
+  /// What the drawer should hold now and its last count (v2 PR 9a; the
+  /// desk's rule, [drawerHold]); null before the starting cash.
+  final DrawerHold? drawer;
 
   /// Void rows the desks hold because the cloud refused them.
   int get voidsHeld => desks.fold(0, (sum, d) => sum + d.voidsHeld);

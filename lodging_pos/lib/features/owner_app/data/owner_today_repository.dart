@@ -7,6 +7,7 @@ import '../../setup/domain/bed_category.dart';
 import '../../setup/domain/prices_settings.dart';
 import '../../setup/domain/rooms.dart';
 import '../../shifts/domain/cash_review.dart';
+import '../../shifts/domain/drawer.dart';
 import '../domain/owner_today.dart';
 import 'owner_cloud.dart';
 import 'owner_rows.dart';
@@ -79,8 +80,116 @@ class OwnerTodayRepository {
       priceRequests: requests,
       unpaid: await _unpaid(voided),
       rejectedReviews: await _rejectedReviews(since, name),
+      drawer: await _drawer(voided, name, now),
     );
   }
+
+  /// Today's "Drawer should hold" (v2 PR 9a): the desk's rule over the
+  /// latest drawer count and the latest close, and the open shift's float
+  /// and cash, voided ones left out (`ShiftRepository.drawerHoldNow` on the
+  /// desk, checked equal by `parity_test.dart`).
+  Future<DrawerHold?> _drawer(
+    Set<(String, String)> voided,
+    String Function(String id) name,
+    DateTime now,
+  ) async {
+    final open = await _cloud.rows(
+      'shifts',
+      ['id', 'opening_float'],
+      where: const [Eq('status', 'open')],
+      orderBy: 'opened_at',
+      newestFirst: true,
+      limit: 1,
+    );
+    final openId = open.isEmpty ? null : open.single.str('id');
+    return drawerHold(
+      anchors: [
+        // The latest count, and every check or collection during the open
+        // shift (the latest of those restarts its cash).
+        for (final d in {
+          for (final r in [
+            ...await _cloud.rows(
+              'drawer_events',
+              _drawerColumns,
+              orderBy: 'counted_at',
+              newestFirst: true,
+              limit: 1,
+            ),
+            if (openId != null)
+              ...await _cloud.rows(
+                'drawer_events',
+                _drawerColumns,
+                where: [Eq('shift_id', openId)],
+              ),
+          ])
+            r.str('id'): r,
+        }.values)
+          DrawerAnchor(
+            id: d.str('id'),
+            kind: AnchorKind.values.byName(d.str('kind')),
+            at: d.time('counted_at'),
+            counted: d.integer('counted'),
+            removed: d.integer('removed'),
+            countedBy: name(d.str('counted_by')),
+            shiftId: d.strOrNull('shift_id'),
+          ),
+        for (final s in await _cloud.rows(
+          'shifts',
+          ['id', 'closed_at', 'counted_cash', 'closed_by'],
+          where: const [Eq('status', 'closed')],
+          orderBy: 'closed_at',
+          newestFirst: true,
+          limit: 1,
+        ))
+          DrawerAnchor(
+            id: s.str('id'),
+            kind: AnchorKind.close,
+            at: s.time('closed_at'),
+            counted: s.integer('counted_cash'),
+            countedBy: name(s.str('closed_by')),
+          ),
+      ],
+      open: openId == null
+          ? null
+          : OpenShiftCash(
+              shiftId: openId,
+              float: open.single.integer('opening_float'),
+              moves: [
+                for (final p in await _cloud.rows(
+                  'payments',
+                  ['id', 'received_at', 'amount'],
+                  where: [Eq('shift_id', openId), const Eq('method', 'cash')],
+                ))
+                  if (!voided.contains(('payment', p.str('id'))))
+                    CashMove(
+                      at: p.time('received_at'),
+                      amount: p.integer('amount'),
+                    ),
+                for (final r in await _cloud.rows(
+                  'refunds',
+                  ['id', 'paid_at', 'amount'],
+                  where: [Eq('shift_id', openId), const Eq('method', 'cash')],
+                ))
+                  if (!voided.contains(('refund', r.str('id'))))
+                    CashMove(
+                      at: r.time('paid_at'),
+                      amount: -r.integer('amount'),
+                    ),
+              ],
+            ),
+      now: now,
+    );
+  }
+
+  static const _drawerColumns = [
+    'id',
+    'kind',
+    'counted_at',
+    'counted',
+    'removed',
+    'counted_by',
+    'shift_id',
+  ];
 
   /// Cash reviews rejected since [since], newest first (Story B3).
   Future<List<RejectedReview>> _rejectedReviews(

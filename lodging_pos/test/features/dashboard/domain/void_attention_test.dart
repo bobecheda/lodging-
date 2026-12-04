@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lodging_pos/features/dashboard/domain/dashboard.dart';
 
 void main() {
-  group('Needs your attention: a guest in a bed with a voided payment', () {
+  group('Needs you: a guest in a bed with a voided payment', () {
     ActiveStayCharges stay(
       String id,
       String bed,
@@ -70,7 +70,7 @@ void main() {
     });
   });
 
-  group('Needs your attention: voids the cloud refused', () {
+  group('Needs you: voids the cloud refused', () {
     test('none: no row', () {
       expect(heldVoidsRow(0), isNull);
     });

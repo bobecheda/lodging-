@@ -746,7 +746,7 @@ void screens(Size size) {
       await withOwner();
       final app = await pumpDeskApp(tester, env, size: size);
       await signInAs(tester, 'owner', 'owner-pass');
-      await expectCleanLayout(tester, app, Routes.today, 'Today’s money');
+      await expectCleanLayout(tester, app, Routes.today, 'Collected today');
       expect(
         find.byKey(const ValueKey('today.attention.empty')),
         findsOneWidget,
