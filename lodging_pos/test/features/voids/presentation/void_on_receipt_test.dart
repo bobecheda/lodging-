@@ -631,6 +631,33 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('Void… sits under the receipt, at the panel’s foot, away from '
+      'Print: in Receipts and in the bed panel (review, 4 Dec)', (
+    tester,
+  ) async {
+    void expectUnderReceipt(String where) {
+      final voidTop = tester
+          .getRect(find.byKey(const ValueKey('receipt.voidOpen')))
+          .top;
+      final receipt = tester.getRect(
+        find.byKey(const ValueKey('receipt.view')),
+      );
+      final print = tester.getRect(find.byKey(const ValueKey('receipt.print')));
+      expect(voidTop, greaterThan(receipt.bottom), reason: where);
+      expect(voidTop, greaterThan(print.bottom), reason: where);
+    }
+
+    final app = await signIn(tester);
+    await openReceipt(tester, app, twoBeds.paymentId);
+    expectUnderReceipt('Receipts');
+    await tapKey(tester, 'receipts.panel.close');
+    await tapNav(tester, Routes.home);
+    await tapKey(tester, 'board.bed.10A');
+    await tapKey(tester, 'panel.receipt.${solo.receiptNumber}');
+    expectUnderReceipt('bed panel');
+    await done(tester);
+  });
+
   testWidgets('removed: no Voids, no More ▾; /voids goes to Receipts', (
     tester,
   ) async {

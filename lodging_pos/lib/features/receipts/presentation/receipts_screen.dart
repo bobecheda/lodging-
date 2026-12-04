@@ -447,7 +447,7 @@ class ReceiptSidePanel extends StatelessWidget {
             padding: const EdgeInsets.all(Space.x24),
             child: ReceiptPanel(
               paymentId: paymentId,
-              actions: [ReceiptVoidAction(paymentId: paymentId)],
+              below: [ReceiptVoidAction(paymentId: paymentId)],
             ),
           ),
         ),

@@ -12,18 +12,22 @@ import 'receipt_pdf.dart';
 import 'receipts_providers.dart';
 
 /// The receipt on screen beside its actions (FD-6): [title] and Print /
-/// Save PDF on the right, then [actions]. Below 680px they stack.
+/// Save PDF on the right, then [actions]. Below 680px they stack. [below]
+/// goes under the receipt itself, at the foot (the receipt's Void…, away
+/// from Print; review, 4 Dec).
 class ReceiptPanel extends ConsumerWidget {
   const ReceiptPanel({
     super.key,
     required this.paymentId,
     this.title,
     this.actions = const [],
+    this.below = const [],
   });
 
   final String paymentId;
   final Widget? title;
   final List<Widget> actions;
+  final List<Widget> below;
 
   static const receiptWidth = 400.0;
   static const actionsWidth = 240.0;
@@ -42,6 +46,9 @@ class ReceiptPanel extends ConsumerWidget {
         child: Center(child: CircularProgressIndicator()),
       ),
     };
+    final foot = [
+      for (final b in below) ...[const SizedBox(height: Space.x16), b],
+    ];
     final side = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -64,13 +71,21 @@ class ReceiptPanel extends ConsumerWidget {
               SizedBox(width: width, child: side),
               const SizedBox(height: Space.x16),
               SizedBox(width: width, child: view),
+              for (final f in foot)
+                f is SizedBox ? f : SizedBox(width: width, child: f),
             ],
           );
         }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: receiptWidth, child: view),
+            SizedBox(
+              width: receiptWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [view, ...foot],
+              ),
+            ),
             const SizedBox(width: Space.x24),
             SizedBox(width: actionsWidth, child: side),
           ],

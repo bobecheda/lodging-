@@ -261,7 +261,7 @@ class _BedPanelState extends ConsumerState<BedPanel> {
               child: ReceiptPanel(
                 key: const ValueKey('panel.receiptView'),
                 paymentId: _receiptOpen!,
-                actions: [ReceiptVoidAction(paymentId: _receiptOpen!)],
+                below: [ReceiptVoidAction(paymentId: _receiptOpen!)],
               ),
             ),
           ),
