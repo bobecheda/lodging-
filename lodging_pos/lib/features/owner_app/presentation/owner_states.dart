@@ -24,7 +24,11 @@ const ownerSkeletonAfter = Duration(milliseconds: 300);
 /// Loading: nothing for [ownerSkeletonAfter], then grey blocks shaped like
 /// the cards. Never a spinner.
 class OwnerLoading extends StatefulWidget {
-  const OwnerLoading({super.key});
+  const OwnerLoading({super.key, this.inline = false});
+
+  /// Inside a page's own list (Audit trail under its filters): the blocks
+  /// only, no list of its own.
+  final bool inline;
 
   @override
   State<OwnerLoading> createState() => _OwnerLoadingState();
@@ -50,7 +54,9 @@ class _OwnerLoadingState extends State<OwnerLoading> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_shown) return const SizedBox.expand();
+    if (!_shown) {
+      return widget.inline ? const SizedBox.shrink() : const SizedBox.expand();
+    }
     final c = LodgingColors.of(context);
     Widget block(double height) => Container(
       height: height,
@@ -72,20 +78,27 @@ class _OwnerLoadingState extends State<OwnerLoading> {
         ),
       ),
     );
+    final blocks = [
+      block(120),
+      const SizedBox(height: Space.x16),
+      block(160),
+      const SizedBox(height: Space.x16),
+      block(140),
+    ];
     return Semantics(
       label: 'Loading',
-      child: ListView(
-        key: const ValueKey('owner.skeleton'),
-        padding: const EdgeInsets.all(Space.x16),
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          block(120),
-          const SizedBox(height: Space.x16),
-          block(160),
-          const SizedBox(height: Space.x16),
-          block(140),
-        ],
-      ),
+      child: widget.inline
+          ? Column(
+              key: const ValueKey('owner.skeleton'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: blocks,
+            )
+          : ListView(
+              key: const ValueKey('owner.skeleton'),
+              padding: const EdgeInsets.all(Space.x16),
+              physics: const NeverScrollableScrollPhysics(),
+              children: blocks,
+            ),
     );
   }
 }
@@ -100,6 +113,7 @@ class OwnerProblem extends StatelessWidget {
     required this.keyPrefix,
     required this.offline,
     required this.onRetry,
+    this.inline = false,
   });
 
   /// "Today", "The refund", …
@@ -108,37 +122,46 @@ class OwnerProblem extends StatelessWidget {
   final bool offline;
   final VoidCallback onRetry;
 
+  /// Inside a page's own list: no list of its own, no padding.
+  final bool inline;
+
   @override
   Widget build(BuildContext context) {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(Space.x24),
-      children: [
+    final children = [
+      Text(
+        '$screen couldn’t be loaded.',
+        key: ValueKey('$keyPrefix.problem'),
+        style: t.bodyMedium,
+      ),
+      if (offline) ...[
+        const SizedBox(height: Space.x4),
         Text(
-          '$screen couldn’t be loaded.',
-          key: ValueKey('$keyPrefix.problem'),
-          style: t.bodyMedium,
-        ),
-        if (offline) ...[
-          const SizedBox(height: Space.x4),
-          Text(
-            'No internet.',
-            key: ValueKey('$keyPrefix.offline'),
-            style: t.body.copyWith(color: c.inkSoft),
-          ),
-        ],
-        const SizedBox(height: Space.x16),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppButton.secondary(
-            key: ValueKey('$keyPrefix.retry'),
-            label: 'Try again',
-            onPressed: onRetry,
-          ),
+          'No internet.',
+          key: ValueKey('$keyPrefix.offline'),
+          style: t.body.copyWith(color: c.inkSoft),
         ),
       ],
-    );
+      const SizedBox(height: Space.x16),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: AppButton.secondary(
+          key: ValueKey('$keyPrefix.retry'),
+          label: 'Try again',
+          onPressed: onRetry,
+        ),
+      ),
+    ];
+    return inline
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          )
+        : ListView(
+            padding: const EdgeInsets.all(Space.x24),
+            children: children,
+          );
   }
 }
 
@@ -149,10 +172,14 @@ class OwnerOfflineNote extends StatelessWidget {
     super.key,
     required this.loadedAt,
     required this.now,
+    this.textKey = 'owner.today.offline',
   });
 
   final DateTime loadedAt;
   final DateTime now;
+
+  /// The text's key: `owner.today.offline`, `owner.cash.offline`.
+  final String textKey;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +198,7 @@ class OwnerOfflineNote extends StatelessWidget {
       ),
       child: Text(
         'No internet. Showing what was loaded at $at.',
-        key: const ValueKey('owner.today.offline'),
+        key: ValueKey(textKey),
         style: t.body.copyWith(color: c.butterText),
       ),
     );

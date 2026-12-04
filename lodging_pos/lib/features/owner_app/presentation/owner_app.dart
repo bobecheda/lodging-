@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/theme/theme.dart';
 import 'owner_beds_screen.dart';
+import 'owner_cash_screen.dart';
 import 'owner_money_screen.dart';
 import 'owner_more_pages.dart';
 import 'owner_more_screen.dart';
@@ -51,6 +52,9 @@ abstract final class OwnerRoutes {
   static const beds = '/beds';
   static const prices = '/prices';
   static const more = '/more';
+  static const cash = '/more/cash';
+
+  /// More → Shifts until v2 PR 9c; Cash took it over (it only redirects).
   static const shifts = '/more/shifts';
   static const audit = '/more/audit';
   static const staff = '/more/staff';
@@ -59,6 +63,11 @@ abstract final class OwnerRoutes {
 
   static String refundFor(String id) =>
       Uri(path: refund, queryParameters: {'id': id}).toString();
+
+  /// Cash with one entry open: [reviewKey] is `shift:<id>` or
+  /// `drawer_event:<id>` (Today's "Shift short", "Cash review rejected").
+  static String cashFor(String reviewKey) =>
+      Uri(path: cash, queryParameters: {'open': reviewKey}).toString();
 
   /// The bottom bar's tabs, in order.
   static const tabs = [today, money, beds, prices, more];
@@ -127,8 +136,13 @@ GoRouter ownerRouter(Ref ref) {
             builder: (_, _) => const OwnerMoreScreen(),
           ),
           GoRoute(
+            path: OwnerRoutes.cash,
+            builder: (_, state) =>
+                OwnerCashScreen(open: state.uri.queryParameters['open']),
+          ),
+          GoRoute(
             path: OwnerRoutes.shifts,
-            builder: (_, _) => const OwnerShiftsScreen(),
+            redirect: (_, _) => OwnerRoutes.cash,
           ),
           GoRoute(
             path: OwnerRoutes.audit,

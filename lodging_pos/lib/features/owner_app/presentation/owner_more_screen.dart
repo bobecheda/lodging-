@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/buttons.dart';
 import '../domain/owner_more.dart';
 import 'owner_app.dart';
+import 'owner_more_pages.dart';
 import 'owner_providers.dart';
 
-/// More (Figma "07 More"): Shifts, the Audit trail and Staff (Reports is
-/// hidden until AD-9), all read-only; who is signed in, Change password and Sign
-/// out.
+/// More (v2 PR 9c): Cash, the Audit trail, Staff and Change password, one
+/// line each (Reports is hidden until AD-9); who is signed in; Sign out.
 class OwnerMoreScreen extends ConsumerWidget {
   const OwnerMoreScreen({super.key});
 
@@ -21,90 +22,82 @@ class OwnerMoreScreen extends ConsumerWidget {
     final signedIn = ref.watch(ownerSessionProvider).value;
     final today = ref.watch(ownerTodayDataProvider).value?.today;
     final now = ref.watch(ownerClockProvider).now();
+    Widget line() => Divider(height: 1, color: c.lineSoft);
     return ListView(
       key: const ValueKey('owner.more'),
       padding: const EdgeInsets.all(Space.x16),
       children: [
         Semantics(header: true, child: Text('More', style: t.pageTitle)),
         const SizedBox(height: Space.x12),
-        Card(
-          margin: EdgeInsets.zero,
+        OwnerCardFrame(
           child: Column(
             children: [
               _MenuRow(
-                keyName: 'shifts',
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Shifts',
-                subtitle: 'Who worked, takings and cash counts',
-                onTap: () => context.go(OwnerRoutes.shifts),
+                keyName: 'cash',
+                icon: LucideIcons.wallet,
+                title: 'Cash',
+                onTap: () => context.go(OwnerRoutes.cash),
               ),
-              Divider(height: 1, color: c.lineSoft),
+              line(),
               _MenuRow(
                 keyName: 'audit',
-                icon: Icons.history_rounded,
+                icon: LucideIcons.history,
                 title: 'Audit trail',
-                subtitle: 'Every action at the desk: who, what, when',
                 onTap: () => context.go(OwnerRoutes.audit),
               ),
-              Divider(height: 1, color: c.lineSoft),
+              line(),
               // Reports is hidden until AD-9 builds it (v2 PR 3).
-              Divider(height: 1, color: c.lineSoft),
               _MenuRow(
                 keyName: 'staff',
-                icon: Icons.people_outline_rounded,
+                icon: LucideIcons.users,
                 title: 'Staff',
-                subtitle: 'Supervisors and receptionists',
                 onTap: () => context.go(OwnerRoutes.staff),
+              ),
+              line(),
+              _MenuRow(
+                keyName: 'password',
+                icon: LucideIcons.keyRound,
+                title: 'Change password',
+                onTap: () => context.go(OwnerRoutes.password),
               ),
             ],
           ),
         ),
-        const SizedBox(height: Space.x12),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(Space.x20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Signed in as', style: t.secondary),
-                const SizedBox(height: Space.x12),
-                Text(
-                  [
-                    'Owner',
-                    if (today != null && today.lodgingName.isNotEmpty)
-                      today.lodgingName,
-                  ].join(' · '),
-                  style: t.bodyMedium,
-                ),
-                Text(
-                  signedIn?.email ?? '',
-                  key: const ValueKey('owner.more.email'),
-                  style: t.body.copyWith(color: c.inkSoft),
-                ),
-                const SizedBox(height: Space.x8),
-                Text(
-                  today == null ? '' : deskSyncedLine(today.desks, now),
-                  key: const ValueKey('owner.more.desk'),
-                  style: t.secondary.copyWith(color: c.muted),
-                ),
-              ],
-            ),
+        const SizedBox(height: Space.x16),
+        OwnerCardFrame(
+          padding: const EdgeInsets.all(Space.x16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Signed in as', style: t.meta.copyWith(color: c.muted)),
+              const SizedBox(height: Space.x8),
+              Text(
+                [
+                  'Owner',
+                  if (today != null && today.lodgingName.isNotEmpty)
+                    today.lodgingName,
+                ].join(' · '),
+                style: t.bodyMedium,
+              ),
+              Text(
+                signedIn?.email ?? '',
+                key: const ValueKey('owner.more.email'),
+                style: t.body.copyWith(color: c.inkSoft),
+              ),
+              const SizedBox(height: Space.x8),
+              Text(
+                today == null ? '' : deskSyncedLine(today.desks, now),
+                key: const ValueKey('owner.more.desk'),
+                style: t.secondary.copyWith(color: c.muted),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: Space.x12),
-        AppButton.secondary(
-          key: const ValueKey('owner.changePassword'),
-          label: 'Change password',
-          icon: Icons.key_outlined,
-          large: true,
-          onPressed: () => context.go(OwnerRoutes.password),
-        ),
-        const SizedBox(height: Space.x12),
+        const SizedBox(height: Space.x16),
         AppButton.secondary(
           key: const ValueKey('owner.signOut'),
           label: 'Sign out',
-          icon: Icons.logout_rounded,
+          icon: LucideIcons.logOut,
           large: true,
           onPressed: () => ref.read(ownerSessionProvider.notifier).signOut(),
         ),
@@ -113,57 +106,45 @@ class OwnerMoreScreen extends ConsumerWidget {
   }
 }
 
+/// One line of More: an icon, the title, a chevron.
 class _MenuRow extends StatelessWidget {
   const _MenuRow({
     required this.keyName,
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.onTap,
   });
 
   final String keyName;
   final IconData icon;
   final String title;
-  final String subtitle;
-
-  /// Null: shown, not yet available.
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
-    final ink = onTap == null ? c.muted : c.ink;
-    return InkWell(
-      key: ValueKey('owner.more.$keyName'),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(Space.x14),
-        child: Row(
-          children: [
-            Container(
-              width: Sizes.target - 4,
-              height: Sizes.target - 4,
-              decoration: BoxDecoration(
-                color: c.marineTint,
-                borderRadius: BorderRadius.circular(Radii.control),
-              ),
-              child: Icon(icon, color: onTap == null ? c.muted : c.marine),
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('owner.more.$keyName'),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Sizes.target + 8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.x16,
+              vertical: Space.x12,
             ),
-            const SizedBox(width: Space.x12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: t.bodyMedium.copyWith(color: ink)),
-                  Text(subtitle, style: t.secondary.copyWith(color: c.muted)),
-                ],
-              ),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: c.marine),
+                const SizedBox(width: Space.x12),
+                Expanded(child: Text(title, style: t.bodyMedium)),
+                Icon(LucideIcons.chevronRight, size: 18, color: c.muted),
+              ],
             ),
-            if (onTap != null)
-              Icon(Icons.chevron_right_rounded, color: c.muted),
-          ],
+          ),
         ),
       ),
     );

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lodging_pos/app/widgets/buttons.dart';
 import 'package:lodging_pos/core/clock/clock.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
 
 import '../../../helpers/fake_owner_cloud.dart';
 import '../../../helpers/fixtures.dart' show enterKey, tapKey, testOwner;
 import 'owner_app_test.dart' show pumpOwnerApp, phone, smallPhone;
+import 'owner_frame_test.dart' show expectNoTinyText;
 
-/// owner-app-3 on the phone: More (Figma "07 More"), Shifts, the Audit
-/// trail, Staff and Change password.
+/// More on the phone: the menu, Cash (v2 PR 9c, which took over Shifts),
+/// the Audit trail, Staff and Change password.
 void main() {
   final now = nairobiInstant(2026, 10, 24, 9, 30); // Saturday
   late FixedClock clock;
@@ -33,17 +35,21 @@ void main() {
     ].join(' ');
   }
 
-  Future<void> reveal(WidgetTester tester, String key, String list) =>
-      tester.scrollUntilVisible(
-        find.byKey(ValueKey(key)),
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byKey(ValueKey(list)),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
+  Future<void> reveal(
+    WidgetTester tester,
+    String key,
+    String list, {
+    bool up = false,
+  }) => tester.scrollUntilVisible(
+    find.byKey(ValueKey(key)),
+    up ? -200 : 200,
+    scrollable: find
+        .descendant(
+          of: find.byKey(ValueKey(list)),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
 
   Future<void> open(
     WidgetTester tester,
@@ -55,56 +61,218 @@ void main() {
     if (item.isNotEmpty) await tapKey(tester, 'owner.more.$item');
   }
 
-  testWidgets('More: the menu (no Reports until AD-9), who is signed in and '
-      'the desk’s last sync', (tester) async {
+  testWidgets('More: Cash, Audit trail, Staff, Change password, one line '
+      'each (no Reports until AD-9); who is signed in; Sign out', (
+    tester,
+  ) async {
     await open(tester, '');
-    expect(find.text('Shifts'), findsOneWidget);
+    for (final (key, title) in [
+      ('cash', 'Cash'),
+      ('audit', 'Audit trail'),
+      ('staff', 'Staff'),
+      ('password', 'Change password'),
+    ]) {
+      expect(text(tester, 'owner.more.$key'), title);
+    }
+    expect(find.text('Shifts'), findsNothing);
     expect(find.text('Reports'), findsNothing);
     expect(find.byKey(const ValueKey('owner.more.reports')), findsNothing);
-    expect(find.byKey(const ValueKey('owner.more')), findsOneWidget);
+    expect(find.textContaining('Who worked'), findsNothing);
     expect(find.text('Owner · UB40'), findsOneWidget);
     expect(text(tester, 'owner.more.email'), testOwnerEmail);
     expect(text(tester, 'owner.more.desk'), 'Desk last synced 3 min ago');
+    expect(find.byKey(const ValueKey('owner.signOut')), findsOneWidget);
   });
 
-  testWidgets('Shifts: the open one with what it has taken; closed ones '
-      'with short or over in words', (tester) async {
-    await open(tester, 'shifts');
-    // Grace's open shift took KES 1,400 by M-Pesa and 700 cash, voided.
-    expect(find.text('Open'), findsOneWidget);
-    expect(text(tester, 'owner.shift.s-3.cash'), 'KES 0');
-    expect(find.text('KES 1,400'), findsWidgets);
-    expect(text(tester, 'owner.shift.s-1.variance'), 'KES 300 short');
-    expect(find.text('“Gave change from my pocket”'), findsOneWidget);
-    await reveal(tester, 'owner.shift.s-2.variance', 'owner.shifts');
-    expect(text(tester, 'owner.shift.s-2.variance'), 'KES 200 over');
-    expect(find.text('Closed by Grace Akinyi'), findsOneWidget);
-    await tapKey(tester, 'more.back');
-    expect(find.byKey(const ValueKey('owner.more')), findsOneWidget);
-  });
+  group('Cash (v2 PR 9c)', () {
+    Future<void> openCash(WidgetTester tester, {Size size = phone}) =>
+        open(tester, 'cash', size: size);
 
-  testWidgets('Shifts: a payment voided after its shift closed shows beside '
-      'the close, which stays as counted (AD-7)', (tester) async {
-    // R-000041 (KES 2,800 cash, in s-2) voided an hour ago, after the
-    // close.
-    cloud.table('voids').add({
-      'id': 'v-2',
-      'target_type': 'payment',
-      'target_id': 'p-1',
-      'reason': 'Test check-in',
-      'voided_by': 'u-owner',
-      'voided_at': now.subtract(const Duration(hours: 1)).toIso8601String(),
+    Future<void> showInCash(WidgetTester tester, String key) =>
+        reveal(tester, key, 'owner.cash');
+
+    testWidgets('To review, then Drawer should hold (no buttons), On shift '
+        'and History, as the desk shows them', (tester) async {
+      await openCash(tester);
+      // John's short close (s-1) awaits a decision the owner may make.
+      expect(find.byKey(const ValueKey('cash.toReview')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('review.approve.shift.s-1')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('review.reject.shift.s-1')), findsOne);
+      await showInCash(tester, 'cash.hero');
+      // The open shift's float, no cash taken yet.
+      expect(text(tester, 'cash.now'), 'KES 1,000');
+      expect(find.byKey(const ValueKey('cash.check')), findsNothing);
+      expect(find.byKey(const ValueKey('cash.collect')), findsNothing);
+      expect(find.text('Count drawer'), findsNothing);
+      // Grace's open shift: 1,400 by M-Pesa; the 700 cash was voided.
+      await showInCash(tester, 'cash.onShift');
+      expect(text(tester, 'cash.onShift'), contains('Grace Akinyi'));
+      expect(text(tester, 'cash.onShift.float'), 'KES 1,000');
+      expect(text(tester, 'cash.onShift.cash'), 'KES 0');
+      expect(text(tester, 'cash.onShift.mpesa'), 'KES 1,400');
+      await showInCash(tester, 'cash.row.close.s-1');
+      expect(
+        text(tester, 'cash.row.close.s-1.needsReview'),
+        contains('Needs review'),
+      );
+      await tapKey(tester, 'more.back');
+      expect(find.byKey(const ValueKey('owner.more')), findsOneWidget);
     });
-    await open(tester, 'shifts');
-    await reveal(tester, 'owner.shift.s-2.voided', 'owner.shifts');
-    expect(
-      text(tester, 'owner.shift.s-2.voided'),
-      'Voided after close: KES 2,800 cash. The close figures stay as '
-      'counted.',
-    );
-    expect(text(tester, 'owner.shift.s-2.variance'), 'KES 200 over');
-    expect(find.text('KES 3,000 over'), findsOneWidget);
-    expect(find.byKey(const ValueKey('owner.shift.s-1.voided')), findsNothing);
+
+    testWidgets('Approve: the cloud’s record (this phone, audited), then '
+        'History says "Approved by Amina · on the phone"', (tester) async {
+      await openCash(tester);
+      await tapKey(tester, 'review.approve.shift.s-1');
+      final review = cloud.table('cash_reviews').single;
+      expect(review['target_type'], 'shift');
+      expect(review['target_id'], 's-1');
+      expect(review['decision'], 'approved');
+      expect(review['decided_by'], 'u-owner');
+      expect(review['device_id'], 'phone-install-1');
+      final audit = cloud.table('audit_log').last;
+      expect(audit['action'], 'shift.review_approve');
+      expect(audit['entity'], 'cash_reviews');
+      expect(find.byKey(const ValueKey('cash.toReview')), findsNothing);
+      await showInCash(tester, 'cash.row.close.s-1');
+      await tapKey(tester, 'cash.row.close.s-1');
+      expect(
+        text(tester, 'cash.row.close.s-1.decision'),
+        'Approved by Amina · on the phone',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Reject needs a reason; then the reason is the cloud’s', (
+      tester,
+    ) async {
+      await openCash(tester);
+      await tapKey(tester, 'review.reject.shift.s-1');
+      await tapKey(tester, 'review.reason.reject');
+      expect(find.byKey(const ValueKey('review.rejectDialog')), findsOne);
+      expect(cloud.table('cash_reviews'), isEmpty);
+      await enterKey(tester, 'review.reason', 'Count it again with Grace');
+      await tapKey(tester, 'review.reason.reject');
+      final review = cloud.table('cash_reviews').single;
+      expect(review['decision'], 'rejected');
+      expect(review['reason'], 'Count it again with Grace');
+      expect(cloud.table('audit_log').last['action'], 'shift.review_reject');
+    });
+
+    testWidgets('offline: deciding says it needs internet, then the figures '
+        'stay marked offline and the buttons wait', (tester) async {
+      await openCash(tester);
+      cloud.offline = true;
+      await tapKey(tester, 'review.approve.shift.s-1');
+      expect(
+        text(tester, 'review.error.shift.s-1'),
+        'Deciding needs an internet connection.',
+      );
+      await reveal(tester, 'owner.cash.offline', 'owner.cash', up: true);
+      expect(
+        text(tester, 'owner.cash.offline'),
+        'No internet. Showing what was loaded at 09:30.',
+      );
+      expect(text(tester, 'review.offline.shift.s-1'), 'Needs internet');
+      final approve = tester.widget<AppButton>(
+        find.byKey(const ValueKey('review.approve.shift.s-1')),
+      );
+      expect(approve.onPressed, isNull);
+      expect(cloud.table('cash_reviews'), isEmpty);
+    });
+
+    testWidgets('decided at the desk first: the card says by whom; a pull '
+        'shows the decision', (tester) async {
+      await openCash(tester);
+      cloud.table('cash_reviews').add({
+        'id': 'cr-1',
+        'target_type': 'shift',
+        'target_id': 's-1',
+        'decision': 'approved',
+        'reason': null,
+        'decided_by': 'u-sup',
+        'decided_at': now
+            .subtract(const Duration(minutes: 5))
+            .toIso8601String(),
+        'device_id': 'dev-1',
+      });
+      await tapKey(tester, 'review.approve.shift.s-1');
+      expect(
+        text(tester, 'review.error.shift.s-1'),
+        startsWith('Already decided by Grace'),
+      );
+      expect(cloud.table('cash_reviews'), hasLength(1));
+      // To the top, then pull.
+      await tester.drag(
+        find.byKey(const ValueKey('owner.cash')),
+        const Offset(0, 600),
+      );
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byKey(const ValueKey('owner.cash')),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cash.toReview')), findsNothing);
+      await showInCash(tester, 'cash.row.close.s-1');
+      await tapKey(tester, 'cash.row.close.s-1');
+      expect(text(tester, 'cash.row.close.s-1.decision'), 'Approved by Grace');
+    });
+
+    testWidgets('a failure that isn’t the network: "Cash couldn’t be '
+        'loaded." and Try again', (tester) async {
+      await open(tester, '');
+      cloud.refuseWith = 'PGRST301 JWT expired at 2026-10-24';
+      await tapKey(tester, 'owner.more.cash');
+      expect(text(tester, 'owner.cash.problem'), 'Cash couldn’t be loaded.');
+      expect(find.textContaining('PGRST301'), findsNothing);
+      cloud.refuseWith = null;
+      await tapKey(tester, 'owner.cash.retry');
+      expect(find.byKey(const ValueKey('cash.hero')), findsOneWidget);
+    });
+  });
+
+  group('Today opens Cash at the entry', () {
+    testWidgets('"Shift short" opens Cash with that close expanded', (
+      tester,
+    ) async {
+      await pumpOwnerApp(tester, cloud, clock);
+      await tapKey(tester, 'today.attention.short.s-1');
+      expect(find.byKey(const ValueKey('owner.cash')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('cash.row.close.s-1.detail')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('"Cash review rejected" opens Cash with it expanded', (
+      tester,
+    ) async {
+      cloud.table('cash_reviews').add({
+        'id': 'cr-1',
+        'target_type': 'shift',
+        'target_id': 's-1',
+        'decision': 'rejected',
+        'reason': 'Count it again with me',
+        'decided_by': 'u-sup',
+        'decided_at': now.subtract(const Duration(hours: 1)).toIso8601String(),
+        'device_id': 'dev-1',
+      });
+      await pumpOwnerApp(tester, cloud, clock);
+      await tapKey(tester, 'today.attention.rejected.s-1');
+      expect(
+        find.byKey(const ValueKey('cash.row.close.s-1.detail')),
+        findsOneWidget,
+      );
+      expect(
+        text(tester, 'cash.row.close.s-1.decision'),
+        'Rejected by Grace: Count it again with me',
+      );
+    });
   });
 
   testWidgets('Audit trail: newest first, in words, where; details only '
@@ -137,6 +305,7 @@ void main() {
     await tester.tap(find.text('John Otieno').last);
     await tester.pumpAndSettle();
     expect(text(tester, 'audit.entry.0'), contains('Asked for a refund'));
+    expect(find.textContaining('The latest 200'), findsNothing);
   });
 
   testWidgets('Staff: everyone, roles, who is disabled', (tester) async {
@@ -146,6 +315,7 @@ void main() {
       text(tester, 'owner.staff.peter'),
       contains('Receptionist · peter · Disabled'),
     );
+    expect(find.textContaining('Adding staff'), findsNothing);
   });
 
   group('Change password', () {
@@ -164,8 +334,7 @@ void main() {
     Future<void> openPassword(WidgetTester tester, {Size size = phone}) async {
       await pumpOwnerApp(tester, cloud, clock, size: size);
       await tapKey(tester, 'owner.nav.more');
-      await reveal(tester, 'owner.changePassword', 'owner.more');
-      await tapKey(tester, 'owner.changePassword');
+      await tapKey(tester, 'owner.more.password');
     }
 
     testWidgets('recorded first, then set, then the other sessions ended', (
@@ -223,36 +392,58 @@ void main() {
     });
   });
 
-  group('fits a phone', () {
+  group('fits a phone, text ×1 and ×1.5, nothing under 12 px', () {
     for (final size in [smallPhone, phone]) {
-      final label = '${size.width.toInt()}×${size.height.toInt()}';
-      testWidgets('$label: More, Shifts, Audit trail, Staff, Change password', (
-        tester,
-      ) async {
-        await open(tester, 'shifts', size: size);
-        await tester.drag(
-          find.byKey(const ValueKey('owner.shifts')),
-          const Offset(0, -2000),
-        );
-        await tester.pumpAndSettle();
-        await tapKey(tester, 'more.back');
-        await tapKey(tester, 'owner.more.audit');
-        await tapKey(tester, 'audit.kind.money');
-        await tester.drag(
-          find.byKey(const ValueKey('owner.audit')),
-          const Offset(0, -2000),
-        );
-        await tester.pumpAndSettle();
-        await tapKey(tester, 'more.back');
-        await tapKey(tester, 'owner.more.staff');
-        await tapKey(tester, 'more.back');
-        await reveal(tester, 'owner.changePassword', 'owner.more');
-        await tapKey(tester, 'owner.changePassword');
-        await reveal(tester, 'ownerPassword.save', 'owner.password');
-        await tapKey(tester, 'ownerPassword.save');
-        // Any overflow fails the test on its own.
-        expect(tester.takeException(), isNull);
-      });
+      for (final scale in [1.0, 1.5]) {
+        final label = '${size.width.toInt()}×${size.height.toInt()} ×$scale';
+        testWidgets('$label: More, Cash, Audit trail, Staff, Change password', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await open(tester, '', size: size);
+          expectNoTinyText(tester, '$label more');
+          await tapKey(tester, 'owner.more.cash');
+          await tapKey(tester, 'review.reject.shift.s-1');
+          expectNoTinyText(tester, '$label reject');
+          await tapKey(tester, 'review.reason.cancel');
+          for (final key in [
+            'cash.toReview',
+            'cash.hero',
+            'cash.onShift',
+            'cash.row.close.s-1',
+          ]) {
+            await reveal(tester, key, 'owner.cash');
+            expectNoTinyText(tester, '$label $key');
+          }
+          await tapKey(tester, 'cash.row.close.s-1');
+          await reveal(tester, 'cash.row.close.s-1.detail', 'owner.cash');
+          expectNoTinyText(tester, '$label history detail');
+          await tester.drag(
+            find.byKey(const ValueKey('owner.cash')),
+            const Offset(0, -4000),
+          );
+          await tester.pumpAndSettle();
+          await tapKey(tester, 'more.back');
+          await tapKey(tester, 'owner.more.audit');
+          await tapKey(tester, 'audit.kind.money');
+          await tester.drag(
+            find.byKey(const ValueKey('owner.audit')),
+            const Offset(0, -2000),
+          );
+          await tester.pumpAndSettle();
+          expectNoTinyText(tester, '$label audit');
+          await tapKey(tester, 'more.back');
+          await tapKey(tester, 'owner.more.staff');
+          expectNoTinyText(tester, '$label staff');
+          await tapKey(tester, 'more.back');
+          await tapKey(tester, 'owner.more.password');
+          await reveal(tester, 'ownerPassword.save', 'owner.password');
+          await tapKey(tester, 'ownerPassword.save');
+          // Any overflow fails the test on its own.
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
   });
 }

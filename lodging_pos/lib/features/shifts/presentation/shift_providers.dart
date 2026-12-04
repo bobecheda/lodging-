@@ -12,7 +12,6 @@ import '../data/cash_reviews_repository.dart';
 import '../data/drawer_repository.dart';
 import '../data/shift_repository.dart';
 import '../domain/cash_page.dart';
-import '../domain/cash_review.dart';
 import '../domain/drawer.dart';
 import '../domain/shift.dart';
 import '../domain/shift_close.dart';
@@ -75,41 +74,9 @@ CashReviewsRepository cashReviewsRepository(Ref ref) => CashReviewsRepository(
   cloud: ref.watch(cloudWritesProvider),
 );
 
-/// A To review card: the item and, if this user can't decide it, why
-/// (`reviewBlocker`).
-typedef ReviewCardData = ({ReviewItem item, String? blocker});
-
-/// What the Cash page shows (v2 PR 7a): the chain, every decision and the
-/// cards to review. Empty for anyone without `viewShiftTotals`.
-final class CashPageData {
-  const CashPageData({
-    required this.chain,
-    required this.decisions,
-    required this.reviews,
-  });
-
-  static const empty = CashPageData(chain: [], decisions: {}, reviews: []);
-
-  /// Newest first.
-  final List<ChainEntry> chain;
-
-  /// By `target_type:target_id`.
-  final Map<String, ReviewInfo> decisions;
-
-  /// Undecided, oldest first.
-  final List<ReviewCardData> reviews;
-
-  /// [entry]'s decision, if it has one.
-  ReviewInfo? decisionOf(ChainEntry entry) => switch (entry) {
-    ShiftClosedEntry(:final shiftId) =>
-      decisions['${ReviewTargetKind.shift.code}:$shiftId'],
-    DrawerCountEntry(:final record) =>
-      decisions['${ReviewTargetKind.drawerEvent.code}:${record.id}'],
-    _ => null,
-  };
-}
-
-/// The Cash page's data, again whenever the chain (or a decision) changes.
+/// The Cash page's data (v2 PR 7a; the builder, `cashPageOf`, is shared
+/// with the phone since 9c), again whenever the chain (or a decision)
+/// changes. Empty for anyone without `viewShiftTotals`.
 @riverpod
 Future<CashPageData> cashPage(Ref ref) async {
   final user = ref.watch(sessionProvider);
@@ -118,21 +85,11 @@ Future<CashPageData> cashPage(Ref ref) async {
     return CashPageData.empty;
   }
   final repo = ref.watch(cashReviewsRepositoryProvider);
-  final decisions = await repo.decisions();
-  final targets = await repo.reviewTargets();
-  return CashPageData(
+  return cashPageOf(
     chain: chain,
-    decisions: decisions,
-    reviews: [
-      for (final item in reviewItems(chain, decided: decisions.keys.toSet()))
-        (
-          item: item,
-          blocker: switch (targets[item.key]) {
-            final t? => reviewBlocker(t, user),
-            null => 'Nothing to review here.',
-          },
-        ),
-    ],
+    decisions: await repo.decisions(),
+    targets: await repo.reviewTargets(),
+    by: user,
   );
 }
 

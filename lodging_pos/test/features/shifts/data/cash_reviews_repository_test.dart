@@ -378,5 +378,55 @@ void main() {
         ReviewStatus.rejected,
       );
     });
+
+    test('a decision from the phone is the same record; the desk shows it '
+        '"· on the phone", its own decisions plainly (9c)', () async {
+      await engine.pushNow();
+      await cloud.decideCashReview(
+        id: 'r-phone',
+        targetType: 'shift',
+        targetId: maryShift,
+        decision: 'approved',
+        reason: null,
+        decidedBy: owner.id,
+        asOwner: true,
+        at: env.clock.now(),
+        deviceId: 'phone-install-1',
+      );
+      await engine.pullNow();
+      final key = '${ReviewTargetKind.shift.code}:$maryShift';
+      final phone = (await reviews.decisions())[key]!;
+      expect(phone.onPhone, isTrue);
+      expect(phone.line, 'Approved by Amina · on the phone');
+
+      // A count decided here, at the desk: no "on the phone".
+      env.clock.set(nairobiInstant(2026, 11, 17, 8));
+      final drawer = DrawerRepository(env.db, env.audit, env.hasher, env.clock);
+      final token = await drawer.cosign(
+        supervisor,
+        presentUserId: mary.id,
+        password: 'desk-pass',
+      );
+      final count = await drawer.recordCount(
+        supervisor,
+        token,
+        kind: DrawerCountKind.check,
+        firstCount: 100,
+        recount: 100,
+        note: 'Short',
+      );
+      await reviews.decide(
+        owner,
+        ReviewTargetKind.drawerEvent,
+        count.id,
+        approve: true,
+      );
+      final desk =
+          (await reviews.decisions())['${ReviewTargetKind.drawerEvent.code}:'
+              '${count.id}']!;
+      expect(desk.onPhone, isFalse);
+      expect(desk.line, startsWith('Approved by Amina'));
+      expect(desk.line, isNot(contains('phone')));
+    });
   });
 }

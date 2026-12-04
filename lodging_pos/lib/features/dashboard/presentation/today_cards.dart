@@ -315,13 +315,18 @@ class AttentionRow extends StatelessWidget {
         onTap: onTap,
       );
 
-  /// A cash review rejected (Story B3): the owner follows it up.
-  factory AttentionRow.rejectedReview(RejectedReview r) => AttentionRow(
+  /// A cash review rejected (Story B3): the owner follows it up; on the
+  /// phone it opens Cash at that entry (v2 PR 9c).
+  factory AttentionRow.rejectedReview(
+    RejectedReview r, {
+    VoidCallback? onTap,
+  }) => AttentionRow(
     key: ValueKey('today.attention.rejected.${r.targetId}'),
     kind: AttentionKind.shortage,
     title: r.title,
     subtitle: r.subtitle,
     figure: r.figure,
+    onTap: onTap,
   );
 
   /// Void rows the cloud refused, held on the desk (AD-7); null for none.

@@ -4,6 +4,7 @@
 /// chain (`drawer.dart`), whose order every page relies on.
 library;
 
+import '../../../core/auth/user_account.dart';
 import '../../../core/clock/nairobi.dart';
 import '../../../core/money/kes.dart';
 import 'cash_review.dart';
@@ -398,4 +399,78 @@ List<ReviewItem> reviewItems(
     for (final i in items)
       if (!decided.contains(i.key)) i,
   ];
+}
+
+// ── The page (the desk's Cash and the phone's, v2 PR 9c) ───────────────
+
+/// A To review card: the item and, if this user can't decide it, why
+/// (`reviewBlocker`).
+typedef ReviewCardData = ({ReviewItem item, String? blocker});
+
+/// What a Cash page shows: the chain, every decision and the cards to
+/// review.
+final class CashPageData {
+  const CashPageData({
+    required this.chain,
+    required this.decisions,
+    required this.reviews,
+  });
+
+  static const empty = CashPageData(chain: [], decisions: {}, reviews: []);
+
+  /// Newest first.
+  final List<ChainEntry> chain;
+
+  /// By `target_type:target_id`.
+  final Map<String, ReviewInfo> decisions;
+
+  /// Undecided, oldest first.
+  final List<ReviewCardData> reviews;
+
+  /// [entry]'s decision, if it has one.
+  ReviewInfo? decisionOf(ChainEntry entry) => switch (reviewKeyOf(entry)) {
+    final key? => decisions[key],
+    null => null,
+  };
+}
+
+/// [chain] with its [decisions] and what [by] may decide: [targets] are
+/// every close and count that needs review, by `target_type:target_id`.
+/// The desk's and the phone's Cash both build their page here.
+CashPageData cashPageOf({
+  required List<ChainEntry> chain,
+  required Map<String, ReviewInfo> decisions,
+  required Map<String, ReviewTarget> targets,
+  required UserAccount by,
+}) => CashPageData(
+  chain: chain,
+  decisions: decisions,
+  reviews: [
+    for (final item in reviewItems(chain, decided: decisions.keys.toSet()))
+      (
+        item: item,
+        blocker: switch (targets[item.key]) {
+          final t? => reviewBlocker(t, by),
+          null => 'Nothing to review here.',
+        },
+      ),
+  ],
+);
+
+/// `shift:<id>` or `drawer_event:<id>`, as decisions are keyed; null for
+/// what is never reviewed (the starting cash, an opening).
+String? reviewKeyOf(ChainEntry entry) => switch (entry) {
+  ShiftClosedEntry(:final shiftId) => '${ReviewTargetKind.shift.code}:$shiftId',
+  DrawerCountEntry(:final record) =>
+    '${ReviewTargetKind.drawerEvent.code}:${record.id}',
+  _ => null,
+};
+
+/// The entry a review key names (Today's "Cash review rejected" and
+/// "Shift short" open it on the phone's Cash), or null.
+ChainEntry? entryForReview(List<ChainEntry> chain, String reviewKey) {
+  for (final e in chain) {
+    if (reviewKeyOf(e) == reviewKey) return e;
+  }
+  return null;
 }

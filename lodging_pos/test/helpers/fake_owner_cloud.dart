@@ -15,6 +15,7 @@ const auditDetailEntitiesAllowed = {
   'price_decisions',
   'voids',
   'shifts',
+  'drawer_events',
 };
 
 /// Columns the owner's phone must never download: guests' full phones and
@@ -331,6 +332,50 @@ class FakeOwnerCloud implements OwnerCloud {
         }
         _audit(params['p_audit']);
         return {'status': 'decided'};
+      case 'decide_cash_review':
+        final type = params['p_target_type']! as String;
+        final targetId = params['p_target_id']! as String;
+        final reviews = table('cash_reviews');
+        for (final r in reviews) {
+          if (r['target_type'] != type || r['target_id'] != targetId) continue;
+          if (r['id'] == params['p_id']) return {'status': 'decided'};
+          return {
+            'status': 'already_decided',
+            'decision': r['decision'],
+            'decided_at': r['decided_at'],
+            'decided_by_name': _userName(r['decided_by']),
+          };
+        }
+        final target = _row(
+          type == 'shift' ? 'shifts' : 'drawer_events',
+          targetId,
+        );
+        if (target == null) return {'status': 'missing'};
+        if (target['needs_review'] != true) {
+          throw const OwnerCloudRefused('nothing to review here');
+        }
+        final named = type == 'shift'
+            ? [target['user_id'], target['closed_by']]
+            : [target['counted_by'], target['present_user']];
+        final ownCount =
+            type == 'drawer_event' && target['counted_by'] == owner.userId;
+        if (!ownCount && named.contains(owner.userId)) {
+          throw const OwnerCloudRefused(
+            'nobody decides an item that names them',
+          );
+        }
+        reviews.add({
+          'id': params['p_id'],
+          'target_type': type,
+          'target_id': targetId,
+          'decision': params['p_decision'],
+          'reason': params['p_reason'],
+          'decided_by': owner.userId,
+          'decided_at': params['p_at'],
+          'device_id': params['p_device_id'],
+        });
+        _audit(params['p_audit']);
+        return {'status': 'decided'};
       case 'record_password_change':
         final rows = table('owner_password_changes');
         final id = params['p_id']! as String;
@@ -416,8 +461,8 @@ class FakeOwnerCloud implements OwnerCloud {
 /// What the owner's phone tests start from, at [now] (Nairobi 09:30 on a
 /// Saturday): the owner and two staff, Deluxe, room 5 with beds A and B, a
 /// guest who left early with a refund to decide, a price request, a shift
-/// closed KES 300 short, a voided payment, and the desk heard from 2
-/// minutes ago with 3 changes waiting.
+/// closed KES 300 short (needing review), the starting cash, a voided
+/// payment, and the desk heard from 2 minutes ago with 3 changes waiting.
 void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
   String at(Duration ago) => now.subtract(ago).toIso8601String();
   cloud.tables.addAll({
@@ -608,6 +653,8 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
         'variance': -300,
         'close_note': 'Gave change from my pocket',
         'closed_by': 'u-desk',
+        'first_count': 4600,
+        'needs_review': true,
       },
       {
         'id': 's-2',
@@ -622,6 +669,8 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
         'variance': 200,
         'close_note': null,
         'closed_by': 'u-sup',
+        'first_count': 3200,
+        'needs_review': false,
       },
       {
         'id': 's-3',
@@ -636,8 +685,28 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
         'variance': null,
         'close_note': null,
         'closed_by': null,
+        'first_count': null,
+        'needs_review': false,
       },
     ],
+    // The starting cash, counted by Grace before John's first shift.
+    'drawer_events': [
+      {
+        'id': 'd-0',
+        'kind': 'start',
+        'counted_at': at(const Duration(days: 1, hours: 11)),
+        'expected': null,
+        'first_count': null,
+        'counted': 500,
+        'removed': 0,
+        'counted_by': 'u-sup',
+        'present_user': null,
+        'shift_id': null,
+        'needs_review': false,
+        'note': null,
+      },
+    ],
+    'cash_reviews': [],
     'voids': [
       {
         'id': 'v-1',
