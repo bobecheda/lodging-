@@ -184,7 +184,7 @@ final class OwnerSessionProvider
   OwnerSession create() => OwnerSession();
 }
 
-String _$ownerSessionHash() => r'19bc99b2d269ac7535f1a1b6ea00398b3e1abad1';
+String _$ownerSessionHash() => r'd0520151e04a706dd60ea9c44cd637ce19f9d91b';
 
 /// The owner's sign-in on this phone: kept until Sign out (or until the
 /// cloud stops renewing it, e.g. after a password change elsewhere).
