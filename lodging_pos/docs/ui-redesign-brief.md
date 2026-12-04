@@ -320,6 +320,38 @@ Explanatory lines (principle 11)
 - Kept: Change password "It is also your password at the desk…"; Prices "A new price applies to new check-ins only."; Money's category foot shortened to "Nights stayed, not money paid — the two won't match."
 - Dropped to training: Sign-in's two lines, Beds "Read-only…", Audit "The latest 200 entries…", Staff "Adding staff… at the desk."
 
+## Owner reports (PR 10) — asked by Bobe 4 Dec 2026; built right after 9c, before guards-3/4 (go-live date not fixed)
+Where: owner phone, More → Reports (first row of More; the bottom bar stays at five tabs). Also on the owner's desk Today as a "Reports" link if it fits without a new tab. Owner only; supervisors get nothing here until AD-11.
+Data: computed on the phone from cloud rows it already reads (payments, refunds, stays, shifts, drawer_events, categories), with the same pure Dart rules the desk and Money use. No cloud change unless a query proves too slow; then a read-only owner-only view, planned first. No guest IDs or full phones are fetched.
+
+Common
+- Month picker at the top: "December 2026 (to date)" by default, back to the first month with data. Months and days are Africa/Nairobi time; a night belongs to the date it starts.
+- Every figure that also appears on Money, Today or the desk's Cash must equal it for the same period (tests compare them).
+- Trends: "▲ 8% vs November" green / "▼" red-text, arrow + number.
+- States: skeleton, "couldn't be loaded" + Try again, offline shows what was loaded and when.
+- Download PDF (A4, the receipt's wordmark, month and "Generated Thu 31 Dec 2026, 21:05") through the share sheet; works on the web build too.
+
+1. Monthly summary
+- Net revenue (hero) with vs last month; Received, Refunds paid (−KES), "KES N voided, not counted".
+- Cash vs M-Pesa: amounts and %.
+- Occupancy: bed-nights let / bed-nights available, %, vs last month.
+- By category: nights let, value, average price a night.
+- Counts: check-ins, extensions, refunds (number, KES), voids (number, KES), overstays.
+
+2. Cash & staff
+- Per person who worked a shift that month (receptionists and supervisors): shifts, closes matched first time, matched on recount, needed review (approved / rejected / waiting), total short, total over, voids they made, refunds they requested.
+- Drawer: checks (number, matched), collections (date, taken, left), starting cash if in that month.
+- Sorted by most problems first. Each person row expands to their shifts list (date, expected, counted, result).
+
+3. Occupancy & beds
+- Occupancy by day for the month (bar per day, today solid); busiest and quietest weekday.
+- By category: occupancy %, nights let.
+- Average stay length (nights) and number of stays.
+- Overstays: number, total hours, longest.
+- Beds: nights each bed was let (top and bottom 5), so idle beds show up.
+
+Not in PR 10: guest reports (not chosen), supervisor access, emailing reports automatically, custom date ranges.
+
 ## Colour system (v2)
 | Colour | Token | Meaning |
 |---|---|---|
