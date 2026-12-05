@@ -118,6 +118,32 @@ void main() {
     expect(text(tester, 'report.net.vs'), contains('vs September'));
   });
 
+  testWidgets('the months open over the bottom bar: every month can be '
+      'tapped', (tester) async {
+    for (final (id, month) in [('p-jul', 7), ('p-aug', 8), ('p-sep', 9)]) {
+      cloud.table('payments').add({
+        'id': id,
+        'shift_id': 's-2',
+        'taken_by': 'u-desk',
+        'received_at': nairobiInstant(2026, month, 20, 19).toIso8601String(),
+        'amount': 1500,
+        'method': 'cash',
+      });
+    }
+    await openReports(tester, size: smallPhone);
+    await tapKey(tester, 'reports.month');
+    for (final code in ['2026-10', '2026-09', '2026-08', '2026-07']) {
+      expect(
+        find.byKey(ValueKey('reports.month.$code')).hitTestable(),
+        findsOne,
+        reason: code,
+      );
+    }
+    await tester.tap(find.byKey(const ValueKey('reports.month.2026-07')));
+    await tester.pumpAndSettle();
+    expect(text(tester, 'reports.month.label'), 'July 2026');
+  });
+
   testWidgets('offline after a load: the figures stay, "No internet. '
       'Showing what was loaded at …"', (tester) async {
     await openReports(tester);
