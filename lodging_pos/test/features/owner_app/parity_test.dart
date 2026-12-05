@@ -11,10 +11,14 @@ import 'package:lodging_pos/features/bed_board/data/bed_board_repository.dart';
 import 'package:lodging_pos/features/bed_board/domain/bed_board.dart';
 import 'package:lodging_pos/features/dashboard/data/dashboard_repository.dart';
 import 'package:lodging_pos/features/dashboard/domain/dashboard.dart';
+import 'package:lodging_pos/features/owner_app/data/owner_cash_repository.dart';
 import 'package:lodging_pos/features/owner_app/data/owner_today_repository.dart';
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
+import 'package:lodging_pos/features/shifts/data/cash_reviews_repository.dart';
+import 'package:lodging_pos/features/shifts/data/drawer_repository.dart';
 import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
+import 'package:lodging_pos/features/shifts/domain/cash_page.dart';
 import 'package:lodging_pos/features/shifts/domain/drawer.dart';
 
 import '../../helpers/fake_cloud.dart';
@@ -27,13 +31,14 @@ import '../../helpers/fixtures.dart';
 void main() {
   late TestEnv env;
   late UserAccount owner;
+  late UserAccount supervisor;
   late UserAccount desk;
   late RoomSummary room;
 
   setUp(() async {
     env = TestEnv();
     env.clock.set(nairobiInstant(2026, 9, 29, 19)); // Tue 29 Sep
-    final supervisor = await env.createFirstSupervisor(testSetup);
+    supervisor = await env.createFirstSupervisor(testSetup);
     owner = env.owner!;
     desk = await env.addReceptionist('desk');
     final rooms = RoomsRepository(env.db, env.audit);
@@ -316,5 +321,135 @@ void main() {
       lastCountLine(deskHold, now: now),
     );
     expect(lastCountLine(deskHold, now: now), 'Last count Tue 19:00 · Desk');
+  });
+
+  test('Cash: the phone’s To review, Drawer should hold, On shift and '
+      'History equal the desk’s, row for row (v2 PR 9c)', () async {
+    final a = room.beds.first.id; // Deluxe 700
+    final b = room.beds.last.id; // Comfort 600
+    final shifts = ShiftRepository(env.db, env.audit);
+    // The starting cash, co-signed by the desk (named in its audit entry).
+    await env.startDrawer(counted: 2000);
+    // The desk's shift: 700 in, closed short twice, with a reason.
+    await env.checkIn(a, by: desk);
+    env.clock.set(nairobiInstant(2026, 9, 29, 22));
+    await env.closeShiftWith(
+      desk,
+      (await shifts.openShiftOnThisDevice())!.id,
+      firstCount: 2600,
+      counted: 2650,
+      reason: 'Gave change from my pocket',
+    );
+    // The supervisor checks the drawer: short, recounted, a reason.
+    env.clock.set(nairobiInstant(2026, 9, 30, 8));
+    final drawer = DrawerRepository(env.db, env.audit, env.hasher, env.clock);
+    await drawer.recordCount(
+      supervisor,
+      await drawer.cosign(
+        supervisor,
+        presentUserId: desk.id,
+        password: 'desk-pass',
+      ),
+      kind: DrawerCountKind.check,
+      firstCount: 2600,
+      recount: 2600,
+      note: 'Counted with the desk',
+    );
+    // A new shift: 600 in, and a 700 entered by mistake, voided.
+    env.clock.set(nairobiInstant(2026, 9, 30, 9));
+    await env.checkIn(b, by: desk);
+    env.clock.set(nairobiInstant(2026, 9, 30, 11));
+    final stayA = (await (env.db.select(
+      env.db.stays,
+    )..where((s) => s.bedId.equals(a))).getSingle()).id;
+    await env.checkOut(stayA, by: desk);
+    await clean(a);
+    final mistake = await env.checkIn(a, by: desk);
+    await voidRow('payment', await paymentOf(mistake));
+    final now = nairobiInstant(2026, 9, 30, 12);
+    env.clock.set(now);
+
+    final deskCloud = FakeCloud(serverNow: () => env.clock.now());
+    final engine = SyncEngine(
+      db: env.db,
+      audit: env.audit,
+      cloud: deskCloud,
+      secrets: MemoryDeskSecretStore(),
+      clock: env.clock,
+    );
+    addTearDown(engine.dispose);
+    await engine.start();
+    await engine.connect(
+      owner: owner,
+      installCode: 'ABCD-EFGH-JKLM',
+      ownerEmail: testOwnerEmail,
+      password: testOwner.password,
+    );
+    final phone = await OwnerCashRepository(
+      FakeOwnerCloud.fromDesk(deskCloud, serverNow: () => env.clock.now()),
+    ).load(owner, now);
+
+    final reviews = CashReviewsRepository(env.db, env.audit);
+    final deskPage = cashPageOf(
+      chain: await shifts.drawerChain(owner),
+      decisions: await reviews.decisions(),
+      targets: await reviews.reviewTargets(),
+      by: owner,
+    );
+    List<Object?> rows(CashPageData p) => [
+      for (final e in p.chain)
+        if (historyRowOf(e, decision: p.decisionOf(e)) case final r)
+          (
+            r.key,
+            r.kind,
+            r.title,
+            r.meta,
+            r.result,
+            r.tone,
+            r.isBreak,
+            r.needsReview,
+            r.matchedOnRecount,
+            r.decision,
+            '${r.detail}',
+          ),
+    ];
+    expect(rows(phone.page), rows(deskPage));
+    expect(phone.page.chain, hasLength(5));
+    List<Object?> cards(CashPageData p) => [
+      for (final r in p.reviews)
+        (
+          r.item.key,
+          r.item.head,
+          r.item.when,
+          '${r.item.figures}',
+          r.item.gapLine,
+          r.item.voidedLine,
+          r.item.note,
+          r.item.closedBy,
+          r.blocker,
+        ),
+    ];
+    expect(cards(phone.page), cards(deskPage));
+    expect(phone.page.reviews, hasLength(2));
+    // The starting cash names who co-signed it, on both.
+    final start = phone.page.chain.last;
+    expect(historyRowOf(start).detail, contains(('Present', desk.fullName)));
+
+    expect(phone.hold!.amount, await shifts.expectedNow());
+    expect(phone.hold!.amount, 2600 + 600);
+    expect(lastCheckLine(phone.page.chain), lastCheckLine(deskPage.chain));
+    final deskOn = (await shifts.onShift(owner))!;
+    final on = phone.onShift!;
+    expect(
+      (on.userName, on.openedAt, on.float, on.cashTaken, on.mpesa),
+      (
+        deskOn.shift.userName,
+        deskOn.shift.openedAt,
+        deskOn.shift.openingFloat,
+        deskOn.cashTaken,
+        deskOn.mpesa,
+      ),
+    );
+    expect((on.cashTaken, on.mpesa), (600, 0));
   });
 }

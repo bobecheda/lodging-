@@ -162,6 +162,7 @@ final class ReviewInfo {
     required this.decidedBy,
     required this.decidedAt,
     this.reason,
+    this.onPhone = false,
   });
 
   final ReviewDecision decision;
@@ -171,9 +172,16 @@ final class ReviewInfo {
   final DateTime decidedAt;
   final String? reason;
 
-  /// `Approved by Mary`, `Rejected by Amina: …` (first names, v2 PR 7a).
+  /// Decided on the owner's phone (v2 PR 9c): the same record as a desk's,
+  /// made by a device that isn't a desk.
+  final bool onPhone;
+
+  /// `Approved by Mary`, `Rejected by Amina: …` (first names, v2 PR 7a);
+  /// `Approved by Amina · on the phone` when [onPhone].
   String get line {
-    final who = decidedBy.trim().split(RegExp(r'\s+')).first;
+    final who =
+        '${decidedBy.trim().split(RegExp(r'\s+')).first}'
+        '${onPhone ? ' · on the phone' : ''}';
     return decision == ReviewDecision.approved
         ? 'Approved by $who'
         : 'Rejected by $who: $reason';

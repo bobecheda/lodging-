@@ -5,54 +5,9 @@ import 'package:uuid/uuid.dart';
 import '../../../core/auth/user_account.dart';
 import '../../auth/domain/credentials.dart';
 import '../../payments/domain/payment_rules.dart';
-import '../../shifts/domain/shift_rules.dart';
 import '../domain/owner_more.dart';
 import 'owner_cloud.dart';
 import 'owner_rows.dart';
-
-/// A shift as More → Shifts shows it.
-final class OwnerShift {
-  const OwnerShift({
-    required this.id,
-    required this.userName,
-    required this.openedAt,
-    required this.openingFloat,
-    this.closedAt,
-    this.takings,
-    this.expectedCash,
-    this.expectedPaybill,
-    this.countedCash,
-    this.variance,
-    this.closeNote,
-    this.closedBy,
-    this.voidedAfterClose = const VoidedAfterClose(cash: 0, paybill: 0),
-  });
-
-  final String id;
-  final String userName;
-  final DateTime openedAt;
-  final int openingFloat;
-
-  /// Null while open.
-  final DateTime? closedAt;
-
-  /// While open: what it has taken so far (the desk's `takingsFrom`).
-  final ShiftTakings? takings;
-
-  // When closed, as the desk counted it.
-  final int? expectedCash;
-  final int? expectedPaybill;
-  final int? countedCash;
-  final int? variance;
-  final String? closeNote;
-  final String? closedBy;
-
-  /// When closed: its payments voided after the close (AD-7); the figures
-  /// above stay as counted.
-  final VoidedAfterClose voidedAfterClose;
-
-  bool get open => closedAt == null;
-}
 
 /// A user as More → Staff shows them.
 final class OwnerStaffMember {
@@ -121,8 +76,9 @@ final class OwnerPasswordRefused implements Exception {
   String toString() => message;
 }
 
-/// More on the owner's phone (owner-app-3): Shifts, the Audit trail and
-/// Staff, read-only and column by column; and the owner's password change.
+/// More on the owner's phone (owner-app-3): the Audit trail and Staff,
+/// read-only and column by column; and the owner's password change. Cash
+/// (9c, which took over Shifts) is `owner_cash_repository.dart`.
 class OwnerMoreRepository {
   OwnerMoreRepository(this._cloud);
 
@@ -130,134 +86,6 @@ class OwnerMoreRepository {
 
   /// How many audit entries are shown, newest first.
   static const auditShown = 200;
-
-  /// The open shifts and those opened since [since], newest first.
-  Future<List<OwnerShift>> shifts(DateTime since) async {
-    final users = await loadUsers(_cloud);
-    String name(String? id) => id == null ? '—' : users[id]?.name ?? '—';
-    const columns = [
-      'id',
-      'user_id',
-      'opened_at',
-      'closed_at',
-      'status',
-      'opening_float',
-      'expected_cash',
-      'expected_paybill',
-      'counted_cash',
-      'variance',
-      'close_note',
-      'closed_by',
-    ];
-    final byId = {
-      for (final s in [
-        ...await _cloud.rows(
-          'shifts',
-          columns,
-          where: const [Eq('status', 'open')],
-        ),
-        ...await _cloud.rows(
-          'shifts',
-          columns,
-          where: [Gte('opened_at', since.toIso8601String())],
-        ),
-      ])
-        s.str('id'): s,
-    };
-    final openIds = [
-      for (final s in byId.values)
-        if (s.str('status') == 'open') s.str('id'),
-    ];
-    final closedIds = [
-      for (final s in byId.values)
-        if (s.str('status') == 'closed') s.str('id'),
-    ];
-    final payments = openIds.isEmpty
-        ? const <Map<String, Object?>>[]
-        : await _cloud.rows(
-            'payments',
-            ['id', 'shift_id', 'amount', 'method'],
-            where: [InList('shift_id', openIds)],
-          );
-    final payouts = openIds.isEmpty
-        ? const <Map<String, Object?>>[]
-        : await _cloud.rows(
-            'refunds',
-            ['id', 'shift_id', 'amount', 'method'],
-            where: [InList('shift_id', openIds)],
-          );
-    final voids = byId.isEmpty
-        ? const <Map<String, Object?>>[]
-        : await _cloud.rows('voids', ['target_type', 'target_id', 'voided_at']);
-    final paymentVoidedAt = {
-      for (final v in voids)
-        if (v.str('target_type') == 'payment')
-          v.str('target_id'): v.time('voided_at'),
-    };
-    // A closed shift's payments, only when one of them was voided at all.
-    final closedPayments = closedIds.isEmpty || paymentVoidedAt.isEmpty
-        ? const <Map<String, Object?>>[]
-        : await _cloud.rows(
-            'payments',
-            ['id', 'shift_id', 'amount', 'method'],
-            where: [InList('shift_id', closedIds)],
-          );
-    Set<String> voided(String type) => {
-      for (final v in voids)
-        if (v.str('target_type') == type) v.str('target_id'),
-    };
-    MoneyLine line(Map<String, Object?> r) => (
-      id: r.str('id'),
-      amount: r.integer('amount'),
-      method: PaymentMethod.parse(r.str('method')),
-    );
-    final shifts = [
-      for (final s in byId.values)
-        OwnerShift(
-          id: s.str('id'),
-          userName: name(s.str('user_id')),
-          openedAt: s.time('opened_at'),
-          openingFloat: s.integer('opening_float'),
-          closedAt: s.timeOrNull('closed_at'),
-          takings: s.str('status') == 'open'
-              ? takingsFrom(
-                  payments: [
-                    for (final p in payments)
-                      if (p.str('shift_id') == s.str('id')) line(p),
-                  ],
-                  refundPayouts: [
-                    for (final r in payouts)
-                      if (r.str('shift_id') == s.str('id')) line(r),
-                  ],
-                  voidedPaymentIds: voided('payment'),
-                  voidedRefundIds: voided('refund'),
-                )
-              : null,
-          expectedCash: s.intOrNull('expected_cash'),
-          expectedPaybill: s.intOrNull('expected_paybill'),
-          countedCash: s.intOrNull('counted_cash'),
-          variance: s.intOrNull('variance'),
-          closeNote: s.strOrNull('close_note'),
-          closedBy: s.strOrNull('closed_by') == null
-              ? null
-              : name(s.strOrNull('closed_by')),
-          voidedAfterClose: s.str('status') == 'open'
-              ? const VoidedAfterClose(cash: 0, paybill: 0)
-              : voidedAfterClose(
-                  closedAt: s.time('closed_at'),
-                  payments: [
-                    for (final p in closedPayments)
-                      if (p.str('shift_id') == s.str('id')) line(p),
-                  ],
-                  voidedAt: paymentVoidedAt,
-                ),
-        ),
-    ];
-    return shifts..sort((a, b) {
-      if (a.open != b.open) return a.open ? -1 : 1;
-      return b.openedAt.compareTo(a.openedAt);
-    });
-  }
 
   /// Everyone on the desk (never `password_hash`), owner first.
   Future<List<OwnerStaffMember>> staff() async {

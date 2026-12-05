@@ -198,13 +198,13 @@ Use a test guest you will then check out; all money in this test is small and re
 
 | # | At the desk | On the owner's phone |
 |---|---|---|
-| 1 | Receptionist opens a shift: no float to type (it is the starting cash). | More → Shifts: the shift is **OPEN**. |
+| 1 | Receptionist opens a shift: no float to type (it is the starting cash). | More → Cash: On shift shows the receptionist, the float and KES 0 taken. |
 | 2 | Check a test guest into a bed, 1 night, cash; receipt prints. | Beds: that bed **Occupied**. Collected today and Money: the amount, **Cash**. Audit trail: "Checked a guest in", "Took a payment", "Printed a receipt", on the desk. |
 | 3 | Check the guest out early (the night not used): a refund is requested. | Beds: the bed **Needs cleaning**. Today → Needs you: **Refund to approve**, the guest's name and masked phone. |
 | 4 | — | Open it → **Approve** (owner). |
 | 5 | Within a minute: Refunds → **To pay** shows it; pay it in cash from the open shift; the REFUND receipt prints with "Approved by" the owner. | Money: **Refunds paid**; the net goes down. |
 | 6 | Housekeeping: assign the bed, then mark it clean. | Beds: the bed **Ready**. Audit trail: "Assigned a cleaning", "Marked a bed clean". |
-| 7 | Receptionist closes the shift with a blind count: the screen never shows what's expected. Count right → "Your count is recorded". (Also try a wrong first count on a test shift: "Your count doesn't match", no amount; the recount closes it.) The supervisor's Cash shows the chain: starting cash → opened → closed. | More → Shifts: the shift closed, "Exact" (or "KES … short/over"); a shortage also shows under Needs you. |
+| 7 | Receptionist closes the shift with a blind count: the screen never shows what's expected. Count right → "Your count is recorded". (Also try a wrong first count on a test shift: "Your count doesn't match", no amount; the recount closes it.) The supervisor's Cash shows the chain: starting cash → opened → closed. | More → Cash → History: the shift closed, "Exact" (or "KES … short/over"); a shortage also shows under Needs you, and its chevron opens it in Cash. |
 | 7b | The supervisor checks the drawer (Cash → Check the drawer): the receptionist types her own password, the supervisor counts. The screen ends on "Counted." with no figure. | Nothing new; the desk's Cash shows the check in the chain. |
 | 8 | A second test guest checked in (cash) by the receptionist; then the **supervisor** voids that stay (Voids → the receipt → Void stay…, reason "Smoke test"). The receipt shows VOID; the bed needs cleaning. | Money: the amount is gone again. Beds: the bed **Needs cleaning**. Audit trail: "Voided a record". No "Void not in the cloud" under Needs you. |
 | 9 | Sync pill: **"Online · synced just now"**, nothing waiting (no "void not in the cloud"). | Header: "Desk online · up to date". |

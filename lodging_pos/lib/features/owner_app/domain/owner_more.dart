@@ -123,13 +123,16 @@ List<String> auditActionsOf(AuditKind kind) => [
 /// The only entities whose before/after details the phone reads: none holds
 /// guest data. `refunds` is left out (its rows carry `payout_phone`); a
 /// refund's detail comes from the refund's own named columns instead
-/// ([refundDetail]). test/policy/owner_app_test.dart holds the phone to it.
+/// ([refundDetail]). `drawer_events` (v2 PR 9c): the starting cash's
+/// co-signer, for Cash. test/policy/owner_app_test.dart holds the phone to
+/// it.
 const auditDetailEntities = {
   'bed_categories',
   'refund_decisions',
   'price_decisions',
   'voids',
   'shifts',
+  'drawer_events',
 };
 
 Map<String, Object?> _json(String? text) {
@@ -182,6 +185,11 @@ String? auditDetail({
       }
       if (a['opening_float'] case final num float) {
         return 'Float ${formatKes(float.toInt())}';
+      }
+      return null;
+    case 'drawer_events':
+      if (a['counted'] case final num counted) {
+        return 'Counted ${formatKes(counted.toInt())}';
       }
       return null;
   }

@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('no link to a removed page: /shifts, /voids, More ▾', () {
     final banned = <RegExp, String>{
-      // The desk's Routes only: the phone's own OwnerRoutes.shifts stays.
+      // The desk's Routes only: the phone's OwnerRoutes.shifts stays, as a
+      // redirect to its Cash (v2 PR 9c).
       RegExp(r'(?<!\w)Routes\.shifts\b'): '/shifts (Cash took it over)',
       RegExp(r'(?<!\w)Routes\.voids\b'): '/voids (voiding is on the receipt)',
       RegExp(r'NavGroup\.more\b'): 'More ▾ (removed in v2 PR 8b)',

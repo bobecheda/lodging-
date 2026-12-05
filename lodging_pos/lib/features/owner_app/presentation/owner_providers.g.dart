@@ -313,49 +313,104 @@ final class OwnerMoreRepositoryProvider
 String _$ownerMoreRepositoryHash() =>
     r'48af26399190ad16a73b769b35c3dd25fdf917c5';
 
-/// More → Shifts: the open shifts and the last 30 days', read when shown.
+@ProviderFor(ownerCashRepository)
+final ownerCashRepositoryProvider = OwnerCashRepositoryProvider._();
 
-@ProviderFor(ownerShifts)
-final ownerShiftsProvider = OwnerShiftsProvider._();
-
-/// More → Shifts: the open shifts and the last 30 days', read when shown.
-
-final class OwnerShiftsProvider
+final class OwnerCashRepositoryProvider
     extends
         $FunctionalProvider<
-          AsyncValue<List<OwnerShift>>,
-          List<OwnerShift>,
-          FutureOr<List<OwnerShift>>
+          OwnerCashRepository,
+          OwnerCashRepository,
+          OwnerCashRepository
         >
-    with $FutureModifier<List<OwnerShift>>, $FutureProvider<List<OwnerShift>> {
-  /// More → Shifts: the open shifts and the last 30 days', read when shown.
-  OwnerShiftsProvider._()
+    with $Provider<OwnerCashRepository> {
+  OwnerCashRepositoryProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'ownerShiftsProvider',
+        name: r'ownerCashRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$ownerCashRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<OwnerCashRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  OwnerCashRepository create(Ref ref) {
+    return ownerCashRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OwnerCashRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OwnerCashRepository>(value),
+    );
+  }
+}
+
+String _$ownerCashRepositoryHash() =>
+    r'9bda1eee84102ef8efdc3ab08db43bbf7551f27e';
+
+/// More → Cash: loaded when shown, again on a pull and after a decision.
+
+@ProviderFor(OwnerCashData)
+final ownerCashDataProvider = OwnerCashDataProvider._();
+
+/// More → Cash: loaded when shown, again on a pull and after a decision.
+final class OwnerCashDataProvider
+    extends $AsyncNotifierProvider<OwnerCashData, OwnerCashSnapshot?> {
+  /// More → Cash: loaded when shown, again on a pull and after a decision.
+  OwnerCashDataProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'ownerCashDataProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$ownerShiftsHash();
+  String debugGetCreateSourceHash() => _$ownerCashDataHash();
 
   @$internal
   @override
-  $FutureProviderElement<List<OwnerShift>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<List<OwnerShift>> create(Ref ref) {
-    return ownerShifts(ref);
-  }
+  OwnerCashData create() => OwnerCashData();
 }
 
-String _$ownerShiftsHash() => r'f43eb63ba5c1286c27693b3002eecebd9e5845e9';
+String _$ownerCashDataHash() => r'4a54baedd35092340652be75c6f1812ea4431a41';
+
+/// More → Cash: loaded when shown, again on a pull and after a decision.
+
+abstract class _$OwnerCashData extends $AsyncNotifier<OwnerCashSnapshot?> {
+  FutureOr<OwnerCashSnapshot?> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref as $Ref<AsyncValue<OwnerCashSnapshot?>, OwnerCashSnapshot?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<OwnerCashSnapshot?>, OwnerCashSnapshot?>,
+              AsyncValue<OwnerCashSnapshot?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
 
 /// More → Staff.
 

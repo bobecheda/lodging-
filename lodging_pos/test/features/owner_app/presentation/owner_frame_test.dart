@@ -17,6 +17,35 @@ import '../../../helpers/fixtures.dart' show tapKey, enterKey, testOwner;
 import 'owner_app_test.dart'
     show pumpOwnerApp, phone, smallPhone, ownerLocation;
 
+/// No text under 12 px (icon glyphs aside).
+void expectNoTinyText(WidgetTester tester, String where) {
+  for (final p in tester.renderObjectList<RenderParagraph>(
+    find.byType(RichText),
+  )) {
+    void check(InlineSpan span, double? inherited) {
+      final size = span.style?.fontSize ?? inherited;
+      final family = span.style?.fontFamily ?? '';
+      if (span is TextSpan) {
+        final words = span.text?.trim() ?? '';
+        if (words.isNotEmpty &&
+            !family.contains('Lucide') &&
+            !family.contains('MaterialIcons')) {
+          expect(
+            size,
+            greaterThanOrEqualTo(12),
+            reason: '$where: "$words" is ${size}px',
+          );
+        }
+        for (final c in span.children ?? const <InlineSpan>[]) {
+          check(c, size);
+        }
+      }
+    }
+
+    check(p.text, null);
+  }
+}
+
 /// The phone's v2 frame, Today, Refund request and Sign in (PR 9a, brief
 /// "Owner phone (PR 9)").
 void main() {
@@ -46,35 +75,6 @@ void main() {
     await enterKey(tester, 'ownerSignIn.email', testOwnerEmail);
     await enterKey(tester, 'ownerSignIn.password', testOwner.password);
     await tapKey(tester, 'ownerSignIn.submit');
-  }
-
-  /// No text under 12 px (icon glyphs aside).
-  void expectNoTinyText(WidgetTester tester, String where) {
-    for (final p in tester.renderObjectList<RenderParagraph>(
-      find.byType(RichText),
-    )) {
-      void check(InlineSpan span, double? inherited) {
-        final size = span.style?.fontSize ?? inherited;
-        final family = span.style?.fontFamily ?? '';
-        if (span is TextSpan) {
-          final words = span.text?.trim() ?? '';
-          if (words.isNotEmpty &&
-              !family.contains('Lucide') &&
-              !family.contains('MaterialIcons')) {
-            expect(
-              size,
-              greaterThanOrEqualTo(12),
-              reason: '$where: "$words" is ${size}px',
-            );
-          }
-          for (final c in span.children ?? const <InlineSpan>[]) {
-            check(c, size);
-          }
-        }
-      }
-
-      check(p.text, null);
-    }
   }
 
   Finder inToday(String key) => find.byKey(ValueKey(key));
@@ -219,9 +219,9 @@ void main() {
       );
     });
 
-    testWidgets('Needs you: a refund opens its request and a price opens '
-        'Prices (with chevrons); a shift short and a rejected review have no '
-        'chevron until More → Cash comes (9c), and do nothing', (tester) async {
+    testWidgets('Needs you: a refund opens its request, a price Prices, a '
+        'shift short and a rejected review More → Cash (9c), all with '
+        'chevrons', (tester) async {
       cloud.table('cash_reviews').add({
         'id': 'cr-1',
         'target_type': 'shift',
@@ -244,10 +244,11 @@ void main() {
         'today.attention.rejected.s-2',
       ]) {
         await scrollToday(tester, key);
-        expect(chevron(key), findsNothing, reason: key);
+        expect(chevron(key), findsOneWidget, reason: key);
         await tester.tap(inToday(key));
         await tester.pumpAndSettle();
-        expect(ownerLocation(app), OwnerRoutes.today, reason: key);
+        expect(ownerLocation(app), OwnerRoutes.cash, reason: key);
+        await tapKey(tester, 'owner.nav.today');
       }
       await scrollToday(tester, 'today.attention.price.pr-1');
       await tapKey(tester, 'today.attention.price.pr-1');

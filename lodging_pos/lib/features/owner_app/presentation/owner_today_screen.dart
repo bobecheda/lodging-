@@ -15,8 +15,8 @@ import 'owner_states.dart';
 /// Today"): Needs you, Collected today (the hero), Beds now, Drawer should
 /// hold and This month, the desk owner's cards stacked. Rows open
 /// something only where the phone can: a refund its request, a price
-/// Prices (a shift short and a rejected review wait for More → Cash, 9c).
-/// Pull down to reload.
+/// Prices, a shift short and a rejected review More → Cash at that entry
+/// (9c). Pull down to reload.
 class OwnerTodayScreen extends ConsumerWidget {
   const OwnerTodayScreen({super.key});
 
@@ -74,8 +74,14 @@ class OwnerTodayScreen extends ConsumerWidget {
                   r,
                   onTap: () => context.go(OwnerRoutes.refundFor(r.refundId)),
                 ),
-              // A cash review rejected (Story B3): opens Cash in 9c.
-              for (final r in d.rejectedReviews) AttentionRow.rejectedReview(r),
+              // A cash review rejected (Story B3): opens Cash at it (9c).
+              for (final r in d.rejectedReviews)
+                AttentionRow.rejectedReview(
+                  r,
+                  onTap: () => context.go(
+                    OwnerRoutes.cashFor('${r.kind.code}:${r.targetId}'),
+                  ),
+                ),
               // A guest in a bed with no money behind the nights (AD-7).
               for (final u in d.unpaid) AttentionRow.unpaid(u),
               // Decided on Prices.
@@ -86,7 +92,7 @@ class OwnerTodayScreen extends ConsumerWidget {
                   onTap: () => context.go(OwnerRoutes.prices),
                 ),
               ?AttentionRow.heldVoids(d.voidsHeld),
-              // A shift short: opens Cash in 9c.
+              // A shift short: opens Cash at its close (9c).
               for (final s in d.shortages)
                 AttentionRow(
                   key: ValueKey('today.attention.short.${s.shiftId}'),
@@ -94,6 +100,8 @@ class OwnerTodayScreen extends ConsumerWidget {
                   title: s.title,
                   subtitle: s.subtitle(now),
                   figure: s.figure,
+                  onTap: () =>
+                      context.go(OwnerRoutes.cashFor('shift:${s.shiftId}')),
                 ),
               for (final v in d.voids)
                 AttentionRow(

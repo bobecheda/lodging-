@@ -72,6 +72,7 @@ void main() {
       'price_decisions',
       'voids',
       'shifts',
+      'drawer_events',
     });
     final details = RegExp(r"'(before_json|after_json)'");
     var reads = 0;

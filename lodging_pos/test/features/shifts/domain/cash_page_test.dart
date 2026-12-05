@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lodging_pos/core/auth/user_account.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
 import 'package:lodging_pos/features/shifts/domain/cash_page.dart';
 import 'package:lodging_pos/features/shifts/domain/cash_review.dart';
@@ -382,6 +383,117 @@ void main() {
         ),
       );
       expect(rejected.decision, 'Rejected by Amina: Count it with me');
+    });
+
+    test('decided on the phone: "· on the phone" after the name (9c)', () {
+      final approved = row(
+        'check.d-1',
+        decision: ReviewInfo(
+          decision: ReviewDecision.approved,
+          decidedBy: 'Amina Owner',
+          decidedAt: nov(24, 9),
+          onPhone: true,
+        ),
+      );
+      expect(approved.decision, 'Approved by Amina · on the phone');
+      final rejected = row(
+        'close.s-1',
+        decision: ReviewInfo(
+          decision: ReviewDecision.rejected,
+          decidedBy: 'Amina Owner',
+          decidedAt: nov(24, 9),
+          reason: 'Count it with me',
+          onPhone: true,
+        ),
+      );
+      expect(
+        rejected.decision,
+        'Rejected by Amina · on the phone: Count it with me',
+      );
+    });
+  });
+
+  group('the page: one builder for the desk and the phone (9c)', () {
+    UserAccount account(String id, Role role) => UserAccount(
+      id: id,
+      fullName: id,
+      username: id,
+      role: role,
+      isActive: true,
+      mustChangePassword: false,
+    );
+    final owner = account('u-owner', Role.owner);
+    final supervisor = account('u-mary', Role.supervisor);
+    final akinyi = account('u-akinyi', Role.receptionist);
+    final targets = {
+      'shift:s-1': ReviewTarget(
+        kind: ReviewTargetKind.shift,
+        id: 's-1',
+        needsReview: true,
+        named: [akinyi, supervisor],
+      ),
+      'drawer_event:d-1': ReviewTarget(
+        kind: ReviewTargetKind.drawerEvent,
+        id: 'd-1',
+        needsReview: true,
+        named: [supervisor, akinyi],
+        counter: supervisor,
+      ),
+    };
+
+    test('undecided items with why this user can’t decide them', () {
+      final forOwner = cashPageOf(
+        chain: chain,
+        decisions: const {},
+        targets: targets,
+        by: owner,
+      );
+      expect(
+        [for (final r in forOwner.reviews) (r.item.key, r.blocker)],
+        [('shift:s-1', null), ('drawer_event:d-1', null)],
+      );
+      final forMary = cashPageOf(
+        chain: chain,
+        decisions: const {},
+        targets: targets,
+        by: supervisor,
+      );
+      expect(
+        [for (final r in forMary.reviews) r.blocker],
+        [
+          'You’re named in this — someone else decides.',
+          'You’re named in this — someone else decides.',
+        ],
+      );
+    });
+
+    test('a decided item leaves To review and its row says so', () {
+      final page = cashPageOf(
+        chain: chain,
+        decisions: {
+          'shift:s-1': ReviewInfo(
+            decision: ReviewDecision.approved,
+            decidedBy: 'Amina Owner',
+            decidedAt: nov(24, 9),
+          ),
+        },
+        targets: targets,
+        by: owner,
+      );
+      expect([for (final r in page.reviews) r.item.key], ['drawer_event:d-1']);
+      final close = chain.firstWhere((e) => e.key == 'close.s-1');
+      expect(page.decisionOf(close)?.line, 'Approved by Amina');
+    });
+
+    test('an entry by its review key: what Today’s rows open', () {
+      expect(entryForReview(chain, 'shift:s-1')?.key, 'close.s-1');
+      expect(entryForReview(chain, 'drawer_event:d-1')?.key, 'check.d-1');
+      expect(entryForReview(chain, 'shift:nope'), isNull);
+      expect(
+        reviewKeyOf(chain.firstWhere((e) => e.key == 'close.s-1')),
+        'shift:s-1',
+      );
+      expect(reviewKeyOf(chain.firstWhere((e) => e.key == 'open.s-1')), isNull);
     });
   });
 

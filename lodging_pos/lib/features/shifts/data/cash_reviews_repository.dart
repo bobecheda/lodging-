@@ -82,9 +82,12 @@ class CashReviewsRepository {
     );
   }
 
-  /// Every decision, by `target_type:target_id`, for the chain.
+  /// Every decision, by `target_type:target_id`, for the chain. One made
+  /// by another device than this desk was made on the owner's phone
+  /// (v2 PR 9c: "· on the phone").
   Future<Map<String, ReviewInfo>> decisions() async {
     final users = await _users();
+    final here = await _db.deviceId();
     return {
       for (final r in await _db.select(_db.cashReviews).get())
         '${r.targetType}:${r.targetId}': ReviewInfo(
@@ -92,6 +95,7 @@ class CashReviewsRepository {
           decidedBy: users[r.decidedBy]?.fullName ?? '',
           decidedAt: r.decidedAt,
           reason: r.reason,
+          onPhone: r.deviceId != here,
         ),
     };
   }

@@ -390,9 +390,17 @@ As built in PR 9a (4 Dec 2026):
 - States, every phone screen (`owner_states.dart`): loading shows nothing for 300 ms, then grey blocks shaped like the cards, never a spinner; a failed load says "<Screen> couldn’t be loaded." (with "No internet." when offline) and Try again, never the error text; figures already loaded stay when offline, under "No internet. Showing what was loaded at 09:30." on butter. No automatic retry (`ownerNoRetry`).
 - Sign in: the two explanatory lines are gone; a session the cloud ended comes back to Sign in with "You were signed out. Sign in again."; signing out yourself says nothing.
 
+As built in PR 9c (4 Dec 2026):
+- More: one white card of lines, Cash (wallet), Audit trail (history), Staff (users), Change password (key-round), each a Lucide icon in marine, the title and a chevron, no subtitles; then "Signed in as" (Owner · the lodging, the email, the desk's last sync) and Sign out.
+- Under More, every page has "‹ More" (Lucide arrow-left) above its title, and the phone's shared states (`ownerMorePageOf`).
+- Cash on the phone: the desk's Cash in one column, sharing its widgets (`cash_cards.dart`). To review first (Approve and Reject; offline both disabled with "Needs internet" under them; a blocker line instead where the owner may not decide), then the marine "Drawer should hold" with the last check and collection and **no buttons** (counting is done at the desk), On shift (who, since when, Float, Cash taken, M-Pesa, or "No shift open"), then History (chips, rows that expand, 30 then "Show older"). A refusal stays on its card ("Already decided by Grace · …"); a pull shows the real decision.
+- A decision made on the phone reads "Approved by Amina · on the phone" in History, on the phone and on the desk.
+- Today's "Shift short" and "Cash review rejected" have chevrons now and open Cash with that entry expanded and scrolled into view.
+- Audit trail and Staff: white cards with a line border; the audit filters are filter pills.
+
 Not designed yet:
 - refunds, guests, setup screens and the owner's desk Today beyond the shared cards (PR 9a);
-- phone Money, Beds, Prices and More;
+- phone Money, Beds and Prices;
 - the 768 menu drawer;
 - the bar's offline, hover and focus states.
 
@@ -404,3 +412,4 @@ Not designed yet:
 - The Shifts page and More ▾ → Shifts: Cash took over (PR 7a), 29 Nov 2026.
 - The Receipts page title and the footer "Newest first. Showing up to 50." (PR 8a), 1 Dec 2026.
 - The Voids page (`/voids`), its title and explanation line, and More ▾ altogether (PR 8b), 3 Dec 2026.
+- The phone's More → Shifts (Cash took over), More's subtitles, the Audit trail's "The latest 200 entries…" and Staff's "Adding staff… are done at the desk." (PR 9c), 4 Dec 2026.

@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/user_account.dart';
 import '../../../core/clock/clock.dart';
+import '../data/owner_cash_repository.dart';
 import '../data/owner_cloud.dart';
 import '../data/owner_more_repository.dart';
 import '../data/owner_prices_repository.dart';
@@ -153,13 +154,75 @@ class OwnerTodayData extends _$OwnerTodayData {
 OwnerMoreRepository ownerMoreRepository(Ref ref) =>
     OwnerMoreRepository(ref.watch(ownerCloudProvider)!);
 
-/// More → Shifts: the open shifts and the last 30 days', read when shown.
+@Riverpod(keepAlive: true)
+OwnerCashRepository ownerCashRepository(Ref ref) =>
+    OwnerCashRepository(ref.watch(ownerCloudProvider)!);
+
+/// More → Cash as last loaded (v2 PR 9c), in memory only; shown on, marked
+/// offline, while the phone can't reach the cloud.
+final class OwnerCashSnapshot {
+  const OwnerCashSnapshot(
+    this.cash, {
+    required this.loadedAt,
+    this.offline = false,
+  });
+  final OwnerCash cash;
+
+  /// UTC.
+  final DateTime loadedAt;
+  final bool offline;
+}
+
+/// More → Cash: loaded when shown, again on a pull and after a decision.
 @riverpod
-Future<List<OwnerShift>> ownerShifts(Ref ref) => ref
-    .watch(ownerMoreRepositoryProvider)
-    .shifts(
-      ref.read(ownerClockProvider).now().subtract(const Duration(days: 30)),
-    );
+class OwnerCashData extends _$OwnerCashData {
+  @override
+  Future<OwnerCashSnapshot?> build() async {
+    final signedIn = ref.watch(ownerSessionProvider).value;
+    if (signedIn == null) return null;
+    return _load(signedIn);
+  }
+
+  Future<OwnerCashSnapshot> _load(OwnerSignIn signedIn) async {
+    final cloud = ref.read(ownerCloudProvider)!;
+    try {
+      final now = await ref.read(ownerClockProvider).sync(cloud);
+      return OwnerCashSnapshot(
+        await ref
+            .read(ownerCashRepositoryProvider)
+            .load(ownerAccount(signedIn), now),
+        loadedAt: now,
+      );
+    } on OwnerSignInRefused {
+      ref.read(ownerSessionProvider.notifier).ended();
+      rethrow;
+    }
+  }
+
+  /// Loads again; offline, the last figures stay, marked offline.
+  Future<void> refresh() async {
+    final signedIn = ref.read(ownerSessionProvider).value;
+    if (signedIn == null) return;
+    try {
+      final next = await _load(signedIn);
+      if (ref.mounted) state = AsyncData(next);
+    } on OwnerCloudOffline catch (e, stack) {
+      if (!ref.mounted) return;
+      final last = state.value;
+      state = last == null ? AsyncError(e, stack) : AsyncData(_offline(last));
+    } on Exception catch (e, stack) {
+      if (ref.mounted && state.value == null) state = AsyncError(e, stack);
+    }
+  }
+
+  /// A decision found no connection: the figures stay, marked offline.
+  void markOffline() {
+    if (state.value case final last?) state = AsyncData(_offline(last));
+  }
+
+  static OwnerCashSnapshot _offline(OwnerCashSnapshot s) =>
+      OwnerCashSnapshot(s.cash, loadedAt: s.loadedAt, offline: true);
+}
 
 /// More → Staff.
 @riverpod

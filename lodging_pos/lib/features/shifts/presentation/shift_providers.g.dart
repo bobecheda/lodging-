@@ -274,12 +274,16 @@ final class CashReviewsRepositoryProvider
 String _$cashReviewsRepositoryHash() =>
     r'a6e063f7e119d4e9e5fee6ffae669f2145fe30ec';
 
-/// The Cash page's data, again whenever the chain (or a decision) changes.
+/// The Cash page's data (v2 PR 7a; the builder, `cashPageOf`, is shared
+/// with the phone since 9c), again whenever the chain (or a decision)
+/// changes. Empty for anyone without `viewShiftTotals`.
 
 @ProviderFor(cashPage)
 final cashPageProvider = CashPageProvider._();
 
-/// The Cash page's data, again whenever the chain (or a decision) changes.
+/// The Cash page's data (v2 PR 7a; the builder, `cashPageOf`, is shared
+/// with the phone since 9c), again whenever the chain (or a decision)
+/// changes. Empty for anyone without `viewShiftTotals`.
 
 final class CashPageProvider
     extends
@@ -289,7 +293,9 @@ final class CashPageProvider
           FutureOr<CashPageData>
         >
     with $FutureModifier<CashPageData>, $FutureProvider<CashPageData> {
-  /// The Cash page's data, again whenever the chain (or a decision) changes.
+  /// The Cash page's data (v2 PR 7a; the builder, `cashPageOf`, is shared
+  /// with the phone since 9c), again whenever the chain (or a decision)
+  /// changes. Empty for anyone without `viewShiftTotals`.
   CashPageProvider._()
     : super(
         from: null,
@@ -316,7 +322,7 @@ final class CashPageProvider
   }
 }
 
-String _$cashPageHash() => r'fe23ba7741be5f6aec69c9078c0dea25d3fc380e';
+String _$cashPageHash() => r'8258864019c7d54fb707c7d157288d4a2d05ad81';
 
 /// The shift open on this desk, for the On shift card; null when none and
 /// for anyone without `viewShiftTotals`.
