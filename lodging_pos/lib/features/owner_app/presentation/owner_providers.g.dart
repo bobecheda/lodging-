@@ -412,6 +412,164 @@ abstract class _$OwnerCashData extends $AsyncNotifier<OwnerCashSnapshot?> {
   }
 }
 
+@ProviderFor(ownerReportsRepository)
+final ownerReportsRepositoryProvider = OwnerReportsRepositoryProvider._();
+
+final class OwnerReportsRepositoryProvider
+    extends
+        $FunctionalProvider<
+          OwnerReportsRepository,
+          OwnerReportsRepository,
+          OwnerReportsRepository
+        >
+    with $Provider<OwnerReportsRepository> {
+  OwnerReportsRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'ownerReportsRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$ownerReportsRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<OwnerReportsRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  OwnerReportsRepository create(Ref ref) {
+    return ownerReportsRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OwnerReportsRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OwnerReportsRepository>(value),
+    );
+  }
+}
+
+String _$ownerReportsRepositoryHash() =>
+    r'ed484b8acd3d8ebb3e24f6138fd008dec8f8f7b5';
+
+/// More → Reports: [month]'s rows (null: this month), loaded when shown
+/// and again on a pull.
+
+@ProviderFor(OwnerReportData)
+final ownerReportDataProvider = OwnerReportDataFamily._();
+
+/// More → Reports: [month]'s rows (null: this month), loaded when shown
+/// and again on a pull.
+final class OwnerReportDataProvider
+    extends $AsyncNotifierProvider<OwnerReportData, OwnerReportSnapshot?> {
+  /// More → Reports: [month]'s rows (null: this month), loaded when shown
+  /// and again on a pull.
+  OwnerReportDataProvider._({
+    required OwnerReportDataFamily super.from,
+    required ReportMonth? super.argument,
+  }) : super(
+         retry: null,
+         name: r'ownerReportDataProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$ownerReportDataHash();
+
+  @override
+  String toString() {
+    return r'ownerReportDataProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  OwnerReportData create() => OwnerReportData();
+
+  @override
+  bool operator ==(Object other) {
+    return other is OwnerReportDataProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$ownerReportDataHash() => r'4cfe646bc327b2bb29e84f0051c4a9f8eb04c547';
+
+/// More → Reports: [month]'s rows (null: this month), loaded when shown
+/// and again on a pull.
+
+final class OwnerReportDataFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          OwnerReportData,
+          AsyncValue<OwnerReportSnapshot?>,
+          OwnerReportSnapshot?,
+          FutureOr<OwnerReportSnapshot?>,
+          ReportMonth?
+        > {
+  OwnerReportDataFamily._()
+    : super(
+        retry: null,
+        name: r'ownerReportDataProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// More → Reports: [month]'s rows (null: this month), loaded when shown
+  /// and again on a pull.
+
+  OwnerReportDataProvider call(ReportMonth? month) =>
+      OwnerReportDataProvider._(argument: month, from: this);
+
+  @override
+  String toString() => r'ownerReportDataProvider';
+}
+
+/// More → Reports: [month]'s rows (null: this month), loaded when shown
+/// and again on a pull.
+
+abstract class _$OwnerReportData extends $AsyncNotifier<OwnerReportSnapshot?> {
+  late final _$args = ref.$arg as ReportMonth?;
+  ReportMonth? get month => _$args;
+
+  FutureOr<OwnerReportSnapshot?> build(ReportMonth? month);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<AsyncValue<OwnerReportSnapshot?>, OwnerReportSnapshot?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<OwnerReportSnapshot?>,
+                OwnerReportSnapshot?
+              >,
+              AsyncValue<OwnerReportSnapshot?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}
+
 /// More → Staff.
 
 @ProviderFor(ownerStaff)

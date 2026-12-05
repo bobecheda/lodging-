@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../app/theme/theme.dart';
 import 'owner_beds_screen.dart';
 import 'owner_cash_screen.dart';
+import 'owner_reports_screen.dart';
 import 'owner_money_screen.dart';
 import 'owner_more_pages.dart';
 import 'owner_more_screen.dart';
@@ -53,6 +54,7 @@ abstract final class OwnerRoutes {
   static const prices = '/prices';
   static const more = '/more';
   static const cash = '/more/cash';
+  static const reports = '/more/reports';
 
   /// More → Shifts until v2 PR 9c; Cash took it over (it only redirects).
   static const shifts = '/more/shifts';
@@ -134,6 +136,10 @@ GoRouter ownerRouter(Ref ref) {
           GoRoute(
             path: OwnerRoutes.more,
             builder: (_, _) => const OwnerMoreScreen(),
+          ),
+          GoRoute(
+            path: OwnerRoutes.reports,
+            builder: (_, _) => const OwnerReportsScreen(),
           ),
           GoRoute(
             path: OwnerRoutes.cash,

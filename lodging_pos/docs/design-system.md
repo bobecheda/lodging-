@@ -398,6 +398,10 @@ As built in PR 9c (4 Dec 2026):
 - Today's "Shift short" and "Cash review rejected" have chevrons now and open Cash with that entry expanded and scrolled into view.
 - Audit trail and Staff: white cards with a line border; the audit filters are filter pills.
 
+As built in PR 10a (5 Dec 2026):
+- More: Reports is the first line (Lucide chart-column).
+- Reports: "‹ More", the month picker (a white card: calendar icon, "December 2026 (to date)", chevron-down; a bottom sheet of months, newest first, a check on the one shown), then the Monthly summary: the marine net card (net, the change line, Received, Refunds paid, "KES N voided, not counted"), Cash and M-Pesa (the segment bar, KES and %), Occupancy (%, bed-nights let of available, the points line), By category (nights, average a night, value) and Counts (check-ins, beds let, extensions, refunds and voids as "n · KES", overstays). The change lines and segment bar are Today's (`ChangeLine`, `SegmentBar`). The phone's shared states and offline note.
+
 Not designed yet:
 - refunds, guests, setup screens and the owner's desk Today beyond the shared cards (PR 9a);
 - phone Money, Beds and Prices;
