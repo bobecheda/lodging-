@@ -114,8 +114,13 @@ class _TrianglePainter extends CustomPainter {
 /// A comparison line, "▲ 12% vs last Wednesday (KES 16,400)": the arrow
 /// (green up, red text down; the light tints on the marine hero), then the
 /// words in ink-soft. Read aloud as "Up 12% vs …".
-class _ChangeLine extends StatelessWidget {
-  const _ChangeLine(this.line, {required this.keyName, this.onHero = false});
+class ChangeLine extends StatelessWidget {
+  const ChangeLine(
+    this.line, {
+    super.key,
+    required this.keyName,
+    this.onHero = false,
+  });
 
   final String line;
 
@@ -173,8 +178,13 @@ class _ChangeLine extends StatelessWidget {
 /// A bar split by amount. Each segment is its amount, fill and, for the
 /// lighter shade of a hue, an outline (M-Pesa marine, cash marine-tint with
 /// a marine outline; docs/design-system.md, "Colour").
-class _SegmentBar extends StatelessWidget {
-  const _SegmentBar(this.segments, {required this.height, this.empty});
+class SegmentBar extends StatelessWidget {
+  const SegmentBar(
+    this.segments, {
+    super.key,
+    required this.height,
+    this.empty,
+  });
 
   final List<(int, Color, Color?)> segments;
   final double height;
@@ -481,9 +491,9 @@ class MoneyCard extends StatelessWidget {
             style: t.moneyHero.copyWith(color: c.white),
           ),
           const SizedBox(height: Space.x6),
-          _ChangeLine(vsLine, keyName: 'today.money.vs', onHero: true),
+          ChangeLine(vsLine, keyName: 'today.money.vs', onHero: true),
           const SizedBox(height: Space.x12),
-          _SegmentBar(
+          SegmentBar(
             [
               (today.cash, c.marine, c.marineTint),
               (today.mpesa, c.marineTint, null),
@@ -637,7 +647,7 @@ class BedsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.x10),
-          _SegmentBar([
+          SegmentBar([
             (beds.occupied, c.marineTint, c.marine),
             (beds.overstay, c.red, null),
             (beds.toClean, c.butter, null),
@@ -703,7 +713,7 @@ class MonthCard extends StatelessWidget {
             const SizedBox(height: Space.x4),
             Text(value, key: ValueKey('today.month.$key'), style: t.money),
             const SizedBox(height: Space.x4),
-            _ChangeLine(line, keyName: 'today.month.${key}Vs'),
+            ChangeLine(line, keyName: 'today.month.${key}Vs'),
           ],
         );
     final occupancy = month.occupancy;

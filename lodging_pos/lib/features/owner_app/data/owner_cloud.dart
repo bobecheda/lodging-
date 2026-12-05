@@ -21,6 +21,12 @@ final class Gte extends Where {
   final Object value;
 }
 
+/// Before / less than [value].
+final class Lt extends Where {
+  const Lt(super.column, this.value);
+  final Object value;
+}
+
 final class IsNull extends Where {
   const IsNull(super.column);
 }

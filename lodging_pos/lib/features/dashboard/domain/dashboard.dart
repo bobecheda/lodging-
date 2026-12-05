@@ -235,6 +235,71 @@ final class PeriodMoney {
   };
 }
 
+/// The money of [moves] at or after [from] and before [to], by the money's
+/// own date: Money's period, Today's This month and the owner's monthly
+/// report all count it here (one rule).
+final class MoneyIn {
+  const MoneyIn({
+    required this.takings,
+    required this.received,
+    required this.refundsPaid,
+    required this.refundsPaidCount,
+    required this.voided,
+    required this.voidedCount,
+  });
+
+  /// Net, by method (as [takingsBetween]).
+  final Takings takings;
+
+  /// Payments received, not voided.
+  final int received;
+
+  /// Refunds paid out, not voided, and how many.
+  final int refundsPaid;
+  final int refundsPaidCount;
+
+  /// Payments voided: shown, never counted; and how many.
+  final int voided;
+  final int voidedCount;
+
+  int get net => takings.net;
+}
+
+MoneyIn moneyIn(
+  Iterable<MoneyMove> moves, {
+  required DateTime from,
+  required DateTime to,
+}) {
+  var received = 0;
+  var refundsPaid = 0;
+  var refundsPaidCount = 0;
+  var voided = 0;
+  var voidedCount = 0;
+  for (final m in moves) {
+    if (m.at.isBefore(from) || !m.at.isBefore(to)) continue;
+    switch (m) {
+      case MoneyMove(voided: true, isPayout: false):
+        voided += m.amount;
+        voidedCount++;
+      case MoneyMove(voided: true):
+        break;
+      case MoneyMove(isPayout: true):
+        refundsPaid += m.amount;
+        refundsPaidCount++;
+      default:
+        received += m.amount;
+    }
+  }
+  return MoneyIn(
+    takings: takingsBetween(moves, from: from, to: to),
+    received: received,
+    refundsPaid: refundsPaid,
+    refundsPaidCount: refundsPaidCount,
+    voided: voided,
+    voidedCount: voidedCount,
+  );
+}
+
 PeriodMoney periodMoney(
   Iterable<MoneyMove> moves,
   MoneyPeriod period,
@@ -242,29 +307,14 @@ PeriodMoney periodMoney(
 ) {
   final from = periodStart(period, now);
   final point = periodPointBefore(period, now);
-  var received = 0;
-  var refundsPaid = 0;
-  var voided = 0;
-  for (final m in moves) {
-    if (m.at.isBefore(from) || !m.at.isBefore(now)) continue;
-    switch (m) {
-      case MoneyMove(voided: true, isPayout: false):
-        voided += m.amount;
-      case MoneyMove(voided: true):
-        break;
-      case MoneyMove(isPayout: true):
-        refundsPaid += m.amount;
-      default:
-        received += m.amount;
-    }
-  }
+  final money = moneyIn(moves, from: from, to: now);
   return PeriodMoney(
     period: period,
     now: now,
-    takings: takingsBetween(moves, from: from, to: now),
-    received: received,
-    refundsPaid: refundsPaid,
-    voided: voided,
+    takings: money.takings,
+    received: money.received,
+    refundsPaid: money.refundsPaid,
+    voided: money.voided,
     before: takingsBetween(
       moves,
       from: periodStart(period, point),
@@ -342,6 +392,28 @@ int? _percentChange(int now, int before) {
   if (before <= 0) return null;
   return ((now - before) * 100 / before).round();
 }
+
+/// "▲ 8% vs November" (or "▼", or "Same"); [empty] when [before] is
+/// nothing to compare with.
+String percentChangeLine(
+  int now,
+  int before, {
+  required String vs,
+  required String empty,
+}) => switch (_percentChange(now, before)) {
+  final change? => '${_arrowed(change, '%')} vs $vs',
+  null => empty,
+};
+
+/// "▼ 3 pts vs November"; [empty] when either side has no beds.
+String pointsChangeLine(
+  int? now,
+  int? before, {
+  required String vs,
+  required String empty,
+}) => now == null || before == null
+    ? empty
+    : '${_arrowed(now - before, ' pts')} vs $vs';
 
 String _arrowed(int change, String unit) => switch (change) {
   0 => 'Same',
@@ -513,18 +585,39 @@ DateTime nairobiDate(DateTime utc) {
   return DateTime.utc(t.year, t.month, t.day);
 }
 
-/// Occupancy: bed-nights sold ÷ active bed-nights, as a whole percent, or
-/// null with no beds. Active bed-nights are today's active beds × [nights]
-/// (bed open/close history isn't kept yet).
-int? occupancyPercent({
-  required int sold,
+/// The bed-nights there were to let on the Nairobi dates [first] to
+/// [last]: today's active beds × the days. Beds and rooms keep no opening
+/// or closing dates, so a month in which beds were added or closed is
+/// counted with today's beds (docs/reports.md). Today's This month and the
+/// owner's monthly report both count here.
+int bedNightsAvailable({
   required int activeBeds,
-  required int nights,
-}) {
-  final available = activeBeds * nights;
+  required DateTime first,
+  required DateTime last,
+}) => activeBeds * (last.difference(first).inDays + 1);
+
+/// Occupancy: bed-nights sold ÷ [available], as a whole percent, or null
+/// with nothing to let.
+int? occupancyPercent({required int sold, required int available}) {
   if (available <= 0) return null;
   return (sold * 100 / available).round();
 }
+
+/// Occupancy on the Nairobi dates [first] to [last] (one rule for Today
+/// and the reports).
+int? occupancyBetween(
+  Iterable<StayNights> stays, {
+  required int activeBeds,
+  required DateTime first,
+  required DateTime last,
+}) => occupancyPercent(
+  sold: bedNightsSold(stays, first: first, last: last),
+  available: bedNightsAvailable(
+    activeBeds: activeBeds,
+    first: first,
+    last: last,
+  ),
+);
 
 // ── This month ───────────────────────────────────────────────────────────
 
@@ -552,10 +645,12 @@ final class ThisMonth {
   /// "▼ 3 pts vs Sep".
   String get occupancyLine {
     final month = _monthsShort[toNairobi(lastMonthPoint).month - 1];
-    final now = occupancy;
-    final before = occupancyLastMonth;
-    if (now == null || before == null) return 'No beds to compare';
-    return '${_arrowed(now - before, ' pts')} vs $month';
+    return pointsChangeLine(
+      occupancy,
+      occupancyLastMonth,
+      vs: month,
+      empty: 'No beds to compare',
+    );
   }
 }
 
@@ -569,17 +664,14 @@ ThisMonth thisMonth({
   required DateTime now,
 }) {
   final then = sameMomentLastMonth(now);
-  int occupancyFor(DateTime at) {
-    final first = nairobiDate(monthStart(at));
-    final last = nairobiDate(at);
-    final nights = last.difference(first).inDays + 1;
-    return occupancyPercent(
-          sold: bedNightsSold(stays, first: first, last: last),
-          activeBeds: activeBeds,
-          nights: nights,
-        ) ??
-        -1;
-  }
+  int occupancyFor(DateTime at) =>
+      occupancyBetween(
+        stays,
+        activeBeds: activeBeds,
+        first: nairobiDate(monthStart(at)),
+        last: nairobiDate(at),
+      ) ??
+      -1;
 
   final occupancy = occupancyFor(now);
   final occupancyBefore = occupancyFor(then);

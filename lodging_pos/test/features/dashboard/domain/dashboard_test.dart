@@ -232,8 +232,20 @@ void main() {
         last: DateTime.utc(2026, 10, 4),
       );
       expect(sold, 3); // 1 Oct + 3 and 4 Oct
-      expect(occupancyPercent(sold: sold, activeBeds: 2, nights: 4), 38);
-      expect(occupancyPercent(sold: 0, activeBeds: 0, nights: 4), isNull);
+      final first = DateTime.utc(2026, 10, 1);
+      final last = DateTime.utc(2026, 10, 4);
+      final available = bedNightsAvailable(
+        activeBeds: 2,
+        first: first,
+        last: last,
+      );
+      expect(available, 8);
+      expect(occupancyPercent(sold: sold, available: available), 38);
+      expect(occupancyPercent(sold: 0, available: 0), isNull);
+      expect(
+        occupancyBetween(stays, activeBeds: 2, first: first, last: last),
+        38,
+      );
     });
   });
 

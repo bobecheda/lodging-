@@ -61,12 +61,11 @@ void main() {
     if (item.isNotEmpty) await tapKey(tester, 'owner.more.$item');
   }
 
-  testWidgets('More: Cash, Audit trail, Staff, Change password, one line '
-      'each (no Reports until AD-9); who is signed in; Sign out', (
-    tester,
-  ) async {
+  testWidgets('More: Reports, Cash, Audit trail, Staff, Change password, '
+      'one line each; who is signed in; Sign out', (tester) async {
     await open(tester, '');
     for (final (key, title) in [
+      ('reports', 'Reports'),
       ('cash', 'Cash'),
       ('audit', 'Audit trail'),
       ('staff', 'Staff'),
@@ -75,8 +74,6 @@ void main() {
       expect(text(tester, 'owner.more.$key'), title);
     }
     expect(find.text('Shifts'), findsNothing);
-    expect(find.text('Reports'), findsNothing);
-    expect(find.byKey(const ValueKey('owner.more.reports')), findsNothing);
     expect(find.textContaining('Who worked'), findsNothing);
     expect(find.text('Owner · UB40'), findsOneWidget);
     expect(text(tester, 'owner.more.email'), testOwnerEmail);
