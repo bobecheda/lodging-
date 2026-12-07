@@ -7,7 +7,9 @@ part of 'desk_shell.dart';
 /// the backup and sync status, the user button and Lock. It floats
 /// (story/ui-floating-nav): 12 px clear of the window's top and sides,
 /// rounded, with a 1 px line border and a soft shadow, and the page starts
-/// under it. It never moves; only the indicator slides between tabs.
+/// under it. It never moves; only the active tab's marine pill slides
+/// between tabs. Since story/ui-bars-tint it is marine-tint with a
+/// field-border line, the status, user and Lock on white chips.
 class TopBar extends ConsumerStatefulWidget {
   const TopBar({
     super.key,
@@ -204,14 +206,39 @@ class _TopBarState extends ConsumerState<TopBar> {
             key: const ValueKey('shell.topBar'),
             height: Sizes.topBar,
             decoration: BoxDecoration(
-              color: c.white,
+              color: c.marineTint,
               borderRadius: BorderRadius.circular(Radii.floatingBar),
-              border: Border.all(color: c.line),
+              border: Border.all(color: c.fieldBorder),
               boxShadow: LodgingShadows.floatingBar(c),
             ),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
+                // The active tab's solid marine pill, behind the tabs; it
+                // slides to the tab chosen (no underline since
+                // story/ui-bars-tint).
+                if (!collapsed && activeIndex >= 0)
+                  AnimatedPositioned(
+                    key: const ValueKey('shell.indicator'),
+                    duration: m.tabIndicator.duration,
+                    curve: m.tabIndicator.curve,
+                    left: tabX(activeIndex),
+                    width: tabWidths[activeIndex],
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: SizedBox(
+                        height: Sizes.target,
+                        width: double.infinity,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: c.marine,
+                            borderRadius: BorderRadius.circular(Radii.tab),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned.fill(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: inset),
@@ -267,7 +294,7 @@ class _TopBarState extends ConsumerState<TopBar> {
                         const Spacer(),
                         _StatusSlot(user: user),
                         const SizedBox(width: split),
-                        Container(width: 1, height: 28, color: c.line),
+                        Container(width: 1, height: 28, color: c.fieldBorder),
                         const SizedBox(width: split),
                         if (user != null) ...[
                           _UserButton(user: user, showName: showName),
@@ -276,7 +303,7 @@ class _TopBarState extends ConsumerState<TopBar> {
                             key: const ValueKey('shell.lock'),
                             icon: LucideIcons.lock,
                             tooltip: 'Lock screen',
-                            background: c.surface,
+                            background: c.white,
                             onTap: () =>
                                 ref.read(idleLockProvider.notifier).lockNow(),
                           ),
@@ -285,24 +312,6 @@ class _TopBarState extends ConsumerState<TopBar> {
                     ),
                   ),
                 ),
-                if (!collapsed && activeIndex >= 0)
-                  AnimatedPositioned(
-                    key: const ValueKey('shell.indicator'),
-                    duration: m.tabIndicator.duration,
-                    curve: m.tabIndicator.curve,
-                    left: tabX(activeIndex) + Space.x4,
-                    width: tabWidths[activeIndex] - 2 * Space.x4,
-                    bottom: 0,
-                    height: Sizes.tabIndicator,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: c.marine,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(Sizes.tabIndicator),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           );
@@ -345,9 +354,10 @@ class _Brand extends StatelessWidget {
 }
 
 /// A 44 px top tab (Figma `v2/Top tab`): icon and label, a count badge, a
-/// chevron when it opens a menu. Default: ink-soft text, muted icon.
-/// Active: marine. Hover (mouse only): the app background, ink text.
-/// Keyboard focus: the marine ring outside the pill.
+/// chevron when it opens a menu. See-through over the bar: ink-soft icon
+/// and text. Active: white on the bar's sliding marine pill. Hover (mouse
+/// only, inactive tabs): a white pill, ink text. Keyboard focus: the marine
+/// ring outside, with a white ring inside it on the active pill.
 class _TopTab extends StatefulWidget {
   const _TopTab({
     super.key,
@@ -386,11 +396,11 @@ class _TopTabState extends State<_TopTab> {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final fg = widget.active
-        ? c.marine
+        ? c.white
         : _hover
         ? c.ink
         : c.inkSoft;
-    final iconColor = widget.active ? c.marine : c.muted;
+    final iconColor = widget.active ? c.white : c.inkSoft;
     return Semantics(
       button: true,
       selected: widget.active,
@@ -400,14 +410,15 @@ class _TopTabState extends State<_TopTab> {
       excludeSemantics: true,
       child: FocusRing(
         radius: Radii.tab,
+        onMarine: widget.active,
         child: Material(
           key: widget.anchorKey,
-          color: _hover && !widget.active ? c.surface : c.white,
+          color: _hover && !widget.active ? c.white : Colors.transparent,
           borderRadius: BorderRadius.circular(Radii.tab),
           child: InkWell(
             focusNode: widget.focusNode,
             borderRadius: BorderRadius.circular(Radii.tab),
-            hoverColor: c.surface,
+            hoverColor: Colors.transparent,
             focusColor: c.white.withValues(alpha: 0),
             onHover: (h) => setState(() => _hover = h),
             onTap: widget.onTap,
@@ -544,11 +555,10 @@ class _StatusSlot extends ConsumerWidget {
         Space.x8 +
         _textWidth(text, t.meta, scaler) +
         (padded ? 2 * Space.x10 : 0);
+    // Every pill is a chip on the bar since story/ui-bars-tint ("Online"
+    // on white), so every one is padded.
     return (backup == null ? 0 : pill(backup, padded: true) + Space.x8) +
-        pill(
-          sync,
-          padded: tone == SyncBarTone.warning || tone == SyncBarTone.problem,
-        );
+        pill(sync, padded: true);
   }
 
   @override
@@ -609,7 +619,7 @@ class _StatusPill extends StatelessWidget {
   final String text;
   final Color dot;
 
-  /// A pill's fill; null for plain text ("Online", "Syncing · 3").
+  /// A pill's fill; null for a white chip ("Online", "Syncing · 3").
   final Color? background;
   final Color foreground;
   final VoidCallback? onTap;
@@ -619,8 +629,8 @@ class _StatusPill extends StatelessWidget {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final content = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: background == null ? 0 : Space.x10,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x10,
         vertical: Space.x4,
       ),
       child: Row(
@@ -639,7 +649,10 @@ class _StatusPill extends StatelessWidget {
     final shape = BorderRadius.circular(Radii.pill);
     if (onTap == null) {
       return DecoratedBox(
-        decoration: BoxDecoration(color: background, borderRadius: shape),
+        decoration: BoxDecoration(
+          color: background ?? c.white,
+          borderRadius: shape,
+        ),
         child: content,
       );
     }

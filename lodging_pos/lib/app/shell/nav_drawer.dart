@@ -120,7 +120,13 @@ class _Drawer extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
+            // The head in marine-tint, like the bar (story/ui-bars-tint).
+            Container(
+              key: const ValueKey('shell.drawer.head'),
+              decoration: BoxDecoration(
+                color: c.marineTint,
+                border: Border(bottom: BorderSide(color: c.fieldBorder)),
+              ),
               padding: const EdgeInsets.fromLTRB(
                 Space.x24,
                 Space.x12,
@@ -148,7 +154,12 @@ class _Drawer extends ConsumerWidget {
             // window is short.
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: Space.x12),
+                padding: const EdgeInsets.fromLTRB(
+                  Space.x12,
+                  Space.x8,
+                  Space.x12,
+                  0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

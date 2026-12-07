@@ -55,6 +55,49 @@ void main() {
     });
   }
 
+  // The bars in light blue (brief, "Bars in light blue", 7 Dec 2026): every
+  // text on the marine-tint bar or the marine pill ≥ 4.5:1, icons ≥ 3:1,
+  // and the focus ring visible on the pill (white inner ring) and on the
+  // bar (marine outer ring).
+  final onBars = <String, (Color, Color)>{
+    'marine on the bar (wordmark, date, active label)': (
+      c.marine,
+      c.marineTint,
+    ),
+    'inkSoft on the bar (inactive tabs)': (c.inkSoft, c.marineTint),
+    'ink on the bar (hovered tab on its white pill is ink on white)': (
+      c.ink,
+      c.marineTint,
+    ),
+    'muted on the bar (the desk role under the wordmark)': (
+      c.muted,
+      c.marineTint,
+    ),
+    'white on the marine pill (active tab)': (c.white, c.marine),
+    'inkSoft on a white chip (status, freshness)': (c.inkSoft, c.white),
+    'butterText on butter (badges, offline)': (c.butterText, c.butter),
+  };
+  for (final MapEntry(key: name, value: (fg, bg)) in onBars.entries) {
+    test('bars: $name ≥ 4.5:1', () {
+      expect(contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: name);
+    });
+  }
+  test('bars: icons ≥ 3:1; the focus ring shows on the pill and on the '
+      'bar', () {
+    expect(contrast(c.inkSoft, c.marineTint), greaterThanOrEqualTo(3));
+    expect(contrast(c.white, c.marine), greaterThanOrEqualTo(3));
+    expect(
+      contrast(c.white, c.marine),
+      greaterThanOrEqualTo(3),
+      reason: 'inner ring',
+    );
+    expect(
+      contrast(c.marine, c.marineTint),
+      greaterThanOrEqualTo(3),
+      reason: 'outer ring',
+    );
+  });
+
   test('the category palette, in order (docs/design-system.md)', () {
     expect(
       [for (final s in c.categories) (s.key, s.stripe, s.text)],

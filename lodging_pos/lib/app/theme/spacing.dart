@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 /// Spacing, radii and sizes (docs/design.md, "Shape and spacing").
 abstract final class Space {
   static const x4 = 4.0;
@@ -36,10 +38,9 @@ abstract final class Sizes {
   /// Compact table actions and filter chips.
   static const targetCompact = 36.0;
 
-  /// The desk's top bar (v2 PR 3): 64 high, its tabs 44 high, a 3 px
-  /// indicator under the active one.
+  /// The desk's top bar (v2 PR 3): 64 high, its tabs 44 high; the active
+  /// one a solid marine pill (story/ui-bars-tint).
   static const topBar = 64.0;
-  static const tabIndicator = 3.0;
   static const tabIcon = 18.0;
 
   /// The floating top bar (story/ui-floating-nav): 12 px clear of the
@@ -70,6 +71,9 @@ abstract final class Sizes {
   /// The owner's phone app on a wide (web) window: content at most this
   /// wide, centred (v2 PR 9a).
   static const phoneMax = 480.0;
+
+  /// The phone's active tab pill (story/ui-bars-tint): 52×28, radius 14.
+  static const phoneTabPill = Size(52, 28);
   static const bedPanelWidth = 440.0;
   static const borderThin = 1.0;
   static const borderStrong = 1.5;

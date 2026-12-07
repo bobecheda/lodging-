@@ -92,7 +92,7 @@ void main() {
       );
 
   group('the frame', () {
-    testWidgets('a light header: white with a line at the bottom, the '
+    testWidgets('a light header: marine-tint with a line at the bottom, the '
         'wordmark and the long date, then one Meta line: freshness and the '
         'desk with its dot', (tester) async {
       await pumpOwnerApp(tester, cloud, clock);
@@ -101,8 +101,8 @@ void main() {
         find.byKey(const ValueKey('owner.header')),
       );
       final box = header.decoration! as BoxDecoration;
-      expect(box.color, colours.white);
-      expect((box.border! as Border).bottom.color, colours.line);
+      expect(box.color, colours.marineTint);
+      expect((box.border! as Border).bottom.color, colours.fieldBorder);
       expect(find.text('UB40'), findsOneWidget);
       expect(text(tester, 'owner.date'), formatLongDate(now));
       expect(text(tester, 'owner.updated'), 'Updated just now');

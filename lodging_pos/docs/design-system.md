@@ -211,18 +211,20 @@ Breakpoints come from one pure function, unit-tested at 767, 768, 1279 and 1280:
 Code: `lib/app/shell/` (`desk_shell.dart` with its parts `top_bar.dart`, `shell_menus.dart`, `nav_drawer.dart`; the pure rules in `shell_layout.dart`).
 
 **The top bar:**
-- Floating (story/ui-floating-nav): 12 px clear of the window's top and sides (`Sizes.topBarMargin`), 64 px tall, white, radius 16 (`Radii.floatingBar`), a 1 px `line` border all round and a soft shadow (`LodgingShadows.floatingBar`: ink 6%, 16 blur, 4 down); 8 px inside its border (`Sizes.topBarInset`), the wordmark 8 px further in. The page starts under it. It never moves; pages change under it.
+- Floating (story/ui-floating-nav): 12 px clear of the window's top and sides (`Sizes.topBarMargin`), 64 px tall, marine-tint (`marineTint`, since story/ui-bars-tint), radius 16 (`Radii.floatingBar`), a 1 px `fieldBorder` line all round and a soft shadow (`LodgingShadows.floatingBar`: ink 6%, 16 blur, 4 down); 8 px inside its border (`Sizes.topBarInset`), the wordmark 8 px further in. The page starts under it. It never moves; pages change under it.
 - Tabs 8 px apart (`tabSpacing`); 16 px either side of the divider before the user. With these, a role's tabs need no more room than before the bar floated, so they fold into the drawer at the same widths as before.
 - Left: the UB40 wordmark (`LodgingWordmark`, Pirata One, the lodging name from settings, name only) in marine, about 22 px tall, with the role subtitle under it in `meta`, muted: "Front desk", "Supervisor" or "Owner". The wordmark is a logo, exempt from the type rules.
 - Tabs (Figma `v2/Top tab`): 44 px pills, radius 8, centred in the bar; 12 px padding, an 18 px Lucide icon, 8 px gaps, the label in `secondaryMedium`, then a butter count badge and, for a menu tab, a 16 px chevron.
-  - Default: ink-soft text, muted icon. Active: marine text and icon, and the 3 px marine indicator that slides between tabs (`tabIndicator`, 200 ms).
-  - Hover (mouse only): the app background, ink text.
+  - Default: ink-soft text and icon, see-through over the bar. Active: a solid marine 44 px pill (radius 8) behind the tab, white text and icon; the pill slides between tabs (`shell.indicator`, `tabIndicator`: 200 ms ease-out, instant with reduced motion). No underline.
+  - Hover (mouse only, inactive tabs): a white pill, ink text.
+  - Keyboard focus on the active pill: a 2 px white ring against it inside the marine ring (`FocusRing(onMarine:)`), so the focus still shows.
 - Right, in order:
   - the backup pill (butter, only when the main backup failed or is overdue; a supervisor's tap opens Prices & settings);
   - the sync status (below);
   - a divider;
   - the user button: initials avatar (marine-tint for a receptionist, butter for the supervisor, marine with white initials for the owner), the name and "Shift since 07:02" or the role;
-  - Lock (44 px, the app background, a marine lock).
+  - Lock (44 px, a white chip, a marine lock).
+  - The status pills, the user button and Lock all sit on white chips ("Online" too); a warning keeps its butter, a problem its red tint; count badges stay butter.
 
 **Sync status** (`syncBarText` in `core/sync/sync_status_text.dart`), all opening the Cloud sync panel:
 
@@ -244,8 +246,8 @@ The full sentence ("Online · synced 2 min ago") stays in the drawer and the Clo
 **Collapsing:** no tab label and no role line under the wordmark is ever cut or ellipsized. Widths are measured with the real text scale (`MediaQuery.textScaler`, so Windows text scaling counts) and rounded up to whole pixels; every text style sets letter spacing 0, so what is drawn is what was measured (a null spacing took Material's 0.1–0.5 px a letter and cut labels, 25 Nov). When space runs short the user's name hides first; then the tabs collapse into a menu button left of the wordmark (`barLayout`), the name staying hidden; the avatar, the status and Lock stay.
 
 **The drawer** (`showNavDrawer`): 304 px from the left, full height, white, a 1 px line on its right and a soft shadow, over the 35% ink scrim.
-- Head: the wordmark and role, and Close (X, 44 px).
-- Rows: 48 px, a 20 px icon and `bodyMedium`, radius 8; the active row marine-tint with marine text and a 3 px marine bar on its left; badges at the right.
+- Head (`shell.drawer.head`): marine-tint with a `fieldBorder` line under it, like the bar; the wordmark and role, and Close (X, 44 px, a white chip).
+- Rows: 48 px, a 20 px icon and `bodyMedium`, radius 8; the active row solid marine with white text and icon (since story/ui-bars-tint); badges at the right. A menu card's (Setup ▾, the user menu) active row stays marine-tint, the cards white.
 - Groups (Setup, the temporary More) are plain sections: a `meta` label, then their pages.
 - Foot (above a 1 px line): the full sync sentence, the avatar, name and shift or role, the user menu's rows, then a full-width "Lock screen".
 - It slides in (220 ms) and out (200 ms) as the scrim fades (150 ms). It closes on X, the scrim, Escape or choosing a page; focus stays inside while it's open and returns to the menu button.
@@ -406,6 +408,12 @@ As built in PR 10b (7 Dec 2026):
 - Reports is one scroll with three section titles (screen-reader headers): Monthly summary, Cash & staff, Occupancy & beds. No tabs: a segmented control would not fit 360 px at text ×1.5.
 - Cash & staff: a Staff card with a line per person (name, then "6 shifts · 3 needed review · short KES 400 · over KES 200", red when there are problems; a chevron) that opens to their counts (matched first time, on recount, needed review with "approved · rejected · waiting" under the label, total short, total over, voids made, refunds requested) and their shifts (date, expected and counted, the result, red when rejected or waiting); then a Drawer card (checks and how many matched, each collection with taken and left, the starting cash, its date under the label). A figure is a short number on the right, capped at half the row; words go on a line under the label.
 - Occupancy & beds: Occupancy by day (a bar a day, marine-tint, today solid marine, first day and "Today" under it, the chart said in words to a screen reader; busiest and quietest weekday), Occupancy by category (nights, %), Stays (checked in, average length), Overstays (count, total, longest with its bed) and Beds (most let, least let; 0 nights in red).
+
+As built in story/ui-bars-tint (7 Dec 2026; brief "Bars in light blue"):
+- Phone top bar: marine-tint with a 1 px `fieldBorder` line at the bottom; the wordmark and the date (`body`) in marine; the freshness and the desk (with its dot) in two white pills (`meta`, ink-soft). Offline the freshness pill goes (Today's butter note says it, as before).
+- Phone bottom bar: marine-tint with a 1 px `fieldBorder` line at the top; inactive tabs ink-soft; the active one a solid marine pill 52×28 (`Sizes.phoneTabPill`, radius 14) behind a white icon, its label marine 600. The pill moves with the tab-change motion (`tabIndicator`, instant with reduced motion). Each tab is a button, the active one selected, at least 44 px.
+- The page (#F4F7FB) and the white cards are unchanged, so bar, page and card are three steps.
+- Desk: the floating bar, tabs, chips and drawer as above.
 
 Not designed yet:
 - refunds, guests, setup screens and the owner's desk Today beyond the shared cards (PR 9a);
