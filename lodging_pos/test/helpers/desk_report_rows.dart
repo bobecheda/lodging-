@@ -1,9 +1,14 @@
+import 'package:lodging_pos/core/audit/audit_writer.dart';
+import 'package:lodging_pos/core/auth/user_account.dart';
 import 'package:lodging_pos/core/database/database.dart';
 import 'package:lodging_pos/core/settings/setting_defaults.dart';
 import 'package:lodging_pos/features/dashboard/domain/dashboard.dart';
 import 'package:lodging_pos/features/payments/domain/payment_rules.dart';
+import 'package:lodging_pos/features/reports/domain/cash_staff.dart';
 import 'package:lodging_pos/features/reports/domain/report_rows.dart';
 import 'package:lodging_pos/features/setup/domain/prices_settings.dart';
+import 'package:lodging_pos/features/shifts/data/cash_reviews_repository.dart';
+import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 import 'package:lodging_pos/features/stays/domain/stay_rules.dart';
 
 /// The reports' rows from a desk's own database, every row (no window):
@@ -45,7 +50,10 @@ Future<ReportRows> deskReportRows(AppDatabase db) async {
     for (final r in await (db.select(
       db.rooms,
     )..where((r) => r.isActive.equals(true))).get())
-      r.id,
+      r.id: r.roomNumber,
+  };
+  final categories = {
+    for (final c in await db.select(db.bedCategories).get()) c.id: c.name,
   };
   final grace = await (db.select(
     db.settings,
@@ -82,12 +90,38 @@ Future<ReportRows> deskReportRows(AppDatabase db) async {
           charges: charges[s.id] ?? const [],
         ),
     ],
-    activeBeds: [
+    beds: [
       for (final b in await (db.select(
         db.beds,
       )..where((b) => b.isActive.equals(true))).get())
-        if (rooms.contains(b.roomId)) b,
-    ].length,
+        if (rooms[b.roomId] case final room?)
+          ReportBed(
+            id: b.id,
+            roomNumber: room,
+            label: b.label,
+            categoryName: categories[b.categoryId] ?? '',
+          ),
+    ],
     graceMinutes: graceMinutesFrom(grace?.value),
   );
 }
+
+/// Cash & staff's rows from a desk's own database, every row: the desk's
+/// Cash chain and decisions (as [owner] sees them), every void and refund
+/// request. For the parity tests only.
+Future<StaffRows> deskStaffRows(
+  AppDatabase db,
+  AuditWriter audit,
+  UserAccount owner,
+) async => StaffRows(
+  chain: await ShiftRepository(db, audit).drawerChain(owner),
+  decisions: await CashReviewsRepository(db, audit).decisions(),
+  voids: [
+    for (final v in await db.select(db.voids).get())
+      (by: v.voidedBy, at: v.voidedAt),
+  ],
+  refundRequests: [
+    for (final r in await db.select(db.refunds).get())
+      (by: r.requestedBy, at: r.requestedAt, amount: r.amount),
+  ],
+);

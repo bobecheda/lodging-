@@ -297,6 +297,7 @@ final class ChainShift {
     required this.userName,
     required this.openedAt,
     required this.openingFloat,
+    this.userId,
     this.closedAt,
     this.expectedCash,
     this.firstCount,
@@ -311,6 +312,9 @@ final class ChainShift {
 
   final String id;
   final String userName;
+
+  /// The shift's user (reports group by it, PR 10b); null where unknown.
+  final String? userId;
   final DateTime openedAt;
   final int openingFloat;
 
@@ -459,10 +463,14 @@ final class ShiftOpenedEntry extends ChainEntry {
     required this.userName,
     required this.float,
     required this.anchorBalance,
+    this.userId,
   });
 
   final String shiftId;
   final String userName;
+
+  /// The shift's user, when known (PR 10b).
+  final String? userId;
   final int float;
 
   /// The balance of the count before it; null when there was none.
@@ -494,6 +502,7 @@ final class ShiftClosedEntry extends ChainEntry {
     required this.firstCount,
     required this.counted,
     required this.needsReview,
+    this.userId,
     this.note,
     this.closedByName,
     this.paybill,
@@ -503,6 +512,9 @@ final class ShiftClosedEntry extends ChainEntry {
 
   final String shiftId;
   final String userName;
+
+  /// The shift's user, when known (PR 10b).
+  final String? userId;
   final int expected;
   final int firstCount;
   final int counted;
@@ -686,6 +698,7 @@ List<ChainEntry> drawerChain({
         s.openedAt,
         shiftId: s.id,
         userName: s.userName,
+        userId: s.userId,
         float: s.openingFloat,
         anchorBalance: openingFloatFrom([
           for (final a in anchors)
@@ -697,6 +710,7 @@ List<ChainEntry> drawerChain({
           closedAt,
           shiftId: s.id,
           userName: s.userName,
+          userId: s.userId,
           expected: s.expectedCash!,
           firstCount: s.firstCount!,
           counted: s.counted!,

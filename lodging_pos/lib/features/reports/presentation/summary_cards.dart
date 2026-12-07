@@ -35,18 +35,24 @@ class MonthlySummaryCards extends StatelessWidget {
   }
 }
 
-/// A label on the left, a figure on the right.
-class _FigureRow extends StatelessWidget {
-  const _FigureRow(
+// A label on the left, a figure on the right (every report card).
+class ReportFigureRow extends StatelessWidget {
+  const ReportFigureRow(
     this.label,
     this.figure, {
     required this.figureKey,
+    this.detail,
     this.onHero = false,
+    super.key,
   });
 
   final String label;
   final String figure;
   final String figureKey;
+
+  /// Words under the label ("0 approved · 0 rejected · 1 waiting"), so
+  /// the figure stays a short number; keyed `<figureKey>.detail`.
+  final String? detail;
   final bool onHero;
 
   @override
@@ -55,24 +61,48 @@ class _FigureRow extends StatelessWidget {
     final t = LodgingType.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.x4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: t.body.copyWith(color: onHero ? c.marineTint : c.inkSoft),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: t.body.copyWith(
+                      color: onHero ? c.marineTint : c.inkSoft,
+                    ),
+                  ),
+                  if (detail case final detail?)
+                    Text(
+                      detail,
+                      key: ValueKey('$figureKey.detail'),
+                      style: t.secondary.copyWith(
+                        color: onHero ? c.marineTint : c.muted,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: Space.x12),
-          Text(
-            figure,
-            key: ValueKey(figureKey),
-            style: onHero
-                ? t.moneySmall.copyWith(color: c.white)
-                : t.moneySmall,
-          ),
-        ],
+            const SizedBox(width: Space.x12),
+            // A long figure ("0 approved · 0 rejected · 1 waiting") wraps,
+            // right-aligned, in at most half the row; a short one keeps
+            // the right edge.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+              child: Text(
+                figure,
+                key: ValueKey(figureKey),
+                textAlign: TextAlign.end,
+                style: onHero
+                    ? t.moneySmall.copyWith(color: c.white)
+                    : t.moneySmall,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -115,13 +145,13 @@ class _NetCard extends StatelessWidget {
           const SizedBox(height: Space.x6),
           ChangeLine(s.netLine, keyName: 'report.net.vs', onHero: true),
           const SizedBox(height: Space.x12),
-          _FigureRow(
+          ReportFigureRow(
             'Received',
             formatKes(s.money.received),
             figureKey: 'report.received',
             onHero: true,
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Refunds paid',
             formatKes(-s.money.refundsPaid),
             figureKey: 'report.refundsPaid',
@@ -163,12 +193,12 @@ class _SplitCard extends StatelessWidget {
             (takings.mpesa, c.marine, null),
           ], height: Space.x10),
           const SizedBox(height: Space.x8),
-          _FigureRow(
+          ReportFigureRow(
             share('Cash', s.cashPercent),
             formatKes(takings.cash),
             figureKey: 'report.cash',
           ),
-          _FigureRow(
+          ReportFigureRow(
             share('M-Pesa', s.mpesaPercent),
             formatKes(takings.mpesa),
             figureKey: 'report.mpesa',
@@ -288,28 +318,32 @@ class _CountsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FigureRow(
+          ReportFigureRow(
             'Check-ins',
             '${n.checkIns}',
             figureKey: 'report.checkIns',
           ),
-          _FigureRow('Beds let', '${n.bedsLet}', figureKey: 'report.bedsLet'),
-          _FigureRow(
+          ReportFigureRow(
+            'Beds let',
+            '${n.bedsLet}',
+            figureKey: 'report.bedsLet',
+          ),
+          ReportFigureRow(
             'Extensions',
             '${n.extensions}',
             figureKey: 'report.extensions',
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Refunds paid',
             withAmount(n.refunds, n.refundsAmount),
             figureKey: 'report.refunds',
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Voids',
             withAmount(n.voids, n.voidsAmount),
             figureKey: 'report.voids',
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Overstays',
             '${n.overstays}',
             figureKey: 'report.overstays',

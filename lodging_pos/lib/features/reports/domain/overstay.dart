@@ -2,6 +2,7 @@
 library;
 
 import '../../stays/domain/stay_rules.dart';
+import 'report_month.dart';
 import 'report_rows.dart';
 
 /// A time a guest was in a bed past paid-until plus the grace period.
@@ -56,3 +57,16 @@ Duration overstayWithin(
   }
   return total;
 }
+
+/// How long [stay] overstayed inside [month] at [now]: the Monthly
+/// summary's count and Occupancy & beds' hours both come from here.
+Duration overstayInMonth(
+  ReportStay stay,
+  ReportMonth month, {
+  required int graceMinutes,
+  required DateTime now,
+}) => overstayWithin(
+  overstaysOf(stay, graceMinutes: graceMinutes, now: now),
+  from: month.start,
+  to: month.until(now),
+);

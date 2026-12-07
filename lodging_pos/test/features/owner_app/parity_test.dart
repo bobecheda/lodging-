@@ -14,7 +14,9 @@ import 'package:lodging_pos/features/dashboard/domain/dashboard.dart';
 import 'package:lodging_pos/features/owner_app/data/owner_cash_repository.dart';
 import 'package:lodging_pos/features/owner_app/data/owner_reports_repository.dart';
 import 'package:lodging_pos/features/owner_app/data/owner_today_repository.dart';
+import 'package:lodging_pos/features/reports/domain/cash_staff.dart';
 import 'package:lodging_pos/features/reports/domain/monthly_summary.dart';
+import 'package:lodging_pos/features/reports/domain/occupancy_beds.dart';
 import 'package:lodging_pos/features/reports/domain/report_month.dart';
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
@@ -22,6 +24,7 @@ import 'package:lodging_pos/features/shifts/data/cash_reviews_repository.dart';
 import 'package:lodging_pos/features/shifts/data/drawer_repository.dart';
 import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 import 'package:lodging_pos/features/shifts/domain/cash_page.dart';
+import 'package:lodging_pos/features/shifts/domain/cash_review.dart';
 import 'package:lodging_pos/features/shifts/domain/drawer.dart';
 
 import '../../helpers/desk_report_rows.dart';
@@ -87,6 +90,46 @@ void main() {
       const BedsCompanion(cleanliness: Value('clean')),
     ),
   );
+
+  /// Every figure of Occupancy & beds, to compare phone and desk.
+  String occupancyAll(OccupancyBedsReport r) => [
+    [for (final d in r.days) (d.date, d.nights, d.percent, d.isToday)],
+    (r.busiest, r.quietest),
+    [for (final c in r.categories) (c.name, c.nights, c.percent)],
+    (r.stays, r.averageNights),
+    (r.overstays, r.overstayTotal, r.longestOverstay, r.longestOverstayBed),
+    [for (final b in r.mostLet) (b.bed.name, b.bed.categoryName, b.nights)],
+    [for (final b in r.leastLet) (b.bed.name, b.bed.categoryName, b.nights)],
+  ].join(' | ');
+
+  /// Every figure of Cash & staff, to compare phone and desk.
+  String staffAll(CashStaffReport r) => [
+    for (final p in r.people)
+      (
+        p.id,
+        p.name,
+        p.matchedFirstTime,
+        p.matchedOnRecount,
+        p.approved,
+        p.rejected,
+        p.waiting,
+        p.short,
+        p.over,
+        p.voids,
+        p.refundsRequested,
+        p.refundsRequestedAmount,
+        [
+          for (final s in p.shifts)
+            (s.shiftId, s.openedAt, s.expected, s.counted, s.resultLine),
+        ],
+      ),
+    (
+      r.drawer.checks,
+      r.drawer.checksMatched,
+      r.drawer.collections,
+      r.drawer.start,
+    ),
+  ].join(' | ');
 
   Future<String> paymentOf(String stayId) async => (await (env.db.select(
     env.db.stayCharges,
@@ -457,6 +500,153 @@ void main() {
     expect((on.cashTaken, on.mpesa), (600, 0));
   });
 
+  test('Reports, Cash & staff and Occupancy & beds: the phone’s equal the '
+      'desk’s, and each shift equals Cash’s row (v2 PR 10b)', () async {
+    final a = room.beds.first.id; // Deluxe 700
+    final b = room.beds.last.id; // Comfort 600
+    final shifts = ShiftRepository(env.db, env.audit);
+    final drawer = DrawerRepository(env.db, env.audit, env.hasher, env.clock);
+    await env.startDrawer(counted: 2000);
+    // The desk's shift: 700 in, closed short 50 with a reason; the
+    // supervisor approves it.
+    await env.checkIn(a, by: desk);
+    env.clock.set(nairobiInstant(2026, 9, 29, 22));
+    final first = (await shifts.openShiftOnThisDevice())!.id;
+    await env.closeShiftWith(
+      desk,
+      first,
+      firstCount: 2600,
+      counted: 2650,
+      reason: 'Gave change from my pocket',
+    );
+    env.clock.set(nairobiInstant(2026, 9, 29, 22, 30));
+    await CashReviewsRepository(
+      env.db,
+      env.audit,
+    ).decide(supervisor, ReviewTargetKind.shift, first, approve: true);
+    // A check that misses (waiting), then a collection that matches.
+    env.clock.set(nairobiInstant(2026, 9, 30, 8));
+    Future<CosignToken> cosign() => drawer.cosign(
+      supervisor,
+      presentUserId: desk.id,
+      password: 'desk-pass',
+    );
+    await drawer.recordCount(
+      supervisor,
+      await cosign(),
+      kind: DrawerCountKind.check,
+      firstCount: 2600,
+      recount: 2600,
+      note: 'Counted with the desk',
+    );
+    env.clock.set(nairobiInstant(2026, 9, 30, 8, 30));
+    await drawer.recordCount(
+      supervisor,
+      await cosign(),
+      kind: DrawerCountKind.collect,
+      firstCount: 2600,
+      removed: 2000,
+    );
+    // A new shift: B for one night; A for three nights, out early (a
+    // refund request for two); a check-in entered by mistake, voided.
+    env.clock.set(nairobiInstant(2026, 9, 30, 9));
+    await env.checkIn(b, by: desk);
+    env.clock.set(nairobiInstant(2026, 9, 30, 11));
+    final stayA = (await (env.db.select(
+      env.db.stays,
+    )..where((s) => s.bedId.equals(a))).getSingle()).id;
+    await env.checkOut(stayA, by: desk);
+    await clean(a);
+    final threeNights = await env.checkIn(a, by: desk, nights: 3);
+    env.clock.set(nairobiInstant(2026, 9, 30, 11, 30));
+    await env.checkOut(threeNights, by: desk);
+    await clean(a);
+    final mistake = await env.checkIn(a, by: desk);
+    await voidRow('payment', await paymentOf(mistake));
+    final now = nairobiInstant(2026, 9, 30, 12);
+    env.clock.set(now);
+
+    final deskCloud = FakeCloud(serverNow: () => env.clock.now());
+    final engine = SyncEngine(
+      db: env.db,
+      audit: env.audit,
+      cloud: deskCloud,
+      secrets: MemoryDeskSecretStore(),
+      clock: env.clock,
+    );
+    addTearDown(engine.dispose);
+    await engine.start();
+    await engine.connect(
+      owner: owner,
+      installCode: 'ABCD-EFGH-JKLM',
+      ownerEmail: testOwnerEmail,
+      password: testOwner.password,
+    );
+    final phoneCloud = FakeOwnerCloud.fromDesk(
+      deskCloud,
+      serverNow: () => env.clock.now(),
+    );
+    final reports = OwnerReportsRepository(
+      phoneCloud,
+      OwnerCashRepository(phoneCloud),
+    );
+    const sep = ReportMonth(2026, 9);
+
+    final phone = cashAndStaff(
+      await reports.staff(owner, sep, now),
+      sep,
+      now: now,
+    );
+    final deskStaff = cashAndStaff(
+      await deskStaffRows(env.db, env.audit, owner),
+      sep,
+      now: now,
+    );
+    expect(staffAll(phone), staffAll(deskStaff));
+
+    final person = phone.people.single;
+    expect(person.id, desk.id);
+    expect(
+      (
+        person.shifts.length,
+        person.approved,
+        person.waiting,
+        person.short,
+        person.refundsRequested,
+        person.refundsRequestedAmount,
+      ),
+      (2, 1, 0, 50, 1, 1400),
+    );
+    expect(person.shifts.first.resultLine, 'Short KES 50 · approved');
+    expect(person.shifts.last.resultLine, 'Still open');
+    // Each closed shift's figures are Cash's row for it.
+    final cash = (await OwnerCashRepository(phoneCloud).load(owner, now)).page;
+    for (final s in person.shifts) {
+      final close = cash.chain
+          .whereType<ShiftClosedEntry>()
+          .where((e) => e.shiftId == s.shiftId)
+          .firstOrNull;
+      expect((s.expected, s.counted), (close?.expected, close?.counted));
+      if (close != null) {
+        expect(cash.decisionOf(close)?.decision, ReviewDecision.approved);
+      }
+    }
+    expect((phone.drawer.checks, phone.drawer.checksMatched), (1, 0));
+    expect(phone.drawer.collections, [
+      (at: nairobiInstant(2026, 9, 30, 8, 30), taken: 2000, left: 600),
+    ]);
+    expect(phone.drawer.start?.counted, 2000);
+
+    expect(
+      occupancyAll(
+        occupancyAndBeds(await reports.load(sep, now), sep, now: now),
+      ),
+      occupancyAll(
+        occupancyAndBeds(await deskReportRows(env.db), sep, now: now),
+      ),
+    );
+  });
+
   test('Reports, the Monthly summary: the phone’s equals the desk’s for '
       'each month, and Money’s and Today’s figures (v2 PR 10a)', () async {
     final a = room.beds.first.id; // Deluxe 700
@@ -556,7 +746,10 @@ void main() {
       deskCloud,
       serverNow: () => env.clock.now(),
     );
-    final reports = OwnerReportsRepository(phoneCloud);
+    final reports = OwnerReportsRepository(
+      phoneCloud,
+      OwnerCashRepository(phoneCloud),
+    );
     final deskRows = await deskReportRows(env.db);
 
     String all(MonthlySummary s) => [
@@ -606,6 +799,13 @@ void main() {
       );
       final desk = monthlySummary(deskRows, month, now: now);
       expect(all(phone), all(desk), reason: '$month');
+      expect(
+        occupancyAll(
+          occupancyAndBeds(await reports.load(month, now), month, now: now),
+        ),
+        occupancyAll(occupancyAndBeds(deskRows, month, now: now)),
+        reason: '$month',
+      );
     }
 
     final nov = monthlySummary(

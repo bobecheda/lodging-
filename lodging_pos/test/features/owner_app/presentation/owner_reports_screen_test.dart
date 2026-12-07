@@ -177,6 +177,123 @@ void main() {
     expect(find.byKey(const ValueKey('report.summary')), findsOneWidget);
   });
 
+  group('Cash & staff (10b)', () {
+    testWidgets('one line a person, most problems first; a person opens '
+        'their counts and shifts', (tester) async {
+      await openReports(tester);
+      await reveal(tester, 'report.person.u-sup');
+      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+      expect(top('report.person.u-desk'), lessThan(top('report.person.u-sup')));
+      expect(
+        text(tester, 'report.person.u-desk.summary'),
+        '2 shifts · 1 needed review · short KES 300 · over KES 200',
+      );
+      expect(text(tester, 'report.person.u-sup.summary'), '1 shift');
+      expect(
+        find.byKey(const ValueKey('report.person.u-desk.open')),
+        findsNothing,
+      );
+
+      await tapKey(tester, 'report.person.u-desk');
+      await reveal(tester, 'report.person.u-desk.open');
+      expect(text(tester, 'report.person.u-desk.firstTime'), '1');
+      expect(text(tester, 'report.person.u-desk.recount'), '0');
+      expect(
+        (
+          text(tester, 'report.person.u-desk.reviews'),
+          text(tester, 'report.person.u-desk.reviews.detail'),
+        ),
+        ('1', '0 approved · 0 rejected · 1 waiting'),
+      );
+      expect(text(tester, 'report.person.u-desk.short'), 'KES 300');
+      expect(text(tester, 'report.person.u-desk.over'), 'KES 200');
+      expect(text(tester, 'report.person.u-desk.voids'), '0');
+      expect(text(tester, 'report.person.u-desk.refunds'), '1 · KES 1,400');
+      await reveal(tester, 'report.person.u-desk.shift.s-1');
+      expect(
+        text(tester, 'report.person.u-desk.shift.s-1.result'),
+        'Short KES 300 · waiting for review',
+      );
+      expect(
+        text(tester, 'report.person.u-desk.shift.s-2.figures'),
+        'Expected KES 3,000 · counted KES 3,200',
+      );
+      expect(
+        text(tester, 'report.person.u-desk.shift.s-2.result'),
+        'Over KES 200',
+      );
+
+      await tapKey(tester, 'report.person.u-sup');
+      await reveal(tester, 'report.person.u-sup.voids');
+      expect(text(tester, 'report.person.u-sup.voids'), '1');
+      await reveal(tester, 'report.person.u-sup.shift.s-3');
+      expect(
+        text(tester, 'report.person.u-sup.shift.s-3.result'),
+        'Still open',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the drawer: checks, collections, the starting cash', (
+      tester,
+    ) async {
+      await openReports(tester);
+      await reveal(tester, 'report.drawer.start');
+      expect(text(tester, 'report.drawer.checks'), '0');
+      expect(text(tester, 'report.drawer.collections'), 'None');
+      expect(text(tester, 'report.drawer.start'), 'KES 500');
+      expect(text(tester, 'report.drawer.start.detail'), 'Counted Thu 22 Oct');
+    });
+  });
+
+  group('Occupancy & beds (10b)', () {
+    testWidgets('a bar a day to today, today marked, said in words too', (
+      tester,
+    ) async {
+      await openReports(tester);
+      await reveal(tester, 'report.weekdays');
+      final bars = find.byWidgetPredicate(
+        (w) => switch (w.key) {
+          ValueKey<String>(:final value) => value.startsWith('report.day.'),
+          _ => false,
+        },
+      );
+      expect(bars, findsNWidgets(24));
+      expect(
+        find.byKey(const ValueKey('report.day.2026-10-24.today')),
+        findsOne,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Occupancy by day.*highest 100% on Fri 23 Oct'),
+        ),
+        findsOne,
+      );
+      expect(
+        text(tester, 'report.weekdays'),
+        'Busiest: Friday · quietest: Monday',
+      );
+    });
+
+    testWidgets('categories, stays, overstays and beds', (tester) async {
+      await openReports(tester);
+      await reveal(tester, 'report.occ.category.Deluxe');
+      expect(text(tester, 'report.occ.category.Deluxe'), 'Deluxe 4 nights 8%');
+      await reveal(tester, 'report.stays.average');
+      expect(text(tester, 'report.stays.count'), '2');
+      expect(text(tester, 'report.stays.average'), '2 nights');
+      await reveal(tester, 'report.overstays.longest');
+      expect(text(tester, 'report.overstays.count'), '0');
+      expect(text(tester, 'report.overstays.total'), '—');
+      expect(text(tester, 'report.overstays.longest'), '—');
+      await reveal(tester, 'report.bed.b-5b');
+      expect(text(tester, 'report.bed.b-5a'), 'Room 5 · Bed A 2 nights');
+      expect(text(tester, 'report.bed.b-5b'), 'Room 5 · Bed B 2 nights');
+      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+      expect(top('report.beds.most'), lessThan(top('report.beds.least')));
+    });
+  });
+
   group('fits a phone, text ×1 and ×1.5, nothing under 12 px', () {
     for (final size in [smallPhone, phone]) {
       for (final scale in [1.0, 1.5]) {
@@ -192,6 +309,24 @@ void main() {
             'report.occupancyCard',
             'report.categories',
             'report.counts',
+            'report.drawer',
+            'report.staff',
+            'report.days',
+            'report.occ.categories',
+            'report.stays',
+            'report.overstaysCard',
+            'report.beds',
+          ]) {
+            await reveal(tester, key);
+            expectNoTinyText(tester, '$label $key');
+          }
+          // A person opened: their long figures wrap, never overflow.
+          await reveal(tester, 'report.person.u-desk', up: true);
+          await tapKey(tester, 'report.person.u-desk');
+          for (final key in [
+            'report.person.u-desk.reviews',
+            'report.person.u-desk.refunds',
+            'report.person.u-desk.shift.s-2.figures',
           ]) {
             await reveal(tester, key);
             expectNoTinyText(tester, '$label $key');

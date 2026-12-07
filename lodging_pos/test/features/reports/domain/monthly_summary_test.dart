@@ -93,7 +93,15 @@ void main() {
   }) => ReportRows(
     moves: moves,
     stays: stays,
-    activeBeds: beds,
+    beds: [
+      for (var i = 0; i < beds; i++)
+        ReportBed(
+          id: 'b-$i',
+          roomNumber: '${i ~/ 2 + 1}',
+          label: i.isEven ? 'A' : 'B',
+          categoryName: 'Deluxe',
+        ),
+    ],
     graceMinutes: 60,
   );
 
