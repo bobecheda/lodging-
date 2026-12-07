@@ -352,6 +352,19 @@ Common
 
 Not in PR 10: guest reports (not chosen), supervisor access, emailing reports automatically, custom date ranges.
 
+## Bars in light blue (decided by Bobe 7 Dec 2026; overrides the bar colours above)
+Why: with white bars on a near-white page the apps looked too plain. Option C of three mock-ups (marine top / marine both / light blue both) was chosen, for the phone AND the desk.
+Phone (owner app)
+- Top bar: marine-tint #EAF1FA background, 1 px border-field #C9D5E6 line at the bottom. Wordmark in marine. Date in marine (Body). The freshness and desk status sit in two small WHITE pills on the bar (Meta, ink-soft; the desk dot green/grey/red as before; offline pill stays butter).
+- Bottom bar: marine-tint #EAF1FA, 1 px #C9D5E6 line at the top. Inactive: icon and label ink-soft #3D5272. Active: a solid marine pill (52×28, radius 14) behind the icon, icon WHITE, label marine 600. The pill moves between tabs with the tab-change motion (reduced motion: instant).
+- Page background unchanged (#F4F7FB); cards stay white with their border, so bar, page and cards are three distinct steps.
+Desk (all roles)
+- The floating top bar keeps its shape (12 px inset, radius 16, soft shadow) but its fill becomes marine-tint #EAF1FA with a 1 px #C9D5E6 border.
+- Active tab: a solid marine pill (the 44 px tab pill) with white icon and label; it slides between tabs (200 ms ease-out, reduced motion instant). The 3 px marine underline indicator is removed. Inactive tabs: ink-soft; hover: white pill.
+- Badges stay butter. Status pills, the user button area and Lock sit on white chips so they read against the tint. Setup ▾ and the user menu cards stay white.
+- Drawer (narrow): head in marine-tint; the active row is the same solid marine with white text.
+Checks: contrast of every text and icon on #EAF1FA and on marine ≥ 4.5:1 (icons 3:1); the focus ring on a marine pill becomes a 2 px white inner ring + marine outer ring so it stays visible; screenshots of the phone (360×640, 412×915) and the desk (1366×768, 1024, 768) for review before merge.
+
 ## Colour system (v2)
 | Colour | Token | Meaning |
 |---|---|---|
