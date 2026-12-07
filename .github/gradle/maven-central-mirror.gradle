@@ -1,18 +1,26 @@
 // CI only (ci.yml installs it in ~/.gradle/init.d on the runner): Maven
-// Central often answers GitHub's runners with "429 Too Many Requests", and
-// the Gradle Plugin Portal redirects there too. Every build (Flutter's own
-// Gradle build included) reads Maven Central through Google's public mirror
-// first; the repositories the builds declare stay behind it, unchanged.
-//
-// The mirror goes in front as soon as a build declares its first repository
-// in a list, never into a list left empty: an empty plugin list means the
-// Plugin Portal, an empty project list means the settings' repositories,
-// and some builds (Flutter's own) forbid project repositories.
+// Central often answers GitHub's runners with "429 Too Many Requests", and a
+// 429 stops Gradle before it reaches the next repository (Flutter's engine
+// artifacts come from Flutter's own, after mavenCentral()). So on the runner
+// Maven Central is read only through Google's public mirror of it:
+// - every mavenCentral() a build declares is pointed at the mirror;
+// - the mirror also goes first in each list, for what the Plugin Portal
+//   would redirect to Maven Central.
+// The mirror goes in as soon as a build declares a repository in a list,
+// never into a list left empty: an empty plugin list means the Plugin
+// Portal, an empty project list means the settings' repositories, and some
+// builds (Flutter's own) forbid project repositories.
 def mirrorName = 'MavenCentralMirror'
 def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
 
+def isMavenCentral = { repo ->
+    repo instanceof MavenArtifactRepository &&
+        repo.url?.host == 'repo.maven.apache.org'
+}
+
 def keepMirrorFirst = { repos ->
     repos.whenObjectAdded { repo ->
+        if (isMavenCentral(repo)) repo.url = mirrorUrl
         if (repo.name == mirrorName || repos.findByName(mirrorName) != null) return
         def mirror = repos.maven {
             name = mirrorName
