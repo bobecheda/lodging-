@@ -84,13 +84,33 @@ final class ReportStay {
       .firstOrNull;
 }
 
+/// An active bed in an open room, as it is now (beds keep no history).
+final class ReportBed {
+  const ReportBed({
+    required this.id,
+    required this.roomNumber,
+    required this.label,
+    required this.categoryName,
+  });
+
+  final String id;
+  final String roomNumber;
+
+  /// `A` or `B`.
+  final String label;
+  final String categoryName;
+
+  /// "Room 4 · Bed A", as the desk names a bed.
+  String get name => 'Room $roomNumber · Bed $label';
+}
+
 /// Everything the reports need for one month and the span it is compared
 /// with.
 final class ReportRows {
   const ReportRows({
     required this.moves,
     required this.stays,
-    required this.activeBeds,
+    required this.beds,
     required this.graceMinutes,
   });
 
@@ -98,7 +118,10 @@ final class ReportRows {
   final List<MoneyMove> moves;
   final List<ReportStay> stays;
 
-  /// Active beds in open rooms now ([bedNightsAvailable]).
-  final int activeBeds;
+  /// Active beds in open rooms now.
+  final List<ReportBed> beds;
   final int graceMinutes;
+
+  /// How many [beds] ([bedNightsAvailable]).
+  int get activeBeds => beds.length;
 }

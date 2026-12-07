@@ -35,13 +35,14 @@ class MonthlySummaryCards extends StatelessWidget {
   }
 }
 
-/// A label on the left, a figure on the right.
-class _FigureRow extends StatelessWidget {
-  const _FigureRow(
+// A label on the left, a figure on the right (every report card).
+class ReportFigureRow extends StatelessWidget {
+  const ReportFigureRow(
     this.label,
     this.figure, {
     required this.figureKey,
     this.onHero = false,
+    super.key,
   });
 
   final String label;
@@ -115,13 +116,13 @@ class _NetCard extends StatelessWidget {
           const SizedBox(height: Space.x6),
           ChangeLine(s.netLine, keyName: 'report.net.vs', onHero: true),
           const SizedBox(height: Space.x12),
-          _FigureRow(
+          ReportFigureRow(
             'Received',
             formatKes(s.money.received),
             figureKey: 'report.received',
             onHero: true,
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Refunds paid',
             formatKes(-s.money.refundsPaid),
             figureKey: 'report.refundsPaid',
@@ -163,12 +164,12 @@ class _SplitCard extends StatelessWidget {
             (takings.mpesa, c.marine, null),
           ], height: Space.x10),
           const SizedBox(height: Space.x8),
-          _FigureRow(
+          ReportFigureRow(
             share('Cash', s.cashPercent),
             formatKes(takings.cash),
             figureKey: 'report.cash',
           ),
-          _FigureRow(
+          ReportFigureRow(
             share('M-Pesa', s.mpesaPercent),
             formatKes(takings.mpesa),
             figureKey: 'report.mpesa',
@@ -288,28 +289,32 @@ class _CountsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FigureRow(
+          ReportFigureRow(
             'Check-ins',
             '${n.checkIns}',
             figureKey: 'report.checkIns',
           ),
-          _FigureRow('Beds let', '${n.bedsLet}', figureKey: 'report.bedsLet'),
-          _FigureRow(
+          ReportFigureRow(
+            'Beds let',
+            '${n.bedsLet}',
+            figureKey: 'report.bedsLet',
+          ),
+          ReportFigureRow(
             'Extensions',
             '${n.extensions}',
             figureKey: 'report.extensions',
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Refunds paid',
             withAmount(n.refunds, n.refundsAmount),
             figureKey: 'report.refunds',
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Voids',
             withAmount(n.voids, n.voidsAmount),
             figureKey: 'report.voids',
           ),
-          _FigureRow(
+          ReportFigureRow(
             'Overstays',
             '${n.overstays}',
             figureKey: 'report.overstays',

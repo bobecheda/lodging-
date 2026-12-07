@@ -192,10 +192,11 @@ MonthlySummary monthlySummary(
       voidsAmount: money.voided,
       overstays: [
         for (final s in rows.stays)
-          if (overstayWithin(
-                overstaysOf(s, graceMinutes: rows.graceMinutes, now: now),
-                from: month.start,
-                to: until,
+          if (overstayInMonth(
+                s,
+                month,
+                graceMinutes: rows.graceMinutes,
+                now: now,
               ) >
               Duration.zero)
             s,

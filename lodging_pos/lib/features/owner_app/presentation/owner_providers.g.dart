@@ -458,7 +458,7 @@ final class OwnerReportsRepositoryProvider
 }
 
 String _$ownerReportsRepositoryHash() =>
-    r'ed484b8acd3d8ebb3e24f6138fd008dec8f8f7b5';
+    r'6ffebe74c46b5fa98a3250f1fb92553d70f17886';
 
 /// More → Reports: [month]'s rows (null: this month), loaded when shown
 /// and again on a pull.
@@ -508,7 +508,7 @@ final class OwnerReportDataProvider
   }
 }
 
-String _$ownerReportDataHash() => r'4cfe646bc327b2bb29e84f0051c4a9f8eb04c547';
+String _$ownerReportDataHash() => r'257d8c825202ff1dca629d52a305f8934af53eda';
 
 /// More → Reports: [month]'s rows (null: this month), loaded when shown
 /// and again on a pull.

@@ -269,6 +269,7 @@ class ShiftRepository {
           ChainShift(
             id: s.id,
             userName: names[s.userId] ?? '',
+            userId: s.userId,
             openedAt: s.openedAt,
             openingFloat: s.openingFloat,
             closedAt: s.closedAt,

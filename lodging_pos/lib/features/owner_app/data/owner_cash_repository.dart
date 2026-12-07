@@ -201,6 +201,7 @@ class OwnerCashRepository {
             ChainShift(
               id: s.str('id'),
               userName: name(s.str('user_id')),
+              userId: s.str('user_id'),
               openedAt: s.time('opened_at'),
               openingFloat: s.integer('opening_float'),
               closedAt: s.time('closed_at'),
@@ -229,6 +230,7 @@ class OwnerCashRepository {
             ChainShift(
               id: s.str('id'),
               userName: name(s.str('user_id')),
+              userId: s.str('user_id'),
               openedAt: s.time('opened_at'),
               openingFloat: s.integer('opening_float'),
             ),

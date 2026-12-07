@@ -402,6 +402,11 @@ As built in PR 10a (5 Dec 2026):
 - More: Reports is the first line (Lucide chart-column).
 - Reports: "‹ More", the month picker (a white card: calendar icon, "December 2026 (to date)", chevron-down; a bottom sheet of months, newest first, a check on the one shown), then the Monthly summary: the marine net card (net, the change line, Received, Refunds paid, "KES N voided, not counted"), Cash and M-Pesa (the segment bar, KES and %), Occupancy (%, bed-nights let of available, the points line), By category (nights, average a night, value) and Counts (check-ins, beds let, extensions, refunds and voids as "n · KES", overstays). The change lines and segment bar are Today's (`ChangeLine`, `SegmentBar`). The phone's shared states and offline note.
 
+As built in PR 10b (7 Dec 2026):
+- Reports is one scroll with three section titles (screen-reader headers): Monthly summary, Cash & staff, Occupancy & beds. No tabs: a segmented control would not fit 360 px at text ×1.5.
+- Cash & staff: a Staff card with a line per person (name, then "6 shifts · 3 needed review · short KES 400 · over KES 200", red when there are problems; a chevron) that opens to their counts (matched first time, on recount, needed review as approved · rejected · waiting, total short, total over, voids made, refunds requested) and their shifts (date, expected and counted, the result, red when rejected or waiting); then a Drawer card (checks and how many matched, each collection with taken and left, the starting cash).
+- Occupancy & beds: Occupancy by day (a bar a day, marine-tint, today solid marine, first day and "Today" under it, the chart said in words to a screen reader; busiest and quietest weekday), Occupancy by category (nights, %), Stays (checked in, average length), Overstays (count, total, longest with its bed) and Beds (most let, least let; 0 nights in red).
+
 Not designed yet:
 - refunds, guests, setup screens and the owner's desk Today beyond the shared cards (PR 9a);
 - phone Money, Beds and Prices;

@@ -1,10 +1,13 @@
+import '../../../core/auth/user_account.dart';
 import '../../../core/settings/setting_defaults.dart';
 import '../../dashboard/domain/dashboard.dart';
 import '../../payments/domain/payment_rules.dart';
+import '../../reports/domain/cash_staff.dart';
 import '../../reports/domain/report_month.dart';
 import '../../reports/domain/report_rows.dart';
 import '../../setup/domain/prices_settings.dart';
 import '../../stays/domain/stay_rules.dart';
+import 'owner_cash_repository.dart';
 import 'owner_cloud.dart';
 import 'owner_rows.dart';
 
@@ -14,9 +17,12 @@ import 'owner_rows.dart';
 /// rules in `features/reports/domain`; `parity_test.dart` checks them
 /// against the desk's own rows.
 class OwnerReportsRepository {
-  OwnerReportsRepository(this._cloud);
+  OwnerReportsRepository(this._cloud, this._cash);
 
   final OwnerCloud _cloud;
+
+  /// Cash & staff is built from Cash's own chain and decisions.
+  final OwnerCashRepository _cash;
 
   /// When the first payment was received: the month picker starts there.
   Future<DateTime?> firstPaymentAt() async {
@@ -97,7 +103,7 @@ class OwnerReportsRepository {
       stays: stayIds.isEmpty
           ? const []
           : await _stays(stayIds, voidedAt, before: month.end),
-      activeBeds: await _activeBeds(),
+      beds: await _activeBeds(),
       graceMinutes: await _graceMinutes(),
     );
   }
@@ -180,24 +186,72 @@ class OwnerReportsRepository {
     ];
   }
 
-  /// Active beds in open rooms, as the bed board (and Today) counts them.
-  Future<int> _activeBeds() async {
+  /// Active beds in open rooms, as the bed board (and Today) counts them,
+  /// with their room, label and category.
+  Future<List<ReportBed>> _activeBeds() async {
     final rooms = {
       for (final r in await _cloud.rows(
         'rooms',
-        ['id'],
+        ['id', 'room_number'],
         where: const [Eq('is_active', true)],
       ))
-        r.str('id'),
+        r.str('id'): r.str('room_number'),
+    };
+    final categories = {
+      for (final c in await _cloud.rows('bed_categories', ['id', 'name']))
+        c.str('id'): c.str('name'),
     };
     return [
       for (final b in await _cloud.rows(
         'beds',
-        ['id', 'room_id'],
+        ['id', 'room_id', 'label', 'category_id'],
         where: const [Eq('is_active', true)],
       ))
-        if (rooms.contains(b.str('room_id'))) b,
-    ].length;
+        if (rooms[b.str('room_id')] case final room?)
+          ReportBed(
+            id: b.str('id'),
+            roomNumber: room,
+            label: b.str('label'),
+            categoryName: categories[b.str('category_id')] ?? '',
+          ),
+    ];
+  }
+
+  /// Cash & staff's rows for [month] at [now]: Cash's chain and decisions
+  /// (as [owner] sees them), and the month's voids and refund requests
+  /// (who and when; refunds' amounts, never their payout phone).
+  Future<StaffRows> staff(
+    UserAccount owner,
+    ReportMonth month,
+    DateTime now,
+  ) async {
+    final page = (await _cash.load(owner, now)).page;
+    final from = month.start.toIso8601String();
+    final to = month.end.toIso8601String();
+    return StaffRows(
+      chain: page.chain,
+      decisions: page.decisions,
+      voids: [
+        for (final v in await _cloud.rows(
+          'voids',
+          ['voided_by', 'voided_at'],
+          where: [Gte('voided_at', from), Lt('voided_at', to)],
+        ))
+          (by: v.str('voided_by'), at: v.time('voided_at')),
+      ],
+      refundRequests: [
+        for (final r in await _cloud.rows(
+          'refunds',
+          ['requested_by', 'requested_at', 'amount'],
+          where: [Gte('requested_at', from), Lt('requested_at', to)],
+        ))
+          (
+            by: r.str('requested_by'),
+            at: r.time('requested_at'),
+            amount: r.integer('amount'),
+          ),
+      ],
+    );
   }
 
   Future<int> _graceMinutes() async {

@@ -4,6 +4,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
 import '../../reports/domain/report_month.dart';
+import '../../reports/presentation/cash_staff_cards.dart';
+import '../../reports/presentation/occupancy_cards.dart';
 import '../../reports/presentation/summary_cards.dart';
 import 'owner_more_pages.dart';
 import 'owner_providers.dart';
@@ -11,7 +13,8 @@ import 'owner_states.dart';
 
 /// More → Reports (PR 10, brief "Owner reports (PR 10)"): a month picker
 /// ("December 2026 (to date)" by default, back to the first month with
-/// data), then the Monthly summary (10a). Worked out on the phone from the
+/// data), then the Monthly summary (10a), Cash & staff and Occupancy &
+/// beds (10b), one under the other. Worked out on the phone from the
 /// cloud's rows with the rules Money and Today use (docs/reports.md).
 /// Pull down to reload.
 class OwnerReportsScreen extends ConsumerStatefulWidget {
@@ -57,13 +60,33 @@ class _OwnerReportsState extends ConsumerState<OwnerReportsScreen> {
                 () => _month = m.isCurrent(snapshot.loadedAt) ? null : m,
               ),
             ),
-            const SizedBox(height: Space.x16),
+            const _SectionTitle('Monthly summary'),
             MonthlySummaryCards(snapshot.summary),
+            const _SectionTitle('Cash & staff'),
+            CashStaffCards(snapshot.cashStaff),
+            const _SectionTitle('Occupancy & beds'),
+            OccupancyCards(snapshot.occupancy),
           ],
         );
       },
     );
   }
+}
+
+/// A report's title: Monthly summary, Cash & staff, Occupancy & beds.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: Space.x24, bottom: Space.x12),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: LodgingType.of(context).sectionTitle),
+    ),
+  );
 }
 
 /// "December 2026 (to date)" ▾: opens the months to pick from.
