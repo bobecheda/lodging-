@@ -11,11 +11,13 @@ import '../../dashboard/domain/dashboard.dart';
 import '../domain/owner_today.dart';
 import 'owner_app.dart';
 import 'owner_providers.dart';
+import '../../../app/widgets/focus_ring.dart';
 
-/// The phone's frame (v2 PR 9a): the light header (wordmark and date, then
-/// one Meta line: how fresh the figures are and the desk's state), the
-/// screen, and the bottom bar with Lucide icons and labels. Coming back to
-/// the app reloads Today.
+/// The phone's frame (v2 PR 9a): the header (wordmark and date, then how
+/// fresh the figures are and the desk's state), the screen, and the bottom
+/// bar with Lucide icons and labels. Since story/ui-bars-tint both bars
+/// are marine-tint with a field-border line, the active tab a solid marine
+/// pill. Coming back to the app reloads Today.
 class OwnerShell extends ConsumerStatefulWidget {
   const OwnerShell({super.key, required this.location, required this.child});
 
@@ -69,38 +71,176 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
           Expanded(child: widget.child),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        key: const ValueKey('owner.nav'),
-        selectedIndex: index < 0 ? 0 : index,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (i) => context.go(OwnerRoutes.tabs[i]),
-        destinations: const [
-          NavigationDestination(
-            key: ValueKey('owner.nav.today'),
-            icon: Icon(LucideIcons.house),
-            label: 'Today',
+      bottomNavigationBar: _BottomBar(
+        index: index < 0 ? 0 : index,
+        onTap: (i) => context.go(OwnerRoutes.tabs[i]),
+      ),
+    );
+  }
+}
+
+/// The bottom bar's tabs, in [OwnerRoutes.tabs] order.
+const _tabs = [
+  ('today', LucideIcons.house, 'Today'),
+  ('money', LucideIcons.banknote, 'Money'),
+  ('beds', LucideIcons.bedDouble, 'Beds'),
+  ('prices', LucideIcons.tag, 'Prices'),
+  ('more', LucideIcons.ellipsis, 'More'),
+];
+
+/// Above the pill, inside each tab.
+const _pillTop = Space.x8;
+
+/// The bottom bar (brief, "Bars in light blue"): marine-tint with a
+/// field-border line at the top; inactive tabs ink-soft; the active one a
+/// solid marine pill behind a white icon, its label marine 600. The pill
+/// moves with the tab-change motion (instant with reduced motion).
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.index, required this.onTap});
+
+  final int index;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LodgingColors.of(context);
+    final m = LodgingMotion.of(context);
+    const pill = Sizes.phoneTabPill;
+    return Container(
+      key: const ValueKey('owner.nav'),
+      decoration: BoxDecoration(
+        color: c.marineTint,
+        border: Border(top: BorderSide(color: c.fieldBorder)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final tab = box.maxWidth / _tabs.length;
+            return Stack(
+              children: [
+                AnimatedPositioned(
+                  key: const ValueKey('owner.nav.pill'),
+                  duration: m.tabIndicator.duration,
+                  curve: m.tabIndicator.curve,
+                  left: tab * index + (tab - pill.width) / 2,
+                  top: _pillTop,
+                  width: pill.width,
+                  height: pill.height,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.marine,
+                      borderRadius: BorderRadius.circular(pill.height / 2),
+                    ),
+                  ),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, (key, icon, label)) in _tabs.indexed)
+                      Expanded(
+                        child: _Tab(
+                          key: ValueKey('owner.nav.$key'),
+                          icon: icon,
+                          label: label,
+                          active: i == index,
+                          onTap: () => onTap(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Where the pill sits in a tab: centred, [_pillTop] from the top.
+Rect _pillArea(Size tab) => Rect.fromLTWH(
+  (tab.width - Sizes.phoneTabPill.width) / 2,
+  _pillTop,
+  Sizes.phoneTabPill.width,
+  Sizes.phoneTabPill.height,
+);
+
+class _Tab extends StatelessWidget {
+  const _Tab({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LodgingColors.of(context);
+    final t = LodgingType.of(context);
+    const pill = Sizes.phoneTabPill;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      // The ring goes round the pill (white inside it on the active one),
+      // not the whole tab.
+      child: FocusRing(
+        radius: pill.height / 2,
+        onMarine: active,
+        area: _pillArea,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(Radii.tab),
+            focusColor: Colors.transparent,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: Sizes.target),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.x4,
+                  _pillTop,
+                  Space.x4,
+                  Space.x8,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: pill.width,
+                      height: pill.height,
+                      child: Icon(
+                        icon,
+                        size: 20,
+                        color: active ? c.white : c.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: Space.x4),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: t.meta.copyWith(
+                        color: active ? c.marine : c.inkSoft,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          NavigationDestination(
-            key: ValueKey('owner.nav.money'),
-            icon: Icon(LucideIcons.banknote),
-            label: 'Money',
-          ),
-          NavigationDestination(
-            key: ValueKey('owner.nav.beds'),
-            icon: Icon(LucideIcons.bedDouble),
-            label: 'Beds',
-          ),
-          NavigationDestination(
-            key: ValueKey('owner.nav.prices'),
-            icon: Icon(LucideIcons.tag),
-            label: 'Prices',
-          ),
-          NavigationDestination(
-            key: ValueKey('owner.nav.more'),
-            icon: Icon(LucideIcons.ellipsis),
-            label: 'More',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -118,11 +258,24 @@ class _Header extends ConsumerWidget {
     final snapshot = ref.watch(ownerTodayDataProvider).value;
     final meta = t.meta.copyWith(color: c.inkSoft);
     final desk = snapshot == null ? null : deskLine(snapshot.today.desks, now);
+    // A small white pill on the bar (brief, "Bars in light blue").
+    Widget chip(String key, Widget child) => Container(
+      key: ValueKey(key),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.x10,
+        vertical: Space.x4,
+      ),
+      decoration: BoxDecoration(
+        color: c.white,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: child,
+    );
     return Container(
       key: const ValueKey('owner.header'),
       decoration: BoxDecoration(
-        color: c.white,
-        border: Border(bottom: BorderSide(color: c.line)),
+        color: c.marineTint,
+        border: Border(bottom: BorderSide(color: c.fieldBorder)),
       ),
       child: SafeArea(
         bottom: false,
@@ -155,53 +308,59 @@ class _Header extends ConsumerWidget {
                   Text(
                     formatLongDate(now),
                     key: const ValueKey('owner.date'),
-                    style: t.secondary.copyWith(color: c.inkSoft),
+                    style: t.body.copyWith(color: c.marine),
                   ),
                 ],
               ),
               if (snapshot != null) ...[
                 const SizedBox(height: Space.x6),
-                // One Meta line: freshness, then the desk with its dot.
-                // Offline there is no freshness item: Today's butter note
+                // Two white pills: freshness, then the desk with its dot.
+                // Offline there is no freshness pill: Today's butter note
                 // says it, once.
                 Wrap(
-                  spacing: Space.x12,
+                  spacing: Space.x8,
                   runSpacing: Space.x4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (!snapshot.offline)
-                      Text(
-                        updatedLine(snapshot.loadedAt, now),
-                        key: const ValueKey('owner.updated'),
-                        style: meta,
+                      chip(
+                        'owner.updated.pill',
+                        Text(
+                          updatedLine(snapshot.loadedAt, now),
+                          key: const ValueKey('owner.updated'),
+                          style: meta,
+                        ),
                       ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          key: const ValueKey('owner.desk.dot'),
-                          width: Space.x8,
-                          height: Space.x8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: desk!.problem
-                                ? c.red
-                                : desk.online
-                                ? c.green
-                                : c.muted,
+                    chip(
+                      'owner.desk.pill',
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            key: const ValueKey('owner.desk.dot'),
+                            width: Space.x8,
+                            height: Space.x8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: desk!.problem
+                                  ? c.red
+                                  : desk.online
+                                  ? c.green
+                                  : c.muted,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: Space.x6),
-                        Flexible(
-                          child: Text(
-                            desk.text,
-                            key: const ValueKey('owner.desk'),
-                            style: desk.problem
-                                ? meta.copyWith(color: c.redText)
-                                : meta,
+                          const SizedBox(width: Space.x6),
+                          Flexible(
+                            child: Text(
+                              desk.text,
+                              key: const ValueKey('owner.desk'),
+                              style: desk.problem
+                                  ? meta.copyWith(color: c.redText)
+                                  : meta,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),

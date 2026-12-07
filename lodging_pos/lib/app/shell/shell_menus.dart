@@ -179,63 +179,73 @@ class _MenuRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
-    final fg = row.active ? c.marine : c.ink;
+    // In the drawer the active row is solid marine with white text, like
+    // the bar's active pill (story/ui-bars-tint); a menu card's stays
+    // marine-tint.
+    final solid = drawer && row.active;
+    final fg = solid
+        ? c.white
+        : row.active
+        ? c.marine
+        : c.ink;
     final style = drawer ? t.bodyMedium : t.secondaryMedium;
     return Semantics(
       button: true,
       selected: row.active,
       child: FocusRing(
         radius: Radii.tab,
+        onMarine: solid,
         child: Material(
-          color: row.active ? c.marineTint : c.white.withValues(alpha: 0),
+          color: solid
+              ? c.marine
+              : row.active
+              ? c.marineTint
+              : c.white.withValues(alpha: 0),
           borderRadius: BorderRadius.circular(Radii.tab),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: row.key,
             autofocus: autofocus,
-            hoverColor: c.marineTint,
+            hoverColor: solid ? Colors.transparent : c.marineTint,
             focusColor: c.white.withValues(alpha: 0),
             onTap: onTap,
             child: SizedBox(
               height: height,
-              child: Stack(
-                children: [
-                  if (drawer && row.active)
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: Sizes.tabIndicator,
-                      child: ColoredBox(color: c.marine),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.x12),
-                    child: Row(
-                      children: [
-                        row.leading ??
-                            Icon(
-                              row.icon,
-                              size: Sizes.menuIcon,
-                              color: row.active ? c.marine : c.inkSoft,
-                            ),
-                        const SizedBox(width: Space.x12),
-                        Expanded(
-                          child: Text(
-                            row.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.copyWith(color: fg),
+              // Centred in the row (it sat at the top before
+              // story/ui-bars-tint).
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x12),
+                  child: Row(
+                    children: [
+                      row.leading ??
+                          Icon(
+                            row.icon,
+                            size: Sizes.menuIcon,
+                            color: solid
+                                ? c.white
+                                : row.active
+                                ? c.marine
+                                : c.inkSoft,
                           ),
+                      const SizedBox(width: Space.x12),
+                      Expanded(
+                        child: Text(
+                          row.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style.copyWith(color: fg),
                         ),
-                        if (row.badge > 0)
-                          CountBadge(
-                            row.badge,
-                            key: ValueKey('nav.badge.${row.value}'),
-                          ),
-                      ],
-                    ),
+                      ),
+                      if (row.badge > 0)
+                        CountBadge(
+                          row.badge,
+                          key: ValueKey('nav.badge.${row.value}'),
+                        ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
