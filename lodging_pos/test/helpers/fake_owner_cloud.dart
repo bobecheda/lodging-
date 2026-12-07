@@ -245,6 +245,11 @@ class FakeOwnerCloud implements OwnerCloud {
             (v is String
                 ? DateTime.parse(v).compareTo(DateTime.parse('$value')) >= 0
                 : (v as num) >= (value as num)),
+      Lt(:final value) =>
+        v != null &&
+            (v is String
+                ? DateTime.parse(v).compareTo(DateTime.parse('$value')) < 0
+                : (v as num) < (value as num)),
       IsNull() => v == null,
       InList(:final values) => values.contains(v),
     };
@@ -592,6 +597,8 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
       {
         'stay_id': 'st-1',
         'payment_id': 'p-1',
+        'kind': 'check_in',
+        'created_at': at(const Duration(days: 1, hours: 15)),
         'nights': 4,
         'price_per_night': 700,
         'category_name': 'Deluxe',
@@ -601,6 +608,8 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
       {
         'stay_id': 'st-2',
         'payment_id': 'p-2',
+        'kind': 'check_in',
+        'created_at': at(const Duration(hours: 20)),
         'nights': 2,
         'price_per_night': 700,
         'category_name': 'Deluxe',

@@ -133,6 +133,11 @@ jobs:
       - name: No signing key here
         run: test ! -e android/key.properties
 
+      - name: Read Maven Central through Google's mirror
+        # Maven Central often answers the runners with 429 Too Many
+        # Requests; the init script puts the mirror first in every build.
+        run: install -D -m 644 ../.github/gradle/maven-central-mirror.gradle ~/.gradle/init.d/maven-central-mirror.gradle
+
       - name: Build the APK (release, debug-signed)
         run: flutter build apk --release -t lib/main_owner.dart
 

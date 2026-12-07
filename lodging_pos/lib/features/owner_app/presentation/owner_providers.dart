@@ -4,7 +4,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/user_account.dart';
 import '../../../core/clock/clock.dart';
+import '../../reports/domain/monthly_summary.dart';
+import '../../reports/domain/report_month.dart';
+import '../../reports/domain/report_rows.dart';
 import '../data/owner_cash_repository.dart';
+import '../data/owner_reports_repository.dart';
 import '../data/owner_cloud.dart';
 import '../data/owner_more_repository.dart';
 import '../data/owner_prices_repository.dart';
@@ -222,6 +226,89 @@ class OwnerCashData extends _$OwnerCashData {
 
   static OwnerCashSnapshot _offline(OwnerCashSnapshot s) =>
       OwnerCashSnapshot(s.cash, loadedAt: s.loadedAt, offline: true);
+}
+
+@Riverpod(keepAlive: true)
+OwnerReportsRepository ownerReportsRepository(Ref ref) =>
+    OwnerReportsRepository(ref.watch(ownerCloudProvider)!);
+
+/// More → Reports for one month (PR 10), as last loaded, in memory only;
+/// shown on, marked offline, while the phone can't reach the cloud.
+final class OwnerReportSnapshot {
+  const OwnerReportSnapshot({
+    required this.month,
+    required this.months,
+    required this.rows,
+    required this.loadedAt,
+    this.offline = false,
+  });
+
+  final ReportMonth month;
+
+  /// The months to pick from, newest first.
+  final List<ReportMonth> months;
+  final ReportRows rows;
+
+  /// UTC, the server's: the "to date" of the current month.
+  final DateTime loadedAt;
+  final bool offline;
+
+  MonthlySummary get summary => monthlySummary(rows, month, now: loadedAt);
+
+  OwnerReportSnapshot get markedOffline => OwnerReportSnapshot(
+    month: month,
+    months: months,
+    rows: rows,
+    loadedAt: loadedAt,
+    offline: true,
+  );
+}
+
+/// More → Reports: [month]'s rows (null: this month), loaded when shown
+/// and again on a pull.
+@riverpod
+class OwnerReportData extends _$OwnerReportData {
+  @override
+  Future<OwnerReportSnapshot?> build(ReportMonth? month) async {
+    final signedIn = ref.watch(ownerSessionProvider).value;
+    if (signedIn == null) return null;
+    return _load();
+  }
+
+  Future<OwnerReportSnapshot> _load() async {
+    final cloud = ref.read(ownerCloudProvider)!;
+    final repo = ref.read(ownerReportsRepositoryProvider);
+    try {
+      final now = await ref.read(ownerClockProvider).sync(cloud);
+      final shown = month ?? ReportMonth.of(now);
+      return OwnerReportSnapshot(
+        month: shown,
+        months: reportMonths(firstData: await repo.firstPaymentAt(), now: now),
+        rows: await repo.load(shown, now),
+        loadedAt: now,
+      );
+    } on OwnerSignInRefused {
+      ref.read(ownerSessionProvider.notifier).ended();
+      rethrow;
+    }
+  }
+
+  /// Loads again; offline, the last figures stay, marked offline.
+  Future<void> refresh() async {
+    if (ref.read(ownerSessionProvider).value == null) return;
+    try {
+      final next = await _load();
+      if (ref.mounted) state = AsyncData(next);
+    } on OwnerCloudOffline catch (e, stack) {
+      if (!ref.mounted) return;
+      final last = state.value;
+      state = last == null
+          ? AsyncError(e, stack)
+          : AsyncData(last.markedOffline);
+    } on Exception catch (e, stack) {
+      if (ref.mounted && state.value == null) state = AsyncError(e, stack);
+    }
+  }
 }
 
 /// More → Staff.

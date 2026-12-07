@@ -10,8 +10,8 @@ import 'owner_app.dart';
 import 'owner_more_pages.dart';
 import 'owner_providers.dart';
 
-/// More (v2 PR 9c): Cash, the Audit trail, Staff and Change password, one
-/// line each (Reports is hidden until AD-9); who is signed in; Sign out.
+/// More (v2 PR 9c): Reports (PR 10), Cash, the Audit trail, Staff and
+/// Change password, one line each; who is signed in; Sign out.
 class OwnerMoreScreen extends ConsumerWidget {
   const OwnerMoreScreen({super.key});
 
@@ -33,6 +33,13 @@ class OwnerMoreScreen extends ConsumerWidget {
           child: Column(
             children: [
               _MenuRow(
+                keyName: 'reports',
+                icon: LucideIcons.chartColumn,
+                title: 'Reports',
+                onTap: () => context.go(OwnerRoutes.reports),
+              ),
+              line(),
+              _MenuRow(
                 keyName: 'cash',
                 icon: LucideIcons.wallet,
                 title: 'Cash',
@@ -46,7 +53,6 @@ class OwnerMoreScreen extends ConsumerWidget {
                 onTap: () => context.go(OwnerRoutes.audit),
               ),
               line(),
-              // Reports is hidden until AD-9 builds it (v2 PR 3).
               _MenuRow(
                 keyName: 'staff',
                 icon: LucideIcons.users,

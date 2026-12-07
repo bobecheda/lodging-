@@ -12,7 +12,10 @@ import 'package:lodging_pos/features/bed_board/domain/bed_board.dart';
 import 'package:lodging_pos/features/dashboard/data/dashboard_repository.dart';
 import 'package:lodging_pos/features/dashboard/domain/dashboard.dart';
 import 'package:lodging_pos/features/owner_app/data/owner_cash_repository.dart';
+import 'package:lodging_pos/features/owner_app/data/owner_reports_repository.dart';
 import 'package:lodging_pos/features/owner_app/data/owner_today_repository.dart';
+import 'package:lodging_pos/features/reports/domain/monthly_summary.dart';
+import 'package:lodging_pos/features/reports/domain/report_month.dart';
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
 import 'package:lodging_pos/features/shifts/data/cash_reviews_repository.dart';
@@ -21,6 +24,7 @@ import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 import 'package:lodging_pos/features/shifts/domain/cash_page.dart';
 import 'package:lodging_pos/features/shifts/domain/drawer.dart';
 
+import '../../helpers/desk_report_rows.dart';
 import '../../helpers/fake_cloud.dart';
 import '../../helpers/fake_owner_cloud.dart';
 import '../../helpers/fixtures.dart';
@@ -451,5 +455,253 @@ void main() {
       ),
     );
     expect((on.cashTaken, on.mpesa), (600, 0));
+  });
+
+  test('Reports, the Monthly summary: the phone’s equals the desk’s for '
+      'each month, and Money’s and Today’s figures (v2 PR 10a)', () async {
+    final a = room.beds.first.id; // Deluxe 700
+    final b = room.beds.last.id; // Comfort 600
+    DateTime at(int m, int d, [int h = 0, int min = 0]) =>
+        nairobiInstant(2026, m, d, h, min);
+
+    // 20 Nov: the whole room, one payment, 2 nights (to 22 Nov 10:00).
+    env.clock.set(at(11, 20, 19));
+    final [roomA, roomB] = await env.checkInBeds([a, b], by: desk, nights: 2);
+    // 22 Nov 09:00: A extended a night (no overstay); B leaves at 10:30,
+    // within the grace period.
+    env.clock.set(at(11, 22, 9));
+    await env.extend(roomA, by: desk);
+    env.clock.set(at(11, 22, 10, 30));
+    await env.checkOut(roomB, by: desk);
+    // 23 Nov 15:00: A leaves late (paid to 10:00): a late checkout, an
+    // overstay from 11:00 to 15:00.
+    env.clock.set(at(11, 23, 15));
+    await env.checkOut(roomA, by: desk);
+    // 29 Nov: A for a night (to 30 Nov 10:00); out 1 Dec 12:00, late: an
+    // overstay across the month end.
+    env.clock.set(at(11, 29, 19));
+    await clean(a);
+    final a2 = await env.checkIn(a, by: desk);
+    // 30 Nov: B for 3 nights; out 1 Dec 10:30: 2 nights refunded, paid
+    // out on 2 Dec.
+    env.clock.set(at(11, 30, 20));
+    await clean(b);
+    final b2 = await env.checkIn(b, by: desk, nights: 3);
+    env.clock.set(at(12, 1, 10, 30));
+    await env.checkOut(b2, by: desk);
+    env.clock.set(at(12, 1, 12));
+    await env.checkOut(a2, by: desk);
+    final refund = await env.db.select(env.db.refunds).getSingle();
+    await write(
+      'refund.approve',
+      (w) => w.insert(
+        env.db.refundDecisions,
+        RefundDecisionsCompanion.insert(
+          refundId: refund.id,
+          decision: 'approved',
+          decidedBy: owner.id,
+          decidedAt: env.clock.now(),
+        ),
+      ),
+    );
+    env.clock.set(at(12, 2, 12));
+    final shift = await ShiftRepository(
+      env.db,
+      env.audit,
+    ).openShiftOnThisDevice();
+    await env.audit.writeWithAudit(
+      action: 'refund.pay',
+      userId: desk.id,
+      body: (w) => w.update(
+        env.db.refunds,
+        refund.id,
+        RefundsCompanion(
+          method: const Value('cash'),
+          shiftId: Value(shift!.id),
+          paidBy: Value(desk.id),
+          paidAt: Value(env.clock.now()),
+          receiptNumber: const Value('R-000099'),
+        ),
+      ),
+    );
+    // 2 Dec: the 22 Nov extension's payment voided (November's money).
+    final extension = await (env.db.select(
+      env.db.stayCharges,
+    )..where((c) => c.kind.equals('extension'))).getSingle();
+    await voidRow('payment', extension.paymentId);
+    // 3 Dec: A for a night; still in the bed now, overstaying.
+    env.clock.set(at(12, 3, 19));
+    await clean(a);
+    await env.checkIn(a, by: desk);
+    final now = at(12, 5, 9, 30);
+    env.clock.set(now);
+
+    final deskCloud = FakeCloud(serverNow: () => env.clock.now());
+    final engine = SyncEngine(
+      db: env.db,
+      audit: env.audit,
+      cloud: deskCloud,
+      secrets: MemoryDeskSecretStore(),
+      clock: env.clock,
+    );
+    addTearDown(engine.dispose);
+    await engine.start();
+    await engine.connect(
+      owner: owner,
+      installCode: 'ABCD-EFGH-JKLM',
+      ownerEmail: testOwnerEmail,
+      password: testOwner.password,
+    );
+    final phoneCloud = FakeOwnerCloud.fromDesk(
+      deskCloud,
+      serverNow: () => env.clock.now(),
+    );
+    final reports = OwnerReportsRepository(phoneCloud);
+    final deskRows = await deskReportRows(env.db);
+
+    String all(MonthlySummary s) => [
+      s.net,
+      s.netBefore,
+      s.netLine,
+      s.money.received,
+      s.money.refundsPaid,
+      s.money.voided,
+      s.money.takings.cash,
+      s.money.takings.mpesa,
+      s.cashPercent,
+      s.bedNightsLet,
+      s.bedNightsAvailable,
+      s.occupancy,
+      s.occupancyBefore,
+      s.occupancyLine,
+      [
+        for (final c in s.categories)
+          (c.name, c.nights, c.value, c.averagePrice),
+      ],
+      (
+        s.counts.checkIns,
+        s.counts.bedsLet,
+        s.counts.extensions,
+        s.counts.refunds,
+        s.counts.refundsAmount,
+        s.counts.voids,
+        s.counts.voidsAmount,
+        s.counts.overstays,
+      ),
+    ].join(' | ');
+
+    expect(
+      reportMonths(firstData: await reports.firstPaymentAt(), now: now),
+      const [ReportMonth(2026, 12), ReportMonth(2026, 11)],
+    );
+    for (final month in [
+      const ReportMonth(2026, 10),
+      const ReportMonth(2026, 11),
+      const ReportMonth(2026, 12),
+    ]) {
+      final phone = monthlySummary(
+        await reports.load(month, now),
+        month,
+        now: now,
+      );
+      final desk = monthlySummary(deskRows, month, now: now);
+      expect(all(phone), all(desk), reason: '$month');
+    }
+
+    final nov = monthlySummary(
+      await reports.load(const ReportMonth(2026, 11), now),
+      const ReportMonth(2026, 11),
+      now: now,
+    );
+    // The room (one event, two beds), A on the 29th, B on the 30th; A's
+    // extension; A's late checkout and the overstay into December; the
+    // extension's 700, voided in December, counted by its own date.
+    expect(
+      (
+        nov.counts.checkIns,
+        nov.counts.bedsLet,
+        nov.counts.extensions,
+        nov.counts.overstays,
+        nov.counts.voids,
+        nov.counts.voidsAmount,
+      ),
+      (3, 4, 1, 2, 1, 700),
+    );
+    final dec = monthlySummary(
+      await reports.load(ReportMonth.of(now), now),
+      ReportMonth.of(now),
+      now: now,
+    );
+    // A's late checkout on the 1st (2 nights) and the 3rd's check-in in;
+    // B's 1,200 refund out.
+    expect(
+      (
+        dec.counts.checkIns,
+        dec.counts.overstays,
+        dec.counts.refunds,
+        dec.counts.refundsAmount,
+        dec.counts.voids,
+      ),
+      (1, 2, 1, 1200, 0),
+    );
+
+    // The same figures as Money and Today show this month.
+    final today = await OwnerTodayRepository(phoneCloud).load(now);
+    final money = periodMoney(today.moves, MoneyPeriod.month, now);
+    expect(
+      (
+        dec.net,
+        dec.money.received,
+        dec.money.refundsPaid,
+        dec.money.voided,
+        dec.netBefore,
+        dec.money.takings.cash,
+        dec.money.takings.mpesa,
+      ),
+      (
+        money.net,
+        money.received,
+        money.refundsPaid,
+        money.voided,
+        money.before,
+        money.takings.cash,
+        money.takings.mpesa,
+      ),
+    );
+    final beds = BedsNow.fromCounts(
+      boardView(
+        today.rooms,
+        const BoardFilter(),
+        now: now,
+        graceMinutes: today.graceMinutes,
+      ).counts,
+    );
+    final month = thisMonth(
+      moves: today.moves,
+      stays: today.stays,
+      activeBeds: beds.total,
+      now: now,
+    );
+    expect(
+      (dec.net, dec.netBefore, dec.occupancy, dec.occupancyBefore),
+      (
+        month.revenue,
+        month.revenueLastMonth,
+        month.occupancy,
+        month.occupancyLastMonth,
+      ),
+    );
+    final dates = periodDates(MoneyPeriod.month, now);
+    expect(
+      [for (final c in dec.categories) (c.name, c.nights, c.value)],
+      [
+        for (final c in nightsLetByCategory(
+          today.stays,
+          first: dates.first,
+          last: dates.last,
+        ))
+          (c.name, c.nights, c.value),
+      ],
+    );
   });
 }

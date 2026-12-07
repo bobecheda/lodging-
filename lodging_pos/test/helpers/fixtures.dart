@@ -30,6 +30,7 @@ import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 import 'package:lodging_pos/features/shifts/domain/shift.dart';
 import 'package:lodging_pos/features/stays/data/check_in_repository.dart';
 import 'package:lodging_pos/features/stays/data/check_out_repository.dart';
+import 'package:lodging_pos/features/stays/data/extend_repository.dart';
 import 'package:lodging_pos/features/stays/domain/check_out.dart';
 import 'package:lodging_pos/features/stays/domain/check_in.dart';
 import 'package:lodging_pos/features/stays/domain/stay_rules.dart';
@@ -304,16 +305,35 @@ class TestEnv {
     String bedId, {
     required UserAccount by,
     int nights = 1,
+  }) async => (await checkInBeds([bedId], by: by, nights: nights)).single;
+
+  /// [bedIds] let together to one guest, one payment (BR-4: a stay each);
+  /// as [checkIn]. Returns the stay ids, in [bedIds]' order.
+  Future<List<String>> checkInBeds(
+    List<String> bedIds, {
+    required UserAccount by,
+    int nights = 1,
   }) async {
     final shifts = ShiftRepository(db, audit);
     if (await shifts.openShiftOnThisDevice() == null) await openShift(by);
-    final row = await (db.select(db.beds).join([
-      innerJoin(
-        db.bedCategories,
-        db.bedCategories.id.equalsExp(db.beds.categoryId),
-      ),
-    ])..where(db.beds.id.equals(bedId))).getSingle();
-    final category = row.readTable(db.bedCategories);
+    final let = <LetBed>[];
+    for (final bedId in bedIds) {
+      final row = await (db.select(db.beds).join([
+        innerJoin(
+          db.bedCategories,
+          db.bedCategories.id.equalsExp(db.beds.categoryId),
+        ),
+      ])..where(db.beds.id.equals(bedId))).getSingle();
+      final category = row.readTable(db.bedCategories);
+      let.add(
+        LetBed(
+          bedId: bedId,
+          categoryId: category.id,
+          categoryName: category.name,
+          pricePerNight: category.pricePerNight,
+        ),
+      );
+    }
     const phone = '0700000000';
     final result = await checkIns.checkIn(
       by,
@@ -335,18 +355,32 @@ class TestEnv {
           checkInAt: clock.now(),
           nights: nights,
           checkout: const ClockTime(10, 0),
-          beds: [
-            LetBed(
-              bedId: bedId,
-              categoryId: category.id,
-              categoryName: category.name,
-              pricePerNight: category.pricePerNight,
-            ),
-          ],
+          beds: let,
         ),
       ),
     );
-    return result.stayIds.single;
+    return result.stayIds;
+  }
+
+  late final extensions = ExtendRepository(db, audit);
+
+  /// Extends [stayId] by [nights] through the real extension (FD-6), paid
+  /// in cash; [by] needs an open shift.
+  Future<void> extend(
+    String stayId, {
+    required UserAccount by,
+    int nights = 1,
+  }) async {
+    await extensions.extend(
+      by,
+      ExtendRequest(
+        stayId: stayId,
+        nights: nights,
+        shownPaidUntil: (await checkOuts.stay(stayId)).stay.paidUntil,
+        method: PaymentMethod.cash,
+        mpesaCode: null,
+      ),
+    );
   }
 
   late final checkOuts = CheckOutRepository(db, audit);

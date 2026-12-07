@@ -156,6 +156,7 @@ class SupabaseOwnerCloud implements OwnerCloud {
           q = switch (w) {
             Eq(:final column, :final value) => q.eq(column, value),
             Gte(:final column, :final value) => q.gte(column, value),
+            Lt(:final column, :final value) => q.lt(column, value),
             IsNull(:final column) => q.isFilter(column, null),
             InList(:final column, :final values) => q.inFilter(column, values),
           };
