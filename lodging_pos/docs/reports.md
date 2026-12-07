@@ -103,7 +103,7 @@ Test file: `cash_staff_test.dart` ("a shift belongs to the month it was opened",
 - **Busiest and quietest weekday**: the weekday with the most and the fewest bed-nights let **on average** over its days in the month. Ties go to the earlier weekday (Monday first). None when no night was let.
 - **By category**: each category's nights let (Money's `nightsLetByCategory`) over **that category's** active beds × the days. A category with no active beds now (only closed ones) shows its nights and "—". Most nights first, then by name.
 - **Stays**: stays **checked in** during the month (voided stays left out), and their average length in nights (refunded nights left out), "2.5 nights".
-- **Overstays**: the summary's count, their total time inside the month, and the longest with its bed ("3 h · Room 1 · Bed A").
+- **Overstays**: the summary's count, their total time inside the month, and the longest ("3 h", its bed under it).
 - **Beds**: each active bed's nights let in the month (refunded nights out, voided stays out). **Most let**: the top five; **least let**: the bottom five, idle beds first. With ten beds or fewer, the beds are split in two halves so none is shown twice.
 
 Test file: `occupancy_beds_test.dart` ("occupancy by day: Today's rule, one day at a time", "busiest and quietest weekday …", "by category: Money's nights, over that category's beds", "stays checked in during the month …", "overstays: the summary's count …", "beds: the nights each was let, most and least").

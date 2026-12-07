@@ -242,14 +242,15 @@ class _OverstaysCard extends StatelessWidget {
           r.overstays == 0 ? '—' : hoursLine(r.overstayTotal),
           figureKey: 'report.overstays.total',
         ),
-        ReportFigureRow('Longest', switch ((
-          r.longestOverstay,
-          r.longestOverstayBed,
-        )) {
-          (final d?, final bed?) => '${hoursLine(d)} · $bed',
-          (final d?, null) => hoursLine(d),
-          _ => '—',
-        }, figureKey: 'report.overstays.longest'),
+        ReportFigureRow(
+          'Longest',
+          switch (r.longestOverstay) {
+            final d? => hoursLine(d),
+            null => '—',
+          },
+          detail: r.longestOverstayBed,
+          figureKey: 'report.overstays.longest',
+        ),
       ],
     ),
   );

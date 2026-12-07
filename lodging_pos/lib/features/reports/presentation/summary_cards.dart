@@ -41,6 +41,7 @@ class ReportFigureRow extends StatelessWidget {
     this.label,
     this.figure, {
     required this.figureKey,
+    this.detail,
     this.onHero = false,
     super.key,
   });
@@ -48,6 +49,10 @@ class ReportFigureRow extends StatelessWidget {
   final String label;
   final String figure;
   final String figureKey;
+
+  /// Words under the label ("0 approved · 0 rejected · 1 waiting"), so
+  /// the figure stays a short number; keyed `<figureKey>.detail`.
+  final String? detail;
   final bool onHero;
 
   @override
@@ -56,24 +61,48 @@ class ReportFigureRow extends StatelessWidget {
     final t = LodgingType.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.x4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: t.body.copyWith(color: onHero ? c.marineTint : c.inkSoft),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: t.body.copyWith(
+                      color: onHero ? c.marineTint : c.inkSoft,
+                    ),
+                  ),
+                  if (detail case final detail?)
+                    Text(
+                      detail,
+                      key: ValueKey('$figureKey.detail'),
+                      style: t.secondary.copyWith(
+                        color: onHero ? c.marineTint : c.muted,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: Space.x12),
-          Text(
-            figure,
-            key: ValueKey(figureKey),
-            style: onHero
-                ? t.moneySmall.copyWith(color: c.white)
-                : t.moneySmall,
-          ),
-        ],
+            const SizedBox(width: Space.x12),
+            // A long figure ("0 approved · 0 rejected · 1 waiting") wraps,
+            // right-aligned, in at most half the row; a short one keeps
+            // the right edge.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+              child: Text(
+                figure,
+                key: ValueKey(figureKey),
+                textAlign: TextAlign.end,
+                style: onHero
+                    ? t.moneySmall.copyWith(color: c.white)
+                    : t.moneySmall,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

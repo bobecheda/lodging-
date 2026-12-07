@@ -84,7 +84,7 @@ class _PersonRow extends StatelessWidget {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final key = 'report.person.${p.id}';
-    String nights(int n) => '$n';
+    String count(int n) => '$n';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -139,17 +139,18 @@ class _PersonRow extends StatelessWidget {
               children: [
                 ReportFigureRow(
                   'Matched first time',
-                  nights(p.matchedFirstTime),
+                  count(p.matchedFirstTime),
                   figureKey: '$key.firstTime',
                 ),
                 ReportFigureRow(
                   'Matched on recount',
-                  nights(p.matchedOnRecount),
+                  count(p.matchedOnRecount),
                   figureKey: '$key.recount',
                 ),
                 ReportFigureRow(
                   'Needed review',
-                  p.reviewsLine,
+                  count(p.neededReview),
+                  detail: p.neededReview == 0 ? null : p.reviewsLine,
                   figureKey: '$key.reviews',
                 ),
                 ReportFigureRow(
@@ -279,7 +280,8 @@ class _DrawerCard extends StatelessWidget {
           if (d.start case final start?)
             ReportFigureRow(
               'Starting cash',
-              '${formatDayDate(start.at)} · ${formatKes(start.counted)}',
+              formatKes(start.counted),
+              detail: 'Counted ${formatDayDate(start.at)}',
               figureKey: 'report.drawer.start',
             ),
         ],

@@ -199,8 +199,11 @@ void main() {
       expect(text(tester, 'report.person.u-desk.firstTime'), '1');
       expect(text(tester, 'report.person.u-desk.recount'), '0');
       expect(
-        text(tester, 'report.person.u-desk.reviews'),
-        '0 approved · 0 rejected · 1 waiting',
+        (
+          text(tester, 'report.person.u-desk.reviews'),
+          text(tester, 'report.person.u-desk.reviews.detail'),
+        ),
+        ('1', '0 approved · 0 rejected · 1 waiting'),
       );
       expect(text(tester, 'report.person.u-desk.short'), 'KES 300');
       expect(text(tester, 'report.person.u-desk.over'), 'KES 200');
@@ -238,7 +241,8 @@ void main() {
       await reveal(tester, 'report.drawer.start');
       expect(text(tester, 'report.drawer.checks'), '0');
       expect(text(tester, 'report.drawer.collections'), 'None');
-      expect(text(tester, 'report.drawer.start'), 'Thu 22 Oct · KES 500');
+      expect(text(tester, 'report.drawer.start'), 'KES 500');
+      expect(text(tester, 'report.drawer.start.detail'), 'Counted Thu 22 Oct');
     });
   });
 
@@ -312,6 +316,17 @@ void main() {
             'report.stays',
             'report.overstaysCard',
             'report.beds',
+          ]) {
+            await reveal(tester, key);
+            expectNoTinyText(tester, '$label $key');
+          }
+          // A person opened: their long figures wrap, never overflow.
+          await reveal(tester, 'report.person.u-desk', up: true);
+          await tapKey(tester, 'report.person.u-desk');
+          for (final key in [
+            'report.person.u-desk.reviews',
+            'report.person.u-desk.refunds',
+            'report.person.u-desk.shift.s-2.figures',
           ]) {
             await reveal(tester, key);
             expectNoTinyText(tester, '$label $key');
