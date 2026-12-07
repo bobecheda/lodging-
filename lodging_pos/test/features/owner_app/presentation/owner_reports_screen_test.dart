@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lodging_pos/core/clock/clock.dart';
+import 'package:lodging_pos/app/theme/receipt_print_style.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
+import 'package:lodging_pos/features/owner_app/presentation/owner_report_pdf.dart';
 
 import '../../../helpers/fake_owner_cloud.dart';
 import '../../../helpers/fixtures.dart' show tapKey;
@@ -294,6 +299,87 @@ void main() {
     });
   });
 
+  group('Download PDF (10c)', () {
+    late _SharedPdfs shared;
+    late ReceiptFonts fonts;
+
+    Future<void> openWithPdf(WidgetTester tester) async {
+      shared = _SharedPdfs();
+      fonts = (await tester.runAsync(() => ReceiptFonts.load(rootBundle)))!;
+      await pumpOwnerApp(
+        tester,
+        cloud,
+        clock,
+        overrides: [
+          reportPdfOutputProvider.overrideWithValue(shared),
+          reportFontsProvider.overrideWith((ref) async => fonts),
+        ],
+      );
+      await tapKey(tester, 'owner.nav.more');
+      await tapKey(tester, 'owner.more.reports');
+    }
+
+    /// Taps Download PDF and lets the PDF be made (real work, so outside
+    /// the test's fake time).
+    Future<void> download(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('reports.pdf')));
+      await tester.pump();
+      for (var i = 0; i < 50 && shared.done == 0; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('under the month: the month shown as an A4 PDF through the '
+        'share sheet, named for the lodging and the month', (tester) async {
+      await openWithPdf(tester);
+      final button = find.byKey(const ValueKey('reports.pdf'));
+      expect(
+        find.descendant(of: button, matching: find.text('Download PDF')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(button).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byKey(const ValueKey('reports.month'))).dy,
+        ),
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      await download(tester);
+      expect(shared.files, hasLength(1));
+      expect(shared.files.single.name, 'UB40 report October 2026.pdf');
+      expect(ascii.decode(shared.files.single.pdf.sublist(0, 5)), '%PDF-');
+      expect(find.byKey(const ValueKey('reports.pdf.error')), findsNothing);
+    });
+
+    testWidgets('the month picked is the one in the file', (tester) async {
+      addSeptember();
+      await openWithPdf(tester);
+      await tapKey(tester, 'reports.month');
+      await tapKey(tester, 'reports.month.2026-09');
+      await download(tester);
+      expect(shared.files.single.name, 'UB40 report September 2026.pdf');
+    });
+
+    testWidgets('when the share fails: "The PDF couldn’t be made. Try '
+        'again." under the button, which works again', (tester) async {
+      await openWithPdf(tester);
+      shared.fail = true;
+      await download(tester);
+      expect(
+        text(tester, 'reports.pdf.error'),
+        'The PDF couldn’t be made. Try again.',
+      );
+      shared.fail = false;
+      await download(tester);
+      expect(shared.files, hasLength(1));
+      expect(find.byKey(const ValueKey('reports.pdf.error')), findsNothing);
+    });
+  });
+
   group('fits a phone, text ×1 and ×1.5, nothing under 12 px', () {
     for (final size in [smallPhone, phone]) {
       for (final scale in [1.0, 1.5]) {
@@ -340,4 +426,20 @@ void main() {
       }
     }
   });
+}
+
+/// The share sheet, in memory.
+final class _SharedPdfs implements ReportPdfOutput {
+  final files = <({String name, Uint8List pdf})>[];
+  var fail = false;
+
+  /// Shares tried, failed or not.
+  var done = 0;
+
+  @override
+  Future<void> share(Uint8List pdf, {required String fileName}) async {
+    done++;
+    if (fail) throw StateError('share failed');
+    files.add((name: fileName, pdf: pdf));
+  }
 }
