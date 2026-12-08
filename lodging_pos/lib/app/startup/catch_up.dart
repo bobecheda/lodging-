@@ -31,7 +31,7 @@ class CaughtUp extends _$CaughtUp {
 String caughtUpText(CatchUpReport report) {
   final added = report.added.values.fold(0, (a, b) => a + b);
   final updated = report.updated.values.fold(0, (a, b) => a + b);
-  final staff = report.added['users'] ?? 0;
+  final staff = report.withoutPassword;
   return [
     'The records are back from the cloud: $added added, $updated brought '
         'up to date.',

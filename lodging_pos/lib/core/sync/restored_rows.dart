@@ -19,12 +19,17 @@ final class CatchUpReport {
     required this.updated,
     required this.counterBefore,
     required this.counterAfter,
+    this.withoutPassword = 0,
   });
 
   final Map<String, int> added;
   final Map<String, int> updated;
   final int counterBefore;
   final int counterAfter;
+
+  /// People who came back with no password here: disabled, to be given a
+  /// new one.
+  final int withoutPassword;
 
   int get total =>
       [...added.values, ...updated.values].fold(0, (a, b) => a + b);
@@ -34,6 +39,7 @@ final class CatchUpReport {
     'updated': updated,
     'counter_before': counterBefore,
     'counter_after': counterAfter,
+    'without_password': withoutPassword,
   };
 }
 
@@ -184,6 +190,7 @@ class RestoredRows {
     final updated = <String, int>{};
     void count(Map<String, int> m, String t) => m[t] = (m[t] ?? 0) + 1;
     final paidLater = <Map<String, Object?>>[];
+    var withoutPassword = 0;
     final decisions = {
       for (final d in rows['price_decisions'] ?? const [])
         d['request_id']! as String: d,
@@ -240,6 +247,7 @@ class RestoredRows {
                   }),
                 );
           case 'users':
+            withoutPassword++;
             await _db
                 .into(info)
                 .insert(
@@ -286,6 +294,7 @@ class RestoredRows {
       updated: updated,
       counterBefore: before,
       counterAfter: after,
+      withoutPassword: withoutPassword,
     );
   });
 
