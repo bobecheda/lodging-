@@ -220,8 +220,8 @@ final class PendingRestore {
 }
 
 /// The operations after which the mark moves (story/desk-db-guards-2):
-/// every receipt number issued, every shift opened or closed and every
-/// drawer count.
+/// every receipt number issued, every shift opened or closed, every drawer
+/// count and every catch-up with the cloud (story/desk-db-guards-3).
 const markActions = {
   'payment.create',
   'refund.pay',
@@ -230,6 +230,7 @@ const markActions = {
   'drawer.start',
   'drawer.check',
   'drawer.collect',
+  'desk.restore_caught_up',
 };
 
 /// Whether an operation that recorded [actions] moves the mark.

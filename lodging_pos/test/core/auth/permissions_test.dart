@@ -71,6 +71,9 @@ void main() {
       // Desk DB guards 2 (28 Nov 2026): only the owner sees why the desk's
       // data is older than the cloud.
       Permission.viewBehindEvidence,
+      // Desk DB guards 3 (8 Dec 2026): only the owner, with the
+      // technician's code, brings the records back from the cloud.
+      Permission.catchUpWithCloud,
     };
     const ownerAndSupervisor = {
       Permission.viewAllReports,

@@ -229,6 +229,39 @@ class SupabaseCloud implements Cloud {
   });
 
   @override
+  Future<void> openCatchUp(String code) async {
+    final answer = await _asDesk(
+      (c) async =>
+          (await c.rpc('desk_catch_up', params: {'p_code': code}) as Map)
+              .cast<String, Object?>(),
+    );
+    if (answer['ok'] == true) return;
+    throw CatchUpCodeRefused(
+      CatchUpCodeProblem.values.byName(answer['problem']! as String),
+      triesLeft: (answer['tries_left'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> ownRows(
+    String table, {
+    String? after,
+    required int limit,
+  }) => _asDesk(
+    (c) async => [
+      for (final r in await c.rpc(
+        'desk_own_rows',
+        params: {'p_table': table, 'p_after': after, 'p_limit': limit},
+      ) as List)
+        (r as Map).cast<String, Object?>(),
+    ],
+  );
+
+  @override
+  Future<void> finishCatchUp() =>
+      _asDesk((c) async => c.rpc('desk_finish_catch_up'));
+
+  @override
   Future<void> signInOwner(String email, String password) => _guard(
     () => _owner.auth.signInWithPassword(email: email, password: password),
   );

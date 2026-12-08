@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../audit/audit_writer.dart';
 import '../auth/owner_password.dart';
+import '../auth/permissions.dart';
 import '../auth/user_account.dart';
 import '../clock/clock.dart';
 import '../database/database.dart';
@@ -14,6 +15,7 @@ import 'cloud_writes.dart';
 import 'desk_behind.dart';
 import 'desk_secret_store.dart';
 import 'pulled_rows.dart';
+import 'restored_rows.dart';
 import 'sync_store.dart';
 
 enum SyncPhase {
@@ -342,6 +344,85 @@ class SyncEngine implements CloudWrites, OwnerPasswordCloud {
 
   /// The words the pill, the heartbeat and the owner's side show.
   static const behindProblem = 'This desk’s data is behind the cloud';
+
+  // ── Catching up (story/desk-db-guards-3) ───────────────────────────────
+
+  /// Rows asked for at a time while catching up.
+  static const catchUpPage = 500;
+
+  /// Brings this desk's records back from the cloud, once the cloud proved
+  /// the file behind: [by] must be the owner, [password] their cloud
+  /// password (the cloud checks it) and [code] the technician's one-time
+  /// code. Every row comes down first; then, in one transaction, what is
+  /// missing here is added and what the cloud has newer is brought up to
+  /// date ([RestoredRows]), the receipt counter moves above the cloud's,
+  /// and it is audited (`desk.restore_caught_up`, which raises the marks).
+  /// Then sync carries on.
+  ///
+  /// Throws, with nothing written: [NotPermitted], [CatchUpNotNeeded],
+  /// [CloudOffline], [CloudSignInRefused] (the password),
+  /// [CatchUpCodeRefused] or [CatchUpClash] (work not sent from here
+  /// clashes with the cloud).
+  Future<CatchUpReport> catchUp({
+    required UserAccount by,
+    required String password,
+    required String code,
+  }) async {
+    requirePermission(by, Permission.catchUpWithCloud);
+    if (_behind == null || !_connected) throw const CatchUpNotNeeded();
+    final email = await _store.get(SyncStore.ownerEmail);
+    if (email == null) throw const CatchUpNotNeeded();
+    if (!await _ensureDesk()) {
+      throw const CloudOffline('the desk couldn’t sign in to the cloud');
+    }
+    final CatchUpReport report;
+    await _cloud.signInOwner(email, password);
+    try {
+      await _cloud.openCatchUp(code);
+      final rows = <String, List<Map<String, Object?>>>{};
+      for (final table in RestoredRows.tables) {
+        final key = table == 'settings' ? 'key' : 'id';
+        final all = rows[table] = [];
+        String? after;
+        while (true) {
+          final page = await _cloud.ownRows(
+            table,
+            after: after,
+            limit: catchUpPage,
+          );
+          all.addAll(page);
+          if (page.length < catchUpPage) break;
+          after = page.last[key]! as String;
+        }
+      }
+      report = await RestoredRows(_db).apply(rows);
+      await _audit.recordEvent(
+        action: 'desk.restore_caught_up',
+        userId: by.id,
+        entity: 'sync',
+        entityId: _deviceId,
+        details: report.toJson(),
+      );
+      await _store.set(SyncStore.behindKey, null);
+      await _store.set(SyncStore.problem, null);
+      try {
+        await _cloud.finishCatchUp();
+      } on Exception {
+        // It closes by itself.
+      }
+    } finally {
+      try {
+        await _cloud.signOutOwner();
+      } on Exception {
+        // Signed out here either way.
+      }
+    }
+    _behind = null;
+    _checkedThisSession = false;
+    _startTimers();
+    _emitPhase(SyncPhase.online);
+    return report;
+  }
 
   /// Signs the desk in from its stored key if it isn't yet. False (and the
   /// status says why) when it can't.
