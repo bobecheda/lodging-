@@ -239,6 +239,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('someone with no shift who made a void is listed: "No '
+        'shifts" in the shift figures, their voids as usual', (tester) async {
+      cloud.table('voids').add({
+        'id': 'v-owner',
+        'target_type': 'payment',
+        'target_id': 'p-elsewhere', // only who and when matter here
+        'reason': 'Wrong amount',
+        'voided_by': 'u-owner',
+        'voided_at': nairobiInstant(2026, 10, 23, 12).toIso8601String(),
+      });
+      await openReports(tester);
+      await reveal(tester, 'report.person.u-owner');
+      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+      // No problems: after the people who have some.
+      expect(
+        top('report.person.u-desk'),
+        lessThan(top('report.person.u-owner')),
+      );
+      expect(text(tester, 'report.person.u-owner.summary'), 'No shifts');
+      expect(find.text('Amina Owner'), findsOneWidget);
+      await tapKey(tester, 'report.person.u-owner');
+      await reveal(tester, 'report.person.u-owner.noShifts');
+      for (final figure in [
+        'firstTime',
+        'recount',
+        'reviews',
+        'short',
+        'over',
+      ]) {
+        expect(
+          text(tester, 'report.person.u-owner.$figure'),
+          'No shifts',
+          reason: figure,
+        );
+      }
+      expect(text(tester, 'report.person.u-owner.voids'), '1');
+      expect(text(tester, 'report.person.u-owner.refunds'), '0');
+    });
+
     testWidgets('the drawer: checks, collections, the starting cash', (
       tester,
     ) async {

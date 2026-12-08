@@ -20,6 +20,16 @@ import '../../../helpers/fixtures.dart';
 String text(WidgetTester tester, String key) =>
     tester.widget<Text>(find.byKey(ValueKey(key))).data!;
 
+/// The number in a count badge.
+String countIn(WidgetTester tester, String key) => tester
+    .widget<Text>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(Text),
+      ),
+    )
+    .data!;
+
 /// A reviews repository whose decision the cloud refuses (decided on the
 /// phone first).
 class _RefusingReviews extends CashReviewsRepository {
@@ -171,7 +181,7 @@ void main() {
     testWidgets('To review: oldest first, Approve on the item; one the '
         'supervisor is named in says why not', (tester) async {
       await openCash(tester);
-      expect(text(tester, 'cash.toReview.count'), '2');
+      expect(countIn(tester, 'cash.toReview.count'), '2');
       final cards = find.byWidgetPredicate(
         (w) =>
             w.key is ValueKey<String> &&
@@ -201,7 +211,7 @@ void main() {
         find.byKey(ValueKey('review.card.shift:$maryShift')),
         findsNothing,
       );
-      expect(text(tester, 'cash.toReview.count'), '1');
+      expect(countIn(tester, 'cash.toReview.count'), '1');
       expect(
         text(tester, 'cash.row.close.$maryShift.decision'),
         'Approved by Grace',

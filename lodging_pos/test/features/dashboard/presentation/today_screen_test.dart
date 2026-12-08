@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lodging_pos/app/widgets/title_count.dart';
 import 'package:lodging_pos/app/gate.dart';
 import 'package:lodging_pos/app/shell/desk_shell.dart';
 import 'package:lodging_pos/core/auth/user_account.dart';
@@ -128,6 +129,11 @@ void main() {
         matching: find.text('1'),
       ),
       findsOneWidget,
+    );
+    // In butter, as Cash's To review (not red: waiting is not an error).
+    expect(
+      tester.widget(find.byKey(const ValueKey('today.attention.count'))),
+      isA<TitleCount>(),
     );
     expect(find.text('Refund to approve'), findsOneWidget);
     expect(find.text('Test Guest · Room 5 A · 2 nights'), findsOneWidget);

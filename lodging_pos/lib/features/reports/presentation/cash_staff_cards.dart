@@ -84,7 +84,11 @@ class _PersonRow extends StatelessWidget {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final key = 'report.person.${p.id}';
-    String count(int n) => '$n';
+    // Someone who only voided or asked for refunds: "No shifts" in the
+    // shift figures.
+    final none = p.shifts.isEmpty;
+    String count(int n) => none ? StaffPerson.noShifts : '$n';
+    String kes(int n) => none ? StaffPerson.noShifts : formatKes(n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -150,17 +154,17 @@ class _PersonRow extends StatelessWidget {
                 ReportFigureRow(
                   'Needed review',
                   count(p.neededReview),
-                  detail: p.neededReview == 0 ? null : p.reviewsLine,
+                  detail: none || p.neededReview == 0 ? null : p.reviewsLine,
                   figureKey: '$key.reviews',
                 ),
                 ReportFigureRow(
                   'Total short',
-                  formatKes(p.short),
+                  kes(p.short),
                   figureKey: '$key.short',
                 ),
                 ReportFigureRow(
                   'Total over',
-                  formatKes(p.over),
+                  kes(p.over),
                   figureKey: '$key.over',
                 ),
                 ReportFigureRow(
@@ -181,6 +185,12 @@ class _PersonRow extends StatelessWidget {
                   'Shifts',
                   style: t.secondaryMedium.copyWith(color: c.inkSoft),
                 ),
+                if (none)
+                  Text(
+                    StaffPerson.noShifts,
+                    key: ValueKey('$key.noShifts'),
+                    style: t.body.copyWith(color: c.inkSoft),
+                  ),
                 for (final s in p.shifts) _ShiftLine(s, keyName: '$key.shift'),
               ],
             ),

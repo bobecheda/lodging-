@@ -124,4 +124,5 @@ Future<StaffRows> deskStaffRows(
     for (final r in await db.select(db.refunds).get())
       (by: r.requestedBy, at: r.requestedAt, amount: r.amount),
   ],
+  names: {for (final u in await db.select(db.users).get()) u.id: u.fullName},
 );

@@ -12,6 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/buttons.dart';
+import '../../../app/widgets/title_count.dart';
 import '../../../app/widgets/filter_pill.dart';
 import '../../../app/widgets/labeled_field.dart';
 import '../../../app/widgets/notes.dart';
@@ -45,7 +46,6 @@ class ToReviewSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     return Column(
       key: const ValueKey('cash.toReview'),
@@ -58,20 +58,9 @@ class ToReviewSection extends StatelessWidget {
               child: Text('To review', style: t.sectionTitle),
             ),
             const SizedBox(width: Space.x8),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.x8,
-                vertical: 2,
-              ),
-              decoration: BoxDecoration(
-                color: c.butter,
-                borderRadius: BorderRadius.circular(Radii.pill),
-              ),
-              child: Text(
-                '${reviews.length}',
-                key: const ValueKey('cash.toReview.count'),
-                style: t.meta.copyWith(color: c.butterText),
-              ),
+            TitleCount(
+              reviews.length,
+              key: const ValueKey('cash.toReview.count'),
             ),
           ],
         ),
