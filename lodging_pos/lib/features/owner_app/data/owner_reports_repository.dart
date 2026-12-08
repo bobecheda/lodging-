@@ -219,7 +219,8 @@ class OwnerReportsRepository {
 
   /// Cash & staff's rows for [month] at [now]: Cash's chain and decisions
   /// (as [owner] sees them), and the month's voids and refund requests
-  /// (who and when; refunds' amounts, never their payout phone).
+  /// (who and when; refunds' amounts, never their payout phone), and
+  /// everyone's name for those who opened no shift.
   Future<StaffRows> staff(
     UserAccount owner,
     ReportMonth month,
@@ -228,9 +229,13 @@ class OwnerReportsRepository {
     final page = (await _cash.load(owner, now)).page;
     final from = month.start.toIso8601String();
     final to = month.end.toIso8601String();
+    final users = await loadUsers(_cloud);
     return StaffRows(
       chain: page.chain,
       decisions: page.decisions,
+      names: {
+        for (final MapEntry(:key, :value) in users.entries) key: value.name,
+      },
       voids: [
         for (final v in await _cloud.rows(
           'voids',

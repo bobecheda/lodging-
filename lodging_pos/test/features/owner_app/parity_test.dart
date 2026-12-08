@@ -604,8 +604,12 @@ void main() {
     );
     expect(staffAll(phone), staffAll(deskStaff));
 
-    final person = phone.people.single;
-    expect(person.id, desk.id);
+    // The receptionist who worked the shifts, then the owner, who has no
+    // shift but made a void this month: "No shifts", listed all the same.
+    expect([for (final p in phone.people) p.id], [desk.id, owner.id]);
+    expect(phone.people.last.summaryLine, 'No shifts · 1 void');
+    expect(phone.people.last.voids, 1);
+    final person = phone.people.first;
     expect(
       (
         person.shifts.length,

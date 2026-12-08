@@ -61,6 +61,7 @@ void main() {
       },
       voids: voids,
       refundRequests: refunds,
+      names: _names,
     ),
     month,
     now: now,
@@ -160,7 +161,7 @@ void main() {
       voids: [
         (by: 'u-john', at: at(12, 3, 9)),
         (by: 'u-john', at: at(11, 30, 9)), // November's
-        (by: 'u-owner', at: at(12, 3, 9)), // no shift: not listed
+        (by: 'u-john', at: at(11, 30, 10)), // November's, again
       ],
       refunds: [
         (by: 'u-amina', at: at(12, 4, 8), amount: 1400),
@@ -176,6 +177,88 @@ void main() {
       expect(who('u-amina').voids, 0);
       expect(who('u-amina').refundsRequested, 2);
       expect(who('u-amina').refundsRequestedAmount, 2100);
+    });
+  });
+
+  group('people with no shift in the month who voided something or asked '
+      'for a refund are listed too', () {
+    final r = report(
+      [closed('s-1', 'u-amina', open: at(12, 1, 6))],
+      voids: [
+        (by: 'u-owner', at: at(12, 3, 9)), // void only
+        (by: 'u-owner', at: at(12, 8, 9)),
+        (by: 'u-mary', at: at(12, 5, 9)), // both
+        (by: 'u-peter', at: at(11, 30, 9)), // November's: not listed
+      ],
+      refunds: [
+        (by: 'u-grace', at: at(12, 4, 8), amount: 1400), // refund only
+        (by: 'u-mary', at: at(12, 6, 8), amount: 700),
+      ],
+    );
+    StaffPerson who(String id) => r.people.firstWhere((p) => p.id == id);
+
+    test('void only: their voids, no shifts', () {
+      final owner = who('u-owner');
+      expect(owner.name, 'Owner Wanjiru');
+      expect(owner.shifts, isEmpty);
+      expect(owner.voids, 2);
+      expect(owner.refundsRequested, 0);
+      expect(owner.summaryLine, 'No shifts · 2 voids');
+      expect(owner.flagged, isTrue, reason: 'voids with no shift: red text');
+    });
+
+    test('refund only: their requests, no shifts', () {
+      final grace = who('u-grace');
+      expect(grace.shifts, isEmpty);
+      expect(grace.voids, 0);
+      expect((grace.refundsRequested, grace.refundsRequestedAmount), (1, 1400));
+      expect(grace.summaryLine, 'No shifts · 1 refund requested');
+      expect(grace.flagged, isFalse);
+    });
+
+    test('both: voids and requests', () {
+      final mary = who('u-mary');
+      expect(mary.shifts, isEmpty);
+      expect(mary.voids, 1);
+      expect((mary.refundsRequested, mary.refundsRequestedAmount), (1, 700));
+      expect(mary.summaryLine, 'No shifts · 1 void · 1 refund requested');
+      expect(mary.flagged, isTrue);
+    });
+
+    test('nothing in the month: not listed', () {
+      expect(r.people.map((p) => p.id), isNot(contains('u-peter')));
+    });
+
+    test('sorted by the same rule: most problems first, then the short '
+        'and over, then the name', () {
+      final sorted = report(
+        [
+          closed('s-1', 'u-amina', open: at(12, 1, 6)),
+          closed('s-2', 'u-john', open: at(12, 2, 6), counted: 900),
+          closed('s-3', 'u-peter', open: at(12, 3, 6), first: 9),
+        ],
+        voids: [
+          (by: 'u-owner', at: at(12, 3, 9)),
+          (by: 'u-grace', at: at(12, 3, 9)),
+        ],
+      );
+      expect(
+        [for (final p in sorted.people) p.id],
+        ['u-peter', 'u-john', 'u-amina', 'u-grace', 'u-owner'],
+      );
+    });
+
+    test('a person the names don’t know is "Unknown user"', () {
+      final r = cashAndStaff(
+        StaffRows(
+          chain: const [],
+          decisions: const {},
+          voids: [(by: 'u-gone', at: at(12, 3, 9))],
+        ),
+        dec,
+        now: now,
+      );
+      expect(r.people.single.name, 'Unknown user');
     });
   });
 
@@ -271,4 +354,5 @@ const _names = {
   'u-grace': 'Grace Mwangi',
   'u-mary': 'Mary Njeri',
   'u-peter': 'Peter Ouma',
+  'u-owner': 'Owner Wanjiru',
 };

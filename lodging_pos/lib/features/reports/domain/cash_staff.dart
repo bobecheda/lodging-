@@ -24,6 +24,7 @@ final class StaffRows {
     required this.decisions,
     this.voids = const [],
     this.refundRequests = const [],
+    this.names = const {},
   });
 
   /// The drawer chain, as Cash builds it.
@@ -33,6 +34,9 @@ final class StaffRows {
   final Map<String, ReviewInfo> decisions;
   final List<StaffVoid> voids;
   final List<StaffRefundRequest> refundRequests;
+
+  /// Full names by user id, for the people with no shift in the month.
+  final Map<String, String> names;
 }
 
 /// How a shift ended.
@@ -93,7 +97,8 @@ final class StaffShift {
   }
 }
 
-/// One person who worked a shift in the month.
+/// One person in the month: they opened a shift, made a void or asked for
+/// a refund.
 final class StaffPerson {
   const StaffPerson({
     required this.id,
@@ -135,17 +140,33 @@ final class StaffPerson {
   /// What sorts them: closes that needed review, plus matched on recount.
   int get problems => neededReview + matchedOnRecount;
 
-  /// "6 shifts · 3 needed review · short KES 400 · over KES 200".
-  String get summaryLine => [
-    '${shifts.length} ${shifts.length == 1 ? 'shift' : 'shifts'}',
-    if (neededReview > 0) '$neededReview needed review',
-    if (short > 0) 'short ${formatKes(short)}',
-    if (over > 0) 'over ${formatKes(over)}',
-  ].join(' · ');
+  /// Their line shows in red text: a problem, or voids with no shift.
+  bool get flagged => problems > 0 || (shifts.isEmpty && voids > 0);
+
+  /// "6 shifts · 3 needed review · short KES 400 · over KES 200"; for
+  /// someone with no shift, what they did: "No shifts · 1 void · 2 refunds
+  /// requested".
+  String get summaryLine => shifts.isEmpty
+      ? [
+          noShifts,
+          if (voids > 0) '$voids ${voids == 1 ? 'void' : 'voids'}',
+          if (refundsRequested > 0)
+            '$refundsRequested ${refundsRequested == 1 ? 'refund' : 'refunds'} '
+                'requested',
+        ].join(' · ')
+      : [
+          '${shifts.length} ${shifts.length == 1 ? 'shift' : 'shifts'}',
+          if (neededReview > 0) '$neededReview needed review',
+          if (short > 0) 'short ${formatKes(short)}',
+          if (over > 0) 'over ${formatKes(over)}',
+        ].join(' · ');
 
   /// "1 approved · 1 rejected · 1 waiting".
   String get reviewsLine =>
       '$approved approved · $rejected rejected · $waiting waiting';
+
+  /// What a person with no shift shows instead of their shift figures.
+  static const noShifts = 'No shifts';
 
   static int _neg(int? gap) => gap != null && gap < 0 ? -gap : 0;
   static int _pos(int? gap) => gap != null && gap > 0 ? gap : 0;
@@ -185,7 +206,8 @@ final class CashStaffReport {
 }
 
 /// Cash & staff for [month] at [now]: the people who opened a shift in
-/// it (a shift belongs to the month it was opened), and the drawer's
+/// it (a shift belongs to the month it was opened), or made a void or
+/// asked for a refund in it (with no shift: "No shifts"), and the drawer's
 /// checks, collections and starting cash counted in it.
 CashStaffReport cashAndStaff(
   StaffRows rows,
@@ -216,12 +238,20 @@ CashStaffReport cashAndStaff(
     String Function(T) by,
   ) => items.where((i) => by(i) == who && inMonth(at(i))).length;
 
+  final everyone = {
+    ...shifts.keys,
+    for (final v in rows.voids)
+      if (inMonth(v.at)) v.by,
+    for (final r in rows.refundRequests)
+      if (inMonth(r.at)) r.by,
+  };
   final people = [
-    for (final who in shifts.keys)
+    for (final who in everyone)
       StaffPerson(
         id: who,
-        name: names[who]!,
-        shifts: shifts[who]!..sort((a, b) => a.openedAt.compareTo(b.openedAt)),
+        name: names[who] ?? rows.names[who] ?? 'Unknown user',
+        shifts: (shifts[who] ?? [])
+          ..sort((a, b) => a.openedAt.compareTo(b.openedAt)),
         voids: countIn(rows.voids, who, (v) => v.at, (v) => v.by),
         refundsRequested: countIn(
           rows.refundRequests,

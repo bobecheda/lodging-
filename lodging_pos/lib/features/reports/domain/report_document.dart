@@ -285,16 +285,7 @@ List<ReportCard> _cashStaff(CashStaffReport r) {
       if (r.people.isEmpty) const ReportNote('No shifts this month.'),
       for (final p in r.people) ...[
         ReportLine(p.name, '', detail: p.summaryLine, strong: true),
-        ReportLine('Matched first time', '${p.matchedFirstTime}', indent: true),
-        ReportLine('Matched on recount', '${p.matchedOnRecount}', indent: true),
-        ReportLine(
-          'Needed review',
-          '${p.neededReview}',
-          detail: p.neededReview == 0 ? null : p.reviewsLine,
-          indent: true,
-        ),
-        ReportLine('Total short', formatKes(p.short), indent: true),
-        ReportLine('Total over', formatKes(p.over), indent: true),
+        ..._shiftFigures(p),
         ReportLine('Voids made', '${p.voids}', indent: true),
         ReportLine(
           'Refunds requested',
@@ -304,6 +295,8 @@ List<ReportCard> _cashStaff(CashStaffReport r) {
                     '${formatKes(p.refundsRequestedAmount)}',
           indent: true,
         ),
+        if (p.shifts.isEmpty)
+          const ReportLine(StaffPerson.noShifts, '', indent: true),
         for (final s in p.shifts)
           ReportLine(
             formatDayDateTime(s.openedAt),
@@ -388,3 +381,20 @@ List<ReportCard> _occupancy(OccupancyBedsReport r) => [
     ],
   ]),
 ];
+
+/// A person's shift figures; none for someone who only voided or asked
+/// for refunds (a "No shifts" line follows their voids and requests).
+List<ReportLine> _shiftFigures(StaffPerson p) => p.shifts.isEmpty
+    ? const []
+    : [
+        ReportLine('Matched first time', '${p.matchedFirstTime}', indent: true),
+        ReportLine('Matched on recount', '${p.matchedOnRecount}', indent: true),
+        ReportLine(
+          'Needed review',
+          '${p.neededReview}',
+          detail: p.neededReview == 0 ? null : p.reviewsLine,
+          indent: true,
+        ),
+        ReportLine('Total short', formatKes(p.short), indent: true),
+        ReportLine('Total over', formatKes(p.over), indent: true),
+      ];

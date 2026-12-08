@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
+import '../../../app/widgets/title_count.dart';
 import '../../../core/money/kes.dart';
 import '../../shifts/domain/cash_review.dart';
 import '../../shifts/domain/drawer.dart';
@@ -232,7 +233,7 @@ class SegmentBar extends StatelessWidget {
 }
 
 /// Needs you: the [rows] given (oldest first in each kind), at most
-/// [shown], with their count as a red badge.
+/// [shown], with their count in butter (as Cash's To review).
 class AttentionCard extends StatelessWidget {
   const AttentionCard({required this.rows, this.shown = 4, super.key});
 
@@ -248,20 +249,9 @@ class AttentionCard extends StatelessWidget {
       title: 'Needs you',
       badge: rows.isEmpty
           ? null
-          : Container(
+          : TitleCount(
+              rows.length,
               key: const ValueKey('today.attention.count'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.x8,
-                vertical: 1,
-              ),
-              decoration: BoxDecoration(
-                color: c.red,
-                borderRadius: BorderRadius.circular(Radii.pill),
-              ),
-              child: Text(
-                '${rows.length}',
-                style: t.meta.copyWith(color: c.white),
-              ),
             ),
       child: rows.isEmpty
           ? Text(

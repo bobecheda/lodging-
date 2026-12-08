@@ -65,7 +65,7 @@ decide a build question:
 
 **Never used:**
 - cream on surfaces;
-- red for count badges;
+- red for count badges (the tabs' `CountBadge`, and beside a title one widget, `TitleCount` in `app/widgets/title_count.dart`: butter with butterText, for Cash's To review and Today's Needs you, phone and desk; Needs you was red until 8 Dec 2026);
 - gradients;
 - shadows on cards (menus may have a soft shadow, alpha ≤ 0.08).
 
