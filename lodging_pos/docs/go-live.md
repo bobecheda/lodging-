@@ -231,7 +231,7 @@ Use a test guest you will then check out; all money in this test is small and re
 
 The desk works fully offline and keeps every record itself; the cloud is a copy plus the owner's decisions (which the desk also keeps). So the lodging can always open, whatever the cloud does.
 
-**If the desk refuses** (any refusal screen, or the red "This PC's data is older than the cloud" banner): use the paper receipt book, call the technician, entries are typed in after recovery.
+**If the desk refuses** (any refusal screen, or the red "This PC's data is older than the cloud" banner): use the paper receipt book, call the technician, entries are typed in after recovery. For "older than the cloud", the technician reads the owner's copied details, then makes a one-time code in the SQL editor (`select app_private.new_catch_up_code();`) and reads it to the owner, who brings the records back on the same screen (docs/sync.md, "Catching up"). **A dead disk:** docs/backup-restore.md, "A dead disk".
 
 **Sync fails** (the pill shows "Sync problem · details", "Offline", or connecting is refused):
 
