@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/theme.dart';
-import '../../../core/clock/nairobi.dart';
 import '../../dashboard/presentation/today_cards.dart';
 import '../domain/occupancy_beds.dart';
+import '../domain/report_document.dart';
 import 'summary_cards.dart';
 
 /// Occupancy & beds (PR 10b, brief "Owner reports (PR 10)"): a bar a day
@@ -36,43 +36,15 @@ class OccupancyCards extends StatelessWidget {
   }
 }
 
-String _nights(int n) => '$n ${n == 1 ? 'night' : 'nights'}';
-
 /// `2026-10-24`, for keys.
 String _code(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 
-/// The bar's date as the desk writes dates ("Fri 23 Oct"); [date] is a
-/// Nairobi date at UTC midnight, so noon keeps it on that day.
-String _day(DateTime date) =>
-    formatDayDate(nairobiInstant(date.year, date.month, date.day, 12));
-
 class _DaysCard extends StatelessWidget {
   const _DaysCard(this.r);
 
   final OccupancyBedsReport r;
-
-  /// "Occupancy by day, 1 Oct to 24 Oct: highest 100% on Fri 23 Oct,
-  /// lowest 0% on Thu 1 Oct; today 50%."
-  String get _words {
-    final days = [
-      for (final d in r.days)
-        if (d.percent != null) d,
-    ];
-    if (days.isEmpty) return 'Occupancy by day: no beds to let.';
-    var high = days.first;
-    var low = days.first;
-    for (final d in days) {
-      if (d.percent! > high.percent!) high = d;
-      if (d.percent! < low.percent!) low = d;
-    }
-    final today = days.where((d) => d.isToday).firstOrNull;
-    return 'Occupancy by day, ${_day(r.days.first.date)} to '
-        '${_day(r.days.last.date)}: highest ${high.percent}% on '
-        '${_day(high.date)}, lowest ${low.percent}% on ${_day(low.date)}'
-        '${today == null ? '' : '; today ${today.percent}%'}.';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +58,7 @@ class _DaysCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            label: _words,
+            label: occupancyWords(r),
             excludeSemantics: true,
             child: SizedBox(
               height: chartHeight,
@@ -125,10 +97,10 @@ class _DaysCard extends StatelessWidget {
           ExcludeSemantics(
             child: Row(
               children: [
-                Text(_day(r.days.first.date), style: t.meta),
+                Text(reportDay(r.days.first.date), style: t.meta),
                 const Spacer(),
                 Text(
-                  r.days.last.isToday ? 'Today' : _day(r.days.last.date),
+                  r.days.last.isToday ? 'Today' : reportDay(r.days.last.date),
                   style: t.meta,
                 ),
               ],
@@ -136,12 +108,7 @@ class _DaysCard extends StatelessWidget {
           ),
           const SizedBox(height: Space.x10),
           Text(
-            switch ((r.busiest, r.quietest)) {
-              (final busy?, final quiet?) =>
-                'Busiest: ${weekdayName(busy)} · quietest: '
-                    '${weekdayName(quiet)}',
-              _ => 'No nights let this month.',
-            },
+            weekdaysLine(r),
             key: const ValueKey('report.weekdays'),
             style: t.body.copyWith(color: c.inkSoft),
           ),
@@ -176,7 +143,7 @@ class _CategoriesCard extends StatelessWidget {
                 children: [
                   Expanded(child: Text(cat.name, style: t.bodyMedium)),
                   Text(
-                    _nights(cat.nights),
+                    nightsLabel(cat.nights),
                     style: t.body.copyWith(color: c.inkSoft),
                   ),
                   const SizedBox(width: Space.x12),
@@ -284,7 +251,7 @@ class _BedsCard extends StatelessWidget {
           Expanded(child: Text(b.bed.name, style: t.body)),
           const SizedBox(width: Space.x12),
           Text(
-            _nights(b.nights),
+            nightsLabel(b.nights),
             style: t.body.copyWith(
               color: b.nights == 0 ? c.redText : c.inkSoft,
             ),

@@ -4,7 +4,7 @@ More → Reports on the owner's phone (v2 PR 10; the screens are the brief's "Ow
 
 - **10a** (built): the month picker and the **Monthly summary**.
 - **10b** (built): **Cash & staff** and **Occupancy & beds**, under the summary on the same page (three section titles, one scroll).
-- **10c** (next): the PDF.
+- **10c** (built): **Download PDF**: the month shown, as an A4 PDF through the share sheet.
 - The desk's Reports link: after go-live. Until then the desk only builds the same rows for the parity test (`test/helpers/desk_report_rows.dart`).
 
 ## Where the figures come from
@@ -123,6 +123,21 @@ Net (the hero) = payments received − refunds paid, neither voided (`moneyIn`, 
 By category: nights let at each stay's locked price, the value, and the average a night (value ÷ nights, rounded), as Money's By category.
 
 Test groups: "money: the same rule as Money (moneyIn)", "by category: nights let, value, average a night".
+
+## The PDF (10c)
+
+**Download PDF** (under the month picker) makes the month on screen into an A4 PDF and offers it through the phone's share sheet (on the web build, a download). It says what the screen says, nothing more:
+
+- **The same figures and words.** `reportDocument` (`reports/domain/report_document.dart`) lays the three reports out as sections of lines from the same `MonthlySummary`, `CashStaffReport` and `OccupancyBedsReport` the screen shows, with the screen's own words (`summaryLine`, `resultLine`, `occupancyWords`, `weekdaysLine`, `hoursLine`…; the chart sentence and the weekday line are shared with the screen). Everything a person row hides on the screen is shown opened.
+- **Paper has no coloured arrows:** a change line is written as a screen reader hears it, "Up 8% vs November", "Down 5 pts vs November" (`changeWords`).
+- **The head:** the receipt's wordmark (the lodging name in Pirata One, LODGING under it), "Monthly report", the month as the picker says it ("December 2026 (to date)"), and "Generated Thu 31 Dec 2026, 21:05" (the server's time, Nairobi; `generatedLine`). The foot repeats it with "Page n of m".
+- **Offline** (the figures already loaded): it can still be made, and it says "No internet: the figures as loaded Sat 5 Dec, 09:30." under the head.
+- **The file:** "UB40 report December 2026.pdf" (`reportFileName`: the lodging name without characters a file name can't hold, the month without "(to date)").
+- **Fonts:** the receipt's (`ReceiptFonts`, from the app's assets), embedded; every character a report uses is checked to be in them. Black and greys only; a long month runs over several pages (a card breaks between its lines; a card's title, and a section's, always stays with its first line).
+- **Where it lives:** the sizes and greys in `app/theme/report_print_style.dart` (`ReportPrintStyle`, beside the receipt's); the page in `reports/presentation/report_pdf.dart`; the share sheet in `owner_app/presentation/owner_report_pdf.dart`, the only phone-app file allowed to import `printing` (`test/policy/owner_app_test.dart`; receipts are still never printed from the phone).
+- **When it fails** (the share sheet refused, a font missing): "The PDF couldn't be made. Try again." under the button.
+
+Tests: `test/features/reports/domain/report_document_test.dart` (what it says), `test/features/reports/presentation/report_pdf_test.dart` (A4, the file name, pages, the fonts), `owner_reports_screen_test.dart` ("Download PDF (10c)").
 
 ## 6. The desk
 

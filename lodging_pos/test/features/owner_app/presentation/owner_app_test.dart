@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lodging_pos/core/clock/clock.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
@@ -23,6 +24,7 @@ Future<ProviderContainer> pumpOwnerApp(
   FakeOwnerCloud cloud,
   FixedClock clock, {
   Size size = phone,
+  List<Override> overrides = const [],
 }) async {
   tester.view
     ..physicalSize = size
@@ -34,6 +36,7 @@ Future<ProviderContainer> pumpOwnerApp(
       ownerCloudProvider.overrideWithValue(cloud),
       clockProvider.overrideWithValue(clock),
       ownerRefreshIntervalProvider.overrideWithValue(null),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);

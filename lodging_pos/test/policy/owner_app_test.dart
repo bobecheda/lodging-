@@ -99,6 +99,8 @@ void main() {
 
   test('the phone app imports nothing of the desk\'s database, sync, files '
       'or settings', () {
+    const sharesReportPdf =
+        'lib/features/owner_app/presentation/owner_report_pdf.dart';
     const banned = [
       'package:drift',
       'package:drift_flutter',
@@ -130,13 +132,22 @@ void main() {
           next = next.substring(next.indexOf('lib/'));
         }
         final shown = next ?? uri;
-        if (banned.any(shown.startsWith)) problems.add('$path → $shown');
+        // The one exception: the report's PDF goes to the share sheet (on
+        // the web, a download) through `printing` (PR 10c). Receipts are
+        // still never printed from the phone.
+        final sharesTheReport =
+            path == sharesReportPdf &&
+            shown == 'package:printing/printing.dart';
+        if (banned.any(shown.startsWith) && !sharesTheReport) {
+          problems.add('$path → $shown');
+        }
         if (next != null) walk(next);
       }
     }
 
     walk('lib/main_owner.dart');
     expect(problems, isEmpty);
+    expect(seen, contains(sharesReportPdf));
     expect(
       seen,
       contains('lib/features/owner_app/presentation/owner_app.dart'),
