@@ -211,6 +211,35 @@ void main() {
     expect(line(drawer, 'Collections').value, 'None');
   });
 
+  test('someone with no shift: their voids and requests and one "No '
+      'shifts" line, no shift figures', () {
+    final withVoider = cashAndStaff(
+      StaffRows(
+        chain: staff.chain,
+        decisions: staff.decisions,
+        voids: [(by: 'u-owner', at: at(12, 2, 9))],
+        names: const {'u-owner': 'Owner Wanjiru'},
+      ),
+      dec,
+      now: loaded,
+    );
+    final d = reportDocument(
+      lodgingName: 'UB40',
+      summary: summary,
+      cashStaff: withVoider,
+      occupancy: occupancy,
+      loadedAt: loaded,
+      generatedAt: generated,
+    );
+    final lines = card(d, 'Staff').items.whereType<ReportLine>().toList();
+    final from = lines.indexWhere((l) => l.label == 'Owner Wanjiru');
+    expect(lines[from].detail, 'No shifts · 1 void');
+    expect(
+      [for (final l in lines.skip(from + 1)) (l.label, l.value)],
+      [('Voids made', '1'), ('Refunds requested', '0'), ('No shifts', '')],
+    );
+  });
+
   test('Occupancy & beds: a bar a day, the chart in the screen reader’s '
       'words, and the rest', () {
     final day = card(doc(), 'Occupancy by day');

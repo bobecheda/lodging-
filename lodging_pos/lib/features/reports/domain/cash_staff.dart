@@ -140,10 +140,20 @@ final class StaffPerson {
   /// What sorts them: closes that needed review, plus matched on recount.
   int get problems => neededReview + matchedOnRecount;
 
-  /// "6 shifts · 3 needed review · short KES 400 · over KES 200", or
-  /// "No shifts" for someone who only voided or asked for refunds.
+  /// Their line shows in red text: a problem, or voids with no shift.
+  bool get flagged => problems > 0 || (shifts.isEmpty && voids > 0);
+
+  /// "6 shifts · 3 needed review · short KES 400 · over KES 200"; for
+  /// someone with no shift, what they did: "No shifts · 1 void · 2 refunds
+  /// requested".
   String get summaryLine => shifts.isEmpty
-      ? noShifts
+      ? [
+          noShifts,
+          if (voids > 0) '$voids ${voids == 1 ? 'void' : 'voids'}',
+          if (refundsRequested > 0)
+            '$refundsRequested ${refundsRequested == 1 ? 'refund' : 'refunds'} '
+                'requested',
+        ].join(' · ')
       : [
           '${shifts.length} ${shifts.length == 1 ? 'shift' : 'shifts'}',
           if (neededReview > 0) '$neededReview needed review',
@@ -155,7 +165,7 @@ final class StaffPerson {
   String get reviewsLine =>
       '$approved approved · $rejected rejected · $waiting waiting';
 
-  /// What a person with no shift shows in the shift figures.
+  /// What a person with no shift shows instead of their shift figures.
   static const noShifts = 'No shifts';
 
   static int _neg(int? gap) => gap != null && gap < 0 ? -gap : 0;

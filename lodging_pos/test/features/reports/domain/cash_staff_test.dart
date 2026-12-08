@@ -203,7 +203,8 @@ void main() {
       expect(owner.shifts, isEmpty);
       expect(owner.voids, 2);
       expect(owner.refundsRequested, 0);
-      expect(owner.summaryLine, 'No shifts');
+      expect(owner.summaryLine, 'No shifts · 2 voids');
+      expect(owner.flagged, isTrue, reason: 'voids with no shift: red text');
     });
 
     test('refund only: their requests, no shifts', () {
@@ -211,7 +212,8 @@ void main() {
       expect(grace.shifts, isEmpty);
       expect(grace.voids, 0);
       expect((grace.refundsRequested, grace.refundsRequestedAmount), (1, 1400));
-      expect(grace.summaryLine, 'No shifts');
+      expect(grace.summaryLine, 'No shifts · 1 refund requested');
+      expect(grace.flagged, isFalse);
     });
 
     test('both: voids and requests', () {
@@ -219,6 +221,8 @@ void main() {
       expect(mary.shifts, isEmpty);
       expect(mary.voids, 1);
       expect((mary.refundsRequested, mary.refundsRequestedAmount), (1, 700));
+      expect(mary.summaryLine, 'No shifts · 1 void · 1 refund requested');
+      expect(mary.flagged, isTrue);
     });
 
     test('nothing in the month: not listed', () {

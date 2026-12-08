@@ -76,7 +76,7 @@ Test group: "4. check-ins are events; beds let are counted apart".
 
 ## Cash & staff (10b)
 
-**People.** Everyone who **opened a shift** in the month is listed, one line each (grouped by user id). Someone with no shift of their own in the month who **made a void or asked for a refund** in it (a supervisor, the owner) is listed too (8 Dec 2026): "No shifts" as their line and in the shift figures (Matched first time, Matched on recount, Needed review, Total short, Total over; under Shifts), their voids and refund requests as usual, sorted by the same rule (no problems, so after those with some, by name). Names come from `users` (`loadUsers`; "Unknown user" if missing). In the PDF the same. A shift belongs to the month it was **opened** (opened 30 Nov 22:00, closed 1 Dec: November's); the current month stops at now.
+**People.** Everyone who **opened a shift** in the month is listed, one line each (grouped by user id). Someone with no shift of their own in the month who **made a void or asked for a refund** in it (a supervisor, the owner) is listed too (8 Dec 2026): their line says what they did ("No shifts · 1 void", "No shifts · 2 refunds requested"; red text when they made a void), and opened it shows only Voids made, Refunds requested and one "No shifts" line (no shift figures), sorted by the same rule (no problems, so after those with some, by name). Names come from `users` (`loadUsers`; "Unknown user" if missing). In the PDF the same. A shift belongs to the month it was **opened** (opened 30 Nov 22:00, closed 1 Dec: November's); the current month stops at now.
 
 Each person opens to:
 

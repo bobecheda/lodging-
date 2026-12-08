@@ -84,11 +84,9 @@ class _PersonRow extends StatelessWidget {
     final c = LodgingColors.of(context);
     final t = LodgingType.of(context);
     final key = 'report.person.${p.id}';
-    // Someone who only voided or asked for refunds: "No shifts" in the
-    // shift figures.
+    // Someone who only voided or asked for refunds: no shift figures, only
+    // their voids, their requests and one "No shifts" line.
     final none = p.shifts.isEmpty;
-    String count(int n) => none ? StaffPerson.noShifts : '$n';
-    String kes(int n) => none ? StaffPerson.noShifts : formatKes(n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -116,7 +114,7 @@ class _PersonRow extends StatelessWidget {
                             p.summaryLine,
                             key: ValueKey('$key.summary'),
                             style: t.secondary.copyWith(
-                              color: p.problems > 0 ? c.redText : c.inkSoft,
+                              color: p.flagged ? c.redText : c.inkSoft,
                             ),
                           ),
                         ],
@@ -141,32 +139,34 @@ class _PersonRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ReportFigureRow(
-                  'Matched first time',
-                  count(p.matchedFirstTime),
-                  figureKey: '$key.firstTime',
-                ),
-                ReportFigureRow(
-                  'Matched on recount',
-                  count(p.matchedOnRecount),
-                  figureKey: '$key.recount',
-                ),
-                ReportFigureRow(
-                  'Needed review',
-                  count(p.neededReview),
-                  detail: none || p.neededReview == 0 ? null : p.reviewsLine,
-                  figureKey: '$key.reviews',
-                ),
-                ReportFigureRow(
-                  'Total short',
-                  kes(p.short),
-                  figureKey: '$key.short',
-                ),
-                ReportFigureRow(
-                  'Total over',
-                  kes(p.over),
-                  figureKey: '$key.over',
-                ),
+                if (!none) ...[
+                  ReportFigureRow(
+                    'Matched first time',
+                    '${p.matchedFirstTime}',
+                    figureKey: '$key.firstTime',
+                  ),
+                  ReportFigureRow(
+                    'Matched on recount',
+                    '${p.matchedOnRecount}',
+                    figureKey: '$key.recount',
+                  ),
+                  ReportFigureRow(
+                    'Needed review',
+                    '${p.neededReview}',
+                    detail: p.neededReview == 0 ? null : p.reviewsLine,
+                    figureKey: '$key.reviews',
+                  ),
+                  ReportFigureRow(
+                    'Total short',
+                    formatKes(p.short),
+                    figureKey: '$key.short',
+                  ),
+                  ReportFigureRow(
+                    'Total over',
+                    formatKes(p.over),
+                    figureKey: '$key.over',
+                  ),
+                ],
                 ReportFigureRow(
                   'Voids made',
                   '${p.voids}',
@@ -181,17 +181,20 @@ class _PersonRow extends StatelessWidget {
                   figureKey: '$key.refunds',
                 ),
                 const SizedBox(height: Space.x8),
-                Text(
-                  'Shifts',
-                  style: t.secondaryMedium.copyWith(color: c.inkSoft),
-                ),
                 if (none)
                   Text(
                     StaffPerson.noShifts,
                     key: ValueKey('$key.noShifts'),
                     style: t.body.copyWith(color: c.inkSoft),
+                  )
+                else ...[
+                  Text(
+                    'Shifts',
+                    style: t.secondaryMedium.copyWith(color: c.inkSoft),
                   ),
-                for (final s in p.shifts) _ShiftLine(s, keyName: '$key.shift'),
+                  for (final s in p.shifts)
+                    _ShiftLine(s, keyName: '$key.shift'),
+                ],
               ],
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lodging_pos/core/clock/clock.dart';
 import 'package:lodging_pos/app/theme/receipt_print_style.dart';
+import 'package:lodging_pos/app/theme/theme.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
 import 'package:lodging_pos/features/owner_app/presentation/owner_report_pdf.dart';
 
@@ -239,8 +240,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('someone with no shift who made a void is listed: "No '
-        'shifts" in the shift figures, their voids as usual', (tester) async {
+    testWidgets('someone with no shift who made a void is listed: what '
+        'they did on their line, in red; opened, only their voids, refund '
+        'requests and "No shifts"', (tester) async {
       cloud.table('voids').add({
         'id': 'v-owner',
         'target_type': 'payment',
@@ -257,7 +259,14 @@ void main() {
         top('report.person.u-desk'),
         lessThan(top('report.person.u-owner')),
       );
-      expect(text(tester, 'report.person.u-owner.summary'), 'No shifts');
+      expect(
+        text(tester, 'report.person.u-owner.summary'),
+        'No shifts · 1 void',
+      );
+      final summary = tester.widget<Text>(
+        find.byKey(const ValueKey('report.person.u-owner.summary')),
+      );
+      expect(summary.style?.color, LodgingColors.light.redText);
       expect(find.text('Amina Owner'), findsOneWidget);
       await tapKey(tester, 'report.person.u-owner');
       await reveal(tester, 'report.person.u-owner.noShifts');
@@ -269,13 +278,14 @@ void main() {
         'over',
       ]) {
         expect(
-          text(tester, 'report.person.u-owner.$figure'),
-          'No shifts',
+          find.byKey(ValueKey('report.person.u-owner.$figure')),
+          findsNothing,
           reason: figure,
         );
       }
       expect(text(tester, 'report.person.u-owner.voids'), '1');
       expect(text(tester, 'report.person.u-owner.refunds'), '0');
+      expect(text(tester, 'report.person.u-owner.noShifts'), 'No shifts');
     });
 
     testWidgets('the drawer: checks, collections, the starting cash', (

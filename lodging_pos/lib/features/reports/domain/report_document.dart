@@ -295,6 +295,8 @@ List<ReportCard> _cashStaff(CashStaffReport r) {
                     '${formatKes(p.refundsRequestedAmount)}',
           indent: true,
         ),
+        if (p.shifts.isEmpty)
+          const ReportLine(StaffPerson.noShifts, '', indent: true),
         for (final s in p.shifts)
           ReportLine(
             formatDayDateTime(s.openedAt),
@@ -380,22 +382,19 @@ List<ReportCard> _occupancy(OccupancyBedsReport r) => [
   ]),
 ];
 
-/// A person's shift figures, or "No shifts" in each for someone who only
-/// voided or asked for refunds.
-List<ReportLine> _shiftFigures(StaffPerson p) {
-  final none = p.shifts.isEmpty;
-  String count(int n) => none ? StaffPerson.noShifts : '$n';
-  String kes(int n) => none ? StaffPerson.noShifts : formatKes(n);
-  return [
-    ReportLine('Matched first time', count(p.matchedFirstTime), indent: true),
-    ReportLine('Matched on recount', count(p.matchedOnRecount), indent: true),
-    ReportLine(
-      'Needed review',
-      count(p.neededReview),
-      detail: none || p.neededReview == 0 ? null : p.reviewsLine,
-      indent: true,
-    ),
-    ReportLine('Total short', kes(p.short), indent: true),
-    ReportLine('Total over', kes(p.over), indent: true),
-  ];
-}
+/// A person's shift figures; none for someone who only voided or asked
+/// for refunds (a "No shifts" line follows their voids and requests).
+List<ReportLine> _shiftFigures(StaffPerson p) => p.shifts.isEmpty
+    ? const []
+    : [
+        ReportLine('Matched first time', '${p.matchedFirstTime}', indent: true),
+        ReportLine('Matched on recount', '${p.matchedOnRecount}', indent: true),
+        ReportLine(
+          'Needed review',
+          '${p.neededReview}',
+          detail: p.neededReview == 0 ? null : p.reviewsLine,
+          indent: true,
+        ),
+        ReportLine('Total short', formatKes(p.short), indent: true),
+        ReportLine('Total over', formatKes(p.over), indent: true),
+      ];
