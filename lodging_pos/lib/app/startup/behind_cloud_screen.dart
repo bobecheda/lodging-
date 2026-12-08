@@ -68,7 +68,7 @@ class _BehindCloudScreenState extends ConsumerState<BehindCloudScreen> {
       );
       ref.read(caughtUpProvider.notifier).show(report);
     } on Object catch (e) {
-      _code.clear();
+      clearRefusedField(e, code: _code, password: _cloudPassword);
       if (mounted) setState(() => _catchUpError = catchUpRefusedText(e));
     } finally {
       if (mounted) setState(() => _catchingUp = false);

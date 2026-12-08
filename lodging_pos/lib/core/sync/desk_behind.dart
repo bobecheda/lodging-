@@ -158,7 +158,8 @@ final class BehindEvidence {
   String _line(BehindReason reason) => switch (reason) {
     BehindReason.missingRecords =>
       'The cloud has $missingAuditRows'
-          '${missingAuditRows >= recentAuditLimit ? ' or more' : ''} records '
+          '${missingAuditRows >= recentAuditLimit ? ' or more' : ''} '
+          '${missingAuditRows == 1 ? 'record' : 'records'} '
           'from this desk that this PC doesn’t have (the cloud’s newest: '
           '${_when(cloudLastAuditAt)}; this PC’s newest: '
           '${_when(deskLastAuditAt)}).',

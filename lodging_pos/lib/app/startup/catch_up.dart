@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/auth/permissions.dart';
@@ -70,3 +71,19 @@ String catchUpRefusedText(Object error) => switch (error) {
     'The records couldn’t be brought back. Nothing was changed. Call '
         '$supportName.',
 };
+
+/// After a refusal, empties only the field that was wrong: the code after
+/// a code refusal, the password after a password refusal; nothing after a
+/// lost connection, so the owner just tries again.
+void clearRefusedField(
+  Object error, {
+  required TextEditingController code,
+  required TextEditingController password,
+}) {
+  switch (error) {
+    case CatchUpCodeRefused():
+      code.clear();
+    case CloudSignInRefused():
+      password.clear();
+  }
+}

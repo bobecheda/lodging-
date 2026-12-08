@@ -161,11 +161,13 @@ void main() {
       );
       await tapKey(tester, 'behind.details');
       expect(
-        find.textContaining('records from this desk that this PC doesn’t have'),
+        find.textContaining(
+          '1 record from this desk that this PC doesn’t have',
+        ),
         findsOneWidget,
       );
       await tapKey(tester, 'behind.copy');
-      expect(copied, contains('records from this desk that this PC'));
+      expect(copied, contains('1 record from this desk that this PC'));
       expect(copied, contains(device.substring(0, 8)));
       expect(await env.auditFor('desk.behind_details'), hasLength(1));
       // Still nothing unlocks the data.

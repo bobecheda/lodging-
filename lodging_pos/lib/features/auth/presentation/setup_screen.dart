@@ -63,8 +63,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     });
     try {
       final report = await engine.restoreFromCloud(
-        code: _code.text,
-        ownerEmail: _email.text,
+        code: _code.text.trim(),
+        ownerEmail: _email.text.trim(),
         ownerPassword: _cloudPassword.text,
         ownerPasswordHash: await ref
             .read(passwordHasherProvider)
@@ -73,7 +73,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       ref.read(caughtUpProvider.notifier).show(report);
       _done();
     } on Object catch (e) {
-      _code.clear();
+      clearRefusedField(e, code: _code, password: _cloudPassword);
       if (mounted) setState(() => _restoreError = catchUpRefusedText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -203,8 +203,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         title: 'Bring this desk back from the cloud',
         subtitle:
             'For a desk whose disk died: everything it sent comes back from '
-            'the cloud. $supportName gives you a code; it works once, for 30 '
-            'minutes. Staff come back without passwords: you give them new '
+            'the cloud. You need a code from $supportName; it works once, for '
+            '30 minutes. Staff come back without passwords: you give them new '
             'ones in Staff.',
         showVersion: true,
         children: _restoreForm(),

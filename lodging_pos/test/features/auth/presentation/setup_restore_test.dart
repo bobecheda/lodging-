@@ -78,6 +78,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  String fieldText(WidgetTester tester, String key) => tester
+      .widget<EditableText>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(EditableText),
+        ),
+      )
+      .controller
+      .text;
+
   testWidgets('the owner brings the desk back: refused in plain words, then '
       'sign-in, saying what came back', (tester) async {
     final app = await pumpDeskApp(tester, fresh);
@@ -92,8 +102,13 @@ void main() {
       find.textContaining('The cloud didn’t accept the owner’s password'),
       findsOneWidget,
     );
+    // Only the field that was wrong is emptied.
+    expect(fieldText(tester, 'setup.restore.code'), code);
+    expect(fieldText(tester, 'setup.restore.password'), isEmpty);
     await fill(tester, testOwner.password, '999999');
     expect(find.text('That code isn’t right. 4 tries left.'), findsOneWidget);
+    expect(fieldText(tester, 'setup.restore.code'), isEmpty);
+    expect(fieldText(tester, 'setup.restore.password'), testOwner.password);
     expect(locationOf(app), Routes.setup);
 
     await fill(tester, testOwner.password, code);
