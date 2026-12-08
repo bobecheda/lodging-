@@ -11,6 +11,7 @@ import '../../../app/widgets/split_gate_layout.dart';
 import '../../../core/auth/owner_password.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session.dart';
+import '../../../app/startup/catch_up.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../shifts/presentation/shift_providers.dart';
 import '../domain/login.dart';
@@ -81,6 +82,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final notice = ref.watch(idleLockProvider);
     final shiftOpen = ref.watch(currentShiftProvider).value != null;
+    final caughtUp = ref.watch(caughtUpProvider);
 
     return SplitGateLayout(
       title: notice == null ? 'Sign in' : 'Screen locked',
@@ -112,6 +114,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         formGap,
         if (_error != null) ...[Note.error(_error!), formGap],
+        if (caughtUp != null) ...[
+          Note.info(
+            caughtUpText(caughtUp),
+            key: const ValueKey('login.caughtUp'),
+          ),
+          formGap,
+        ],
         AppButton.primary(
           key: const ValueKey('login.submit'),
           label: 'Sign in',
