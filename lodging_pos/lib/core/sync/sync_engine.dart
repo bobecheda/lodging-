@@ -379,23 +379,7 @@ class SyncEngine implements CloudWrites, OwnerPasswordCloud {
     await _cloud.signInOwner(email, password);
     try {
       await _cloud.openCatchUp(code);
-      final rows = <String, List<Map<String, Object?>>>{};
-      for (final table in RestoredRows.tables) {
-        final key = table == 'settings' ? 'key' : 'id';
-        final all = rows[table] = [];
-        String? after;
-        while (true) {
-          final page = await _cloud.ownRows(
-            table,
-            after: after,
-            limit: catchUpPage,
-          );
-          all.addAll(page);
-          if (page.length < catchUpPage) break;
-          after = page.last[key]! as String;
-        }
-      }
-      report = await RestoredRows(_db).apply(rows);
+      report = await RestoredRows(_db).apply(await _catchUpRows());
       await _audit.recordEvent(
         action: 'desk.restore_caught_up',
         userId: by.id,
@@ -455,6 +439,100 @@ class SyncEngine implements CloudWrites, OwnerPasswordCloud {
       );
       return false;
     }
+  }
+
+  /// Every row a catch-up brings back, page by page, before anything is
+  /// written.
+  Future<Map<String, List<Map<String, Object?>>>> _catchUpRows() async {
+    final rows = <String, List<Map<String, Object?>>>{};
+    for (final table in RestoredRows.tables) {
+      final key = table == 'settings' ? 'key' : 'id';
+      final all = rows[table] = [];
+      String? after;
+      while (true) {
+        final page = await _cloud.ownRows(
+          table,
+          after: after,
+          limit: catchUpPage,
+        );
+        all.addAll(page);
+        if (page.length < catchUpPage) break;
+        after = page.last[key]! as String;
+      }
+    }
+    return rows;
+  }
+
+  /// A dead disk (story/desk-db-guards-3, docs/backup-restore.md): this
+  /// fresh install, before anyone is set up on it, takes back the desk the
+  /// technician's [code] names, with the owner's email and cloud password
+  /// (the cloud checks both). It takes that desk's device id and a new key,
+  /// then brings back everything the cloud has ([RestoredRows], `fresh`):
+  /// the owner comes back able to sign in with this password
+  /// ([ownerPasswordHash], its hash here), everyone else disabled, to be
+  /// given a new password; no password ever came from the cloud. Audited
+  /// `desk.restore_caught_up`; then sync carries on.
+  ///
+  /// Throws [CatchUpNotNeeded] (this file already has people or a
+  /// connection), [CloudSignInRefused], [CatchUpCodeRefused],
+  /// [CloudOffline] or [CloudRefused]; trying again with the same code
+  /// while its catch-up is open carries on.
+  Future<CatchUpReport> restoreFromCloud({
+    required String code,
+    required String ownerEmail,
+    required String ownerPassword,
+    required String ownerPasswordHash,
+  }) async {
+    if (_connected || (await _db.select(_db.users).get()).isNotEmpty) {
+      throw const CatchUpNotNeeded();
+    }
+    final email = ownerEmail.trim().toLowerCase();
+    final desk = await _cloud.restoreDesk(
+      code: code.trim(),
+      ownerEmail: email,
+      ownerPassword: ownerPassword,
+    );
+    await _db.adoptDeviceId(desk.deviceId);
+    _deviceId = desk.deviceId;
+    await _secrets.write(desk.credentials);
+    await _cloud.signInDesk(desk.credentials);
+    await _cloud.signInOwner(email, ownerPassword);
+    final CatchUpReport report;
+    try {
+      await _cloud.openCatchUp(code.trim());
+      report = await RestoredRows(_db).apply(
+        await _catchUpRows(),
+        fresh: true,
+        owner: (id: desk.ownerUserId, passwordHash: ownerPasswordHash),
+      );
+      await _store.set(SyncStore.ownerEmail, email);
+      await _store.set(SyncStore.uploadDone, 'yes');
+      await _store.set(SyncStore.deskEmail, desk.credentials.email);
+      await _audit.recordEvent(
+        action: 'desk.restore_caught_up',
+        userId: desk.ownerUserId,
+        entity: 'sync',
+        entityId: _deviceId,
+        details: {...report.toJson(), 'dead_disk': true},
+      );
+      try {
+        await _cloud.finishCatchUp();
+      } on Exception {
+        // It closes by itself.
+      }
+    } finally {
+      try {
+        await _cloud.signOutOwner();
+      } on Exception {
+        // Signed out here either way.
+      }
+    }
+    _connected = true;
+    _uploadDone = true;
+    _checkedThisSession = false;
+    _startTimers();
+    _emitPhase(SyncPhase.online);
+    return report;
   }
 
   // ── Connecting ─────────────────────────────────────────────────────────

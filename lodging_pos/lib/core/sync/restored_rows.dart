@@ -166,108 +166,128 @@ class RestoredRows {
   /// changes nothing the second time. The receipt counter moves above the
   /// cloud's highest number from this desk. Throws [CatchUpClash], with
   /// nothing written, when work not sent from here clashes with the cloud.
-  Future<CatchUpReport> apply(Map<String, List<Map<String, Object?>>> rows) =>
-      _db.transaction(() async {
-        final deviceId = await _db.deviceId();
-        final clashes = await _clashes(rows, deviceId);
-        if (clashes.isNotEmpty) throw CatchUpClash(clashes);
+  ///
+  /// [fresh]: a fresh install taking back a dead disk's desk, whose only
+  /// rows are the seed's: the cloud's version wins wherever it differs.
+  /// [owner]: the owner, who comes back able to sign in with the password
+  /// the cloud just checked (everyone else comes back disabled).
+  Future<CatchUpReport> apply(
+    Map<String, List<Map<String, Object?>>> rows, {
+    bool fresh = false,
+    ({String id, String passwordHash})? owner,
+  }) => _db.transaction(() async {
+    final deviceId = await _db.deviceId();
+    final clashes = await _clashes(rows, deviceId);
+    if (clashes.isNotEmpty) throw CatchUpClash(clashes);
 
-        final added = <String, int>{};
-        final updated = <String, int>{};
-        void count(Map<String, int> m, String t) => m[t] = (m[t] ?? 0) + 1;
-        final paidLater = <Map<String, Object?>>[];
-        final decisions = {
-          for (final d in rows['price_decisions'] ?? const [])
-            d['request_id']! as String: d,
-        };
+    final added = <String, int>{};
+    final updated = <String, int>{};
+    void count(Map<String, int> m, String t) => m[t] = (m[t] ?? 0) + 1;
+    final paidLater = <Map<String, Object?>>[];
+    final decisions = {
+      for (final d in rows['price_decisions'] ?? const [])
+        d['request_id']! as String: d,
+    };
 
-        for (final table in tables) {
-          final cloud = rows[table] ?? const [];
-          if (cloud.isEmpty) continue;
-          final info = _info(table);
-          final here = await _here(table);
-          final key = _keyOf(table);
-          final fresh = <Map<String, Object?>>[];
-          // Updates first: a stay closed there frees its bed for the next
-          // stay added after it (one active stay per bed, one open shift).
-          for (final row in cloud) {
-            final mine = here[row[key]! as String];
-            if (mine == null) {
-              fresh.add(row);
-              continue;
-            }
-            if (_insertOnly.contains(table)) continue;
-            final theirs = _updatedAt(row);
-            final ours = _updatedAt(mine);
-            if (theirs == null || ours == null || !theirs.isAfter(ours)) {
-              continue;
-            }
-            final full = table == 'users'
-                ? {...row, 'password_hash': mine['password_hash']}
-                : row;
-            if (table == 'refunds' &&
-                mine['paid_at'] == null &&
-                row['paid_at'] != null) {
-              paidLater.add(full);
-            } else {
-              await _db.update(info).replace(_row(table, full));
-            }
-            count(updated, table);
-          }
-          fresh.sort(
-            (a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'),
-          );
-          for (final row in fresh) {
-            switch (table) {
-              case 'users':
-                await _db
-                    .into(info)
-                    .insert(
-                      _row(table, {
-                        ...row,
-                        'password_hash': restoredPasswordHash,
-                        'is_active': false,
-                        'must_change_password': true,
-                      }),
-                    );
-              case 'refunds' when row['paid_at'] != null:
-                await _db
-                    .into(info)
-                    .insert(
-                      _row(table, {
-                        ...row,
-                        for (final c in _payout) c: null,
-                        'updated_at': row['created_at'],
-                      }),
-                    );
-                paidLater.add(row);
-              case 'price_requests':
-                await _priceRequest(info, row, decisions[row['id']]);
-              default:
-                await _db.into(info).insert(_row(table, row));
-            }
-            count(added, table);
-          }
+    for (final table in tables) {
+      final cloud = rows[table] ?? const [];
+      if (cloud.isEmpty) continue;
+      final info = _info(table);
+      final here = await _here(table);
+      final key = _keyOf(table);
+      final missing = <Map<String, Object?>>[];
+      // Updates first: a stay closed there frees its bed for the next
+      // stay added after it (one active stay per bed, one open shift).
+      for (final row in cloud) {
+        final mine = here[row[key]! as String];
+        if (mine == null) {
+          missing.add(row);
+          continue;
         }
-        // Paid once their approvals are here.
-        for (final row in paidLater) {
-          await _db.update(_info('refunds')).replace(_row('refunds', row));
+        if (_insertOnly.contains(table)) continue;
+        final theirs = _updatedAt(row);
+        final ours = _updatedAt(mine);
+        if (theirs == null ||
+            ours == null ||
+            (fresh ? theirs == ours : !theirs.isAfter(ours))) {
+          continue;
         }
+        final full = table == 'users'
+            ? {...row, 'password_hash': mine['password_hash']}
+            : row;
+        if (table == 'refunds' &&
+            mine['paid_at'] == null &&
+            row['paid_at'] != null) {
+          paidLater.add(full);
+        } else {
+          await _db.update(info).replace(_row(table, full));
+        }
+        count(updated, table);
+      }
+      missing.sort(
+        (a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'),
+      );
+      for (final row in missing) {
+        switch (table) {
+          case 'users' when owner != null && row['id'] == owner.id:
+            await _db
+                .into(info)
+                .insert(
+                  _row(table, {
+                    ...row,
+                    'password_hash': owner.passwordHash,
+                    'must_change_password': false,
+                  }),
+                );
+          case 'users':
+            await _db
+                .into(info)
+                .insert(
+                  _row(table, {
+                    ...row,
+                    'password_hash': restoredPasswordHash,
+                    'is_active': false,
+                    'must_change_password': true,
+                  }),
+                );
+          case 'refunds' when row['paid_at'] != null:
+            await _db
+                .into(info)
+                .insert(
+                  _row(table, {
+                    ...row,
+                    for (final c in _payout) c: null,
+                    'updated_at': row['created_at'],
+                  }),
+                );
+            paidLater.add(row);
+          case 'price_requests':
+            await _priceRequest(info, row, decisions[row['id']]);
+          default:
+            await _db.into(info).insert(_row(table, row));
+        }
+        count(added, table);
+      }
+    }
+    // Paid once their approvals are here.
+    for (final row in paidLater) {
+      await _db.update(_info('refunds')).replace(_row('refunds', row));
+    }
 
-        final top = [
-          for (final t in ['payments', 'refunds'])
-            for (final r in rows[t] ?? const <Map<String, Object?>>[])
-              if (r['device_id'] == deviceId)
-                receiptSerial(r['receipt_number'] as String?),
-        ].fold(0, (a, b) => a > b ? a : b);
-        final (before, after) = await raiseReceiptCounter(_db, top + 1);
-        return CatchUpReport(
-          added: added,
-          updated: updated,
-          counterBefore: before,
-          counterAfter: after,
-        );
-      });
+    final top = [
+      for (final t in ['payments', 'refunds'])
+        for (final r in rows[t] ?? const <Map<String, Object?>>[])
+          if (r['device_id'] == deviceId)
+            receiptSerial(r['receipt_number'] as String?),
+    ].fold(0, (a, b) => a > b ? a : b);
+    final (before, after) = await raiseReceiptCounter(_db, top + 1);
+    return CatchUpReport(
+      added: added,
+      updated: updated,
+      counterBefore: before,
+      counterAfter: after,
+    );
+  });
 
   /// A price request added as it was asked (open: one open per category),
   /// then decided or withdrawn as the cloud has it, so the next request of

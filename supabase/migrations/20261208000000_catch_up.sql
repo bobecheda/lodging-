@@ -16,6 +16,11 @@
 -- 3. desk_own_rows gives back every row of a synced table, page by page
 --    (of audit_log, the desk's own rows only). users never had a password
 --    here: staff come back disabled, to be given new ones on the desk.
+--
+-- After a dead disk, a fresh install has no key: connect-desk's restore
+-- mode checks the owner's email and password, claims the code
+-- (claim_catch_up_code, which names the desk), re-keys that desk's account
+-- and gives the install its device id; then steps 2 and 3 as above.
 
 create table app_private.catch_up_codes (
   id bigint generated always as identity primary key,
@@ -68,22 +73,23 @@ begin
   return v_code;
 end $$;
 
-revoke all on function app_private.new_catch_up_code(text) from public;
-revoke all on function app_private.catch_up_hash(text, text) from public;
+revoke all on function app_private.new_catch_up_code(text)
+  from public, anon, authenticated;
+revoke all on function app_private.catch_up_hash(text, text)
+  from public, anon, authenticated;
 
--- Opens a catch-up for the calling desk with the technician's code. Answers
--- {"ok": true}, or {"ok": false, "problem": wrong|expired|used|none,
--- "tries_left": n}; it never raises for a wrong code, so the try is counted.
--- The same code again while its catch-up is open answers ok (a retry).
-create function public.desk_catch_up(p_code text)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+-- The code check for desk p_device's newest code: {"ok": true}, or
+-- {"ok": false, "problem": wrong|expired|used|none, "tries_left": n}. It
+-- never raises for a wrong code, so the try is counted. The same code again
+-- while its catch-up is open answers ok (a retry).
+create function app_private.claim_catch_up(p_device text, p_code text)
+returns jsonb language plpgsql set search_path = '' as $$
 declare
-  v_device text := app_private.require_desk();
   v_row app_private.catch_up_codes;
-  v_hash text := app_private.catch_up_hash(v_device, coalesce(p_code, ''));
+  v_hash text := app_private.catch_up_hash(p_device, coalesce(p_code, ''));
 begin
   select * into v_row from app_private.catch_up_codes c
-  where c.device_id = v_device order by c.id desc limit 1 for update;
+  where c.device_id = p_device order by c.id desc limit 1 for update;
   if not found then
     return jsonb_build_object('ok', false, 'problem', 'none');
   end if;
@@ -113,6 +119,45 @@ begin
   set used_at = now(), open_until = now() + interval '60 minutes'
   where c.id = v_row.id;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- Opens a catch-up for the calling desk with the technician's code.
+create function public.desk_catch_up(p_code text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  return app_private.claim_catch_up(app_private.require_desk(), p_code);
+end $$;
+
+-- A dead disk (connect-desk's restore mode, the service key only): the code
+-- names the desk, the one whose newest code it is, or else the one desk
+-- with a live code (a wrong try counts there). The answer is
+-- claim_catch_up's, with that desk's device_id when it is ok.
+create function public.claim_catch_up_code(p_code text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_device text;
+  v_answer jsonb;
+begin
+  select c.device_id into v_device from app_private.catch_up_codes c
+  where c.id = (select max(n.id) from app_private.catch_up_codes n
+                where n.device_id = c.device_id)
+    and c.code_hash = app_private.catch_up_hash(c.device_id, coalesce(p_code, ''))
+  limit 1;
+  if v_device is null then
+    select c.device_id into v_device from app_private.catch_up_codes c
+    where c.dead_at is null and c.used_at is null
+      and c.id = (select max(n.id) from app_private.catch_up_codes n
+                  where n.device_id = c.device_id)
+    order by c.id desc limit 1;
+  end if;
+  if v_device is null then
+    return jsonb_build_object('ok', false, 'problem', 'none');
+  end if;
+  v_answer := app_private.claim_catch_up(v_device, p_code);
+  if v_answer ->> 'ok' = 'true' then
+    v_answer := v_answer || jsonb_build_object('device_id', v_device);
+  end if;
+  return v_answer;
 end $$;
 
 -- Up to p_limit (at most 1000) rows of p_table after key p_after, in key
@@ -164,3 +209,8 @@ revoke execute on function public.desk_finish_catch_up() from public, anon;
 grant execute on function public.desk_catch_up(text) to authenticated;
 grant execute on function public.desk_own_rows(text, text, integer) to authenticated;
 grant execute on function public.desk_finish_catch_up() to authenticated;
+revoke all on function app_private.claim_catch_up(text, text)
+  from public, anon, authenticated;
+revoke execute on function public.claim_catch_up_code(text)
+  from public, anon, authenticated;
+grant execute on function public.claim_catch_up_code(text) to service_role;

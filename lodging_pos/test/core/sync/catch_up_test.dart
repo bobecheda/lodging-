@@ -18,6 +18,7 @@ import 'package:lodging_pos/core/sync/sync_engine.dart';
 import 'package:lodging_pos/core/sync/sync_store.dart';
 import 'package:lodging_pos/features/backup/data/backup_service.dart';
 import 'package:lodging_pos/features/setup/data/rooms_repository.dart';
+import 'package:lodging_pos/features/setup/data/staff_repository.dart';
 import 'package:lodging_pos/features/setup/domain/rooms.dart';
 import 'package:lodging_pos/features/shifts/data/shift_repository.dart';
 
@@ -558,6 +559,155 @@ void main() {
           'clash',
           contains('Receipt R-'),
         ),
+      );
+      await close(env, engine);
+    });
+  });
+
+  group('a dead disk: a fresh install takes the desk back', () {
+    /// A new disk: an empty data folder, no backups, no key; the app opens
+    /// a fresh file (the seed only) with nobody set up.
+    Future<(TestEnv, SyncEngine)> freshInstall() async {
+      data = '${root.path}${Platform.pathSeparator}new-disk';
+      second = '${root.path}${Platform.pathSeparator}new-local';
+      Directory(data).createSync(recursive: true);
+      secrets = MemoryDeskSecretStore();
+      return open(nairobiInstant(2026, 11, 24, 9, 51));
+    }
+
+    test('with the owner’s email, password and the technician’s code: the '
+        'old device id, everything the cloud has, the owner able to sign '
+        'in, everyone else disabled with no password; sync carries on with '
+        'no receipt number twice', () async {
+      final oldDevice = cloud.devices.keys.single;
+      final (env, engine) = await freshInstall();
+      expect(await env.db.deviceId(), isNot(oldDevice));
+      final code = cloud.newCatchUpCode();
+
+      final report = await engine.restoreFromCloud(
+        code: code,
+        ownerEmail: ' Owner@Lodging.test ',
+        ownerPassword: testOwner.password,
+        ownerPasswordHash: await env.hasher.hash(testOwner.password),
+      );
+
+      expect(await env.db.deviceId(), oldDevice);
+      for (final MapEntry(key: table, value: rows) in cloudRows(
+        oldDevice,
+      ).entries) {
+        final here = await deskRows(env, table);
+        for (final row in rows) {
+          final key = row[table == 'settings' ? 'key' : 'id']! as String;
+          final mine = here[key];
+          expect(mine, isNotNull, reason: '$table $key');
+          if (table == 'users') continue;
+          expect(
+            {for (final k in mine!.keys) k: row[k]},
+            mine,
+            reason: '$table $key',
+          );
+        }
+      }
+      final users = {
+        for (final u in await env.db.select(env.db.users).get()) u.username: u,
+      };
+      final owner = users[testOwner.username.toLowerCase()]!;
+      expect(owner.isActive, isTrue);
+      expect(owner.mustChangePassword, isFalse);
+      expect(
+        await env.hasher.verify(testOwner.password, owner.passwordHash),
+        isTrue,
+      );
+      final supervisor = users['supervisor']!;
+      expect(supervisor.isActive, isFalse);
+      expect(supervisor.mustChangePassword, isTrue);
+      expect(supervisor.passwordHash, restoredPasswordHash);
+      expect(report.added['users'], 2);
+
+      final shifts = ShiftRepository(env.db, env.audit);
+      expect((await shifts.openShiftOnThisDevice())!.id, secondShift);
+      final top = [
+        for (final p in cloud.tables['payments']!.values)
+          receiptSerial(p['receipt_number']! as String),
+      ].reduce((a, b) => a > b ? a : b);
+      expect(
+        (await env.db.select(env.db.receiptCounter).getSingle()).nextNumber,
+        top + 1,
+      );
+      final audit = (await env.auditFor('desk.restore_caught_up')).single;
+      expect(audit.afterJson, contains('"dead_disk":true'));
+      final i = await inspect();
+      expect(i.mark!.figures, i.live!.figures);
+
+      // The owner gives the supervisor a new password; the work goes on.
+      env.owner = (await env.users.findByUsername(testOwner.username))!.account;
+      final staff = (await env.users.findByUsername('supervisor'))!.account;
+      final staffRepo = StaffRepository(env.db, env.audit, env.hasher);
+      await staffRepo.resetPassword(env.owner!, staff.id, 'new-super-pass');
+      await staffRepo.enableUser(env.owner!, staff.id);
+      await env.checkIn(
+        await bed(env, 'B1'),
+        by: (await env.users.findByUsername('supervisor'))!.account,
+      );
+      await engine.syncNow();
+      expect(engine.status.phase, SyncPhase.online);
+      expect(await SyncStore(env.db).unsent(limit: 10), isEmpty);
+      final numbers = [
+        for (final p in cloud.tables['payments']!.values) p['receipt_number'],
+      ];
+      expect(numbers.toSet(), hasLength(numbers.length));
+      expect(numbers, hasLength(3));
+      expect(
+        cloud.row('users', staff.id)!.containsKey('password_hash'),
+        isFalse,
+        reason: 'no password ever goes up',
+      );
+      await close(env, engine);
+    });
+
+    test('refused, nothing taken: a wrong password, a wrong code; then the '
+        'right ones work', () async {
+      final (env, engine) = await freshInstall();
+      final fresh = await env.db.deviceId();
+      final code = cloud.newCatchUpCode();
+      Future<void> attempt(String password, String code) =>
+          engine.restoreFromCloud(
+            code: code,
+            ownerEmail: testOwnerEmail,
+            ownerPassword: password,
+            ownerPasswordHash: 'unused',
+          );
+      await expectLater(
+        attempt('not-it', code),
+        throwsA(isA<CloudSignInRefused>()),
+      );
+      await expectLater(
+        attempt(testOwner.password, '000001'),
+        throwsA(
+          isA<CatchUpCodeRefused>().having(
+            (e) => e.problem,
+            'problem',
+            CatchUpCodeProblem.wrong,
+          ),
+        ),
+      );
+      expect(await env.db.deviceId(), fresh);
+      expect(await env.db.select(env.db.users).get(), isEmpty);
+      await attempt(testOwner.password, code);
+      expect(await env.db.select(env.db.users).get(), isNotEmpty);
+      await close(env, engine);
+    });
+
+    test('not on a desk that already has people: refused', () async {
+      final (env, engine) = await behind();
+      await expectLater(
+        engine.restoreFromCloud(
+          code: cloud.newCatchUpCode(),
+          ownerEmail: testOwnerEmail,
+          ownerPassword: testOwner.password,
+          ownerPasswordHash: 'unused',
+        ),
+        throwsA(isA<CatchUpNotNeeded>()),
       );
       await close(env, engine);
     });

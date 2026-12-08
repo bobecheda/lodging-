@@ -265,6 +265,21 @@ final class CatchUpCodeRefused implements Exception {
   String toString() => 'Catch-up code refused: ${problem.name}';
 }
 
+/// A dead disk's desk, taken back by a fresh install (connect-desk,
+/// `restore`): the old device id, a new key for it, and the owner's desk
+/// user id.
+final class RestoredDesk {
+  const RestoredDesk({
+    required this.credentials,
+    required this.deviceId,
+    required this.ownerUserId,
+  });
+
+  final DeskCredentials credentials;
+  final String deviceId;
+  final String ownerUserId;
+}
+
 abstract interface class Cloud {
   /// connect-desk (connect or reconnect). Throws [CloudOffline] or
   /// [CloudRefused] (with the owner-facing reason).
@@ -321,6 +336,18 @@ abstract interface class Cloud {
 
   /// Closes the open catch-up (it also closes by itself after a while).
   Future<void> finishCatchUp();
+
+  /// A fresh install takes back a dead disk's desk (connect-desk,
+  /// `restore`): the owner's email and cloud password and the technician's
+  /// [code], which names the desk. The code is used up and a catch-up is
+  /// opened for that desk; its account gets a new key. Throws
+  /// [CloudSignInRefused] (the email or password), [CatchUpCodeRefused],
+  /// [CloudOffline] or [CloudRefused].
+  Future<RestoredDesk> restoreDesk({
+    required String code,
+    required String ownerEmail,
+    required String ownerPassword,
+  });
 
   // ── The owner's sign-in ────────────────────────────────────────────────
 

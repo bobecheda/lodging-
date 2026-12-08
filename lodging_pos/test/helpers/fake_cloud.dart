@@ -412,13 +412,55 @@ class FakeCloud implements Cloud {
   @override
   Future<void> openCatchUp(String code) async {
     _asDesk();
+    _claim(_deskDevice!, code);
+  }
+
+  @override
+  Future<RestoredDesk> restoreDesk({
+    required String code,
+    required String ownerEmail,
+    required String ownerPassword,
+  }) async {
+    _online();
+    if (this.ownerEmail == null ||
+        ownerEmail.trim().toLowerCase() != this.ownerEmail ||
+        ownerPassword != this.ownerPassword) {
+      throw const CloudSignInRefused('Invalid login credentials');
+    }
+    // The code names the desk: the one whose live code it is, or else the
+    // one desk with a live code (a wrong try counts there).
+    final live = [
+      for (final c in _codes)
+        if (!c.dead && (c.usedAt == null || c.code == code)) c,
+    ];
+    final device =
+        live.where((c) => c.code == code).firstOrNull?.deviceId ??
+        live.lastOrNull?.deviceId;
+    if (device == null) {
+      throw const CatchUpCodeRefused(CatchUpCodeProblem.none);
+    }
+    _claim(device, code);
+    _deskDevice = device;
+    _deskSignedIn = false;
+    return RestoredDesk(
+      credentials: _deskKey = DeskCredentials(
+        email: '$device@desk.lodging.invalid',
+        secret: 'secret-${++_keys}',
+      ),
+      deviceId: device,
+      ownerUserId: ownerUserId!,
+    );
+  }
+
+  /// `desk_catch_up`'s rules for [device]'s newest code.
+  void _claim(String device, String code) {
     final live = _codes.lastWhere(
-      (c) => c.deviceId == _deskDevice && !c.dead,
+      (c) => c.deviceId == device && !c.dead,
       orElse: () => _CatchUpCode('', '', DateTime.utc(1970))..dead = true,
     );
     if (live.dead) {
       throw CatchUpCodeRefused(
-        _codes.any((c) => c.deviceId == _deskDevice)
+        _codes.any((c) => c.deviceId == device)
             ? CatchUpCodeProblem.used
             : CatchUpCodeProblem.none,
       );

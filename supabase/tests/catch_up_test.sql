@@ -4,7 +4,7 @@
 -- Run by `supabase test db`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(29);
 
 -- ── Fixtures (as postgres) ─────────────────────────────────────────────
 
@@ -162,6 +162,30 @@ select is(
   public.desk_catch_up(tests_cu.code(4)),
   '{"ok": false, "problem": "used"}'::jsonb,
   'then the right code is refused too');
+
+-- ── A dead disk: connect-desk's restore mode (the service key) ─────────
+
+reset role;
+insert into tests_cu.code values (5, app_private.new_catch_up_code('dev-1'));
+select is(
+  public.claim_catch_up_code(case when tests_cu.code(5) = '000002'
+    then '000003' else '000002' end),
+  '{"ok": false, "problem": "wrong", "tries_left": 4}'::jsonb,
+  'a wrong code counts against the one desk with a live code');
+select is(
+  public.claim_catch_up_code(tests_cu.code(5)),
+  '{"ok": true, "device_id": "dev-1"}'::jsonb,
+  'the code names its desk');
+select tests_cu.as_desk('1');
+select is(
+  public.desk_catch_up(tests_cu.code(5)), '{"ok": true}'::jsonb,
+  'the desk, signed in with its new key, carries on with the same code');
+select is(
+  jsonb_array_length(public.desk_own_rows('users', null, 10)), 3,
+  'and gets its rows back');
+select throws_ok(
+  $$ select public.claim_catch_up_code('123456') $$, '42501', null,
+  'only connect-desk (the service key) may claim a code for a desk');
 
 select tests_cu.as_anon();
 select throws_ok(
