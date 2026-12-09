@@ -240,7 +240,9 @@ HistoryRow historyRowOf(ChainEntry entry, {ReviewInfo? decision}) {
     ShiftClosedEntry e => HistoryRow(
       key: e.key,
       kind: e.gap == 0 ? HistoryRowKind.closed : HistoryRowKind.closedMissed,
-      title: '${firstNameOf(e.userName)} closed the shift',
+      title: e.afterRestore
+          ? '${firstNameOf(e.userName)}’s shift closed after the restore'
+          : '${firstNameOf(e.userName)} closed the shift',
       meta: meta(e.userName),
       result: _gapLabel(e.gap),
       tone: _gapTone(e.gap),
