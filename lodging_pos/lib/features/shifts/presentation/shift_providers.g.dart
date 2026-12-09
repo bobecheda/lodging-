@@ -366,6 +366,54 @@ final class OnShiftProvider
 
 String _$onShiftHash() => r'4a1ebb17f13aff6b00c35cada4d33518f3e45842';
 
+/// Shifts left open when a restore was caught up (story/desk-db-guards-4),
+/// for their cards on Cash; none for anyone without `viewShiftTotals`.
+
+@ProviderFor(afterRestoreShifts)
+final afterRestoreShiftsProvider = AfterRestoreShiftsProvider._();
+
+/// Shifts left open when a restore was caught up (story/desk-db-guards-4),
+/// for their cards on Cash; none for anyone without `viewShiftTotals`.
+
+final class AfterRestoreShiftsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<OpenShift>>,
+          List<OpenShift>,
+          FutureOr<List<OpenShift>>
+        >
+    with $FutureModifier<List<OpenShift>>, $FutureProvider<List<OpenShift>> {
+  /// Shifts left open when a restore was caught up (story/desk-db-guards-4),
+  /// for their cards on Cash; none for anyone without `viewShiftTotals`.
+  AfterRestoreShiftsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'afterRestoreShiftsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$afterRestoreShiftsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<OpenShift>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<OpenShift>> create(Ref ref) {
+    return afterRestoreShifts(ref);
+  }
+}
+
+String _$afterRestoreShiftsHash() =>
+    r'eb5d0e2462568e8703bf91498a2f88eea7567091';
+
 /// Whether the drawer has been counted at least once (the starting cash).
 
 @ProviderFor(drawerStarted)

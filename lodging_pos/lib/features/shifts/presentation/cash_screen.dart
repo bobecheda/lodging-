@@ -95,7 +95,10 @@ class _CashScreenState extends ConsumerState<CashScreen> {
         deskWidthOf(MediaQuery.sizeOf(context).width) == DeskWidth.wide;
 
     final hero = _Hero(chain: data.chain);
-    const onShift = _OnShiftCard();
+    const onShift = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_AfterRestoreCards(), _OnShiftCard()],
+    );
     final offline =
         ref.watch(syncStatusProvider).value?.phase == SyncPhase.offline;
     final toReview = data.reviews.isEmpty
@@ -377,6 +380,85 @@ class _OnShiftCard extends ConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+// ── Open after a restore ────────────────────────────────────────────────
+
+/// Shifts left open when a restore was caught up (story/desk-db-guards-4):
+/// they take no money, and a supervisor closes each with the usual blind
+/// count, which always goes to review and never moves the drawer's float.
+class _AfterRestoreCards extends ConsumerWidget {
+  const _AfterRestoreCards();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = LodgingColors.of(context);
+    final t = LodgingType.of(context);
+    final user = ref.watch(sessionProvider)!;
+    final shifts = ref.watch(afterRestoreShiftsProvider).value ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final s in shifts) ...[
+          Container(
+            key: ValueKey('cash.afterRestore.${s.id}'),
+            padding: const EdgeInsets.all(Space.x20),
+            decoration: BoxDecoration(
+              color: c.butter,
+              borderRadius: BorderRadius.circular(Radii.card),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 20,
+                      color: c.butterText,
+                    ),
+                    const SizedBox(width: Space.x10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Open after the restore',
+                            style: t.bodyMedium.copyWith(color: c.butterText),
+                          ),
+                          Text(
+                            '${s.userName}, since '
+                            '${formatDayDate(s.openedAt)} '
+                            '${formatTime(s.openedAt)}. It takes no money. '
+                            'Count its cash and close it; the close goes to '
+                            'review.',
+                            style: t.body.copyWith(color: c.butterText),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (can(user, Permission.closeOtherShifts)) ...[
+                  const SizedBox(height: Space.x16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppButton.secondary(
+                      key: ValueKey('cash.afterRestore.close.${s.id}'),
+                      label: 'Close this shift',
+                      onPressed: () => context.go(Routes.closeShiftFor(s.id)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.x16),
+        ],
+      ],
     );
   }
 }

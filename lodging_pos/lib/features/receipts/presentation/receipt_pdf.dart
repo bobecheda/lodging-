@@ -89,6 +89,8 @@ Future<Uint8List> buildReceiptPdf(Receipt r, ReceiptFonts fonts) {
                   children: [
                     pw.Text(r.title, style: s.caps),
                     pw.Text(r.receiptNumber, style: s.receiptNumber),
+                    if (r.firstPrinted case final first?)
+                      pw.Text(first, style: s.label),
                   ],
                 ),
               ),

@@ -111,6 +111,9 @@ void main() {
       Permission.assignHousekeeping,
       Permission.markClean,
       Permission.recordStock,
+      // Desk DB guards 4 (9 Dec 2026): whoever is at the desk checks a bed
+      // let twice before a restore was caught up.
+      Permission.checkRestoredBed,
       Permission.registerGuests,
       Permission.printReceipts,
     };

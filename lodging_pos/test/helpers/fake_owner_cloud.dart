@@ -221,7 +221,8 @@ class FakeOwnerCloud implements OwnerCloud {
             for (final c in columns)
               c: row.containsKey(c)
                   ? row[c]
-                  : fail('$table has no column $c in the fake.'),
+                  : _cloudDefaults[(table, c)] ??
+                        fail('$table has no column $c in the fake.'),
           },
     ];
     if (orderBy != null) {
@@ -236,10 +237,15 @@ class FakeOwnerCloud implements OwnerCloud {
     return limit == null ? out : out.take(limit).toList();
   }
 
+  /// Columns the cloud fills with a default when a row has none, as for
+  /// rows seeded before the column (guards-4).
+  static const _cloudDefaults = {('shifts', 'after_restore'): false};
+
   static bool _matches(Map<String, Object?> row, Where w) {
     final v = row[w.column];
     return switch (w) {
-      Eq(:final value) => v == value,
+      // A flag the cloud defaults to false (shifts.after_restore).
+      Eq(:final value) => (v ?? (value is bool ? false : null)) == value,
       Gte(:final value) =>
         v != null &&
             (v is String

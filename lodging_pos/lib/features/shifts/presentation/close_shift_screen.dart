@@ -146,7 +146,9 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     } else if (closed != null && shift != null) {
       body = _doneStep(
         closed,
-        own: shift.userId == user.id,
+        // From Cash (`?shift=`), even your own shift open after a restore:
+        // back to Cash, your shift taking money carries on.
+        own: id == null && shift.userId == user.id,
         seesFigures: seesFigures,
       );
     } else if (shift == null || (id == null && shift.userId != user.id)) {

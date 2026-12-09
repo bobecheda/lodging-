@@ -105,6 +105,17 @@ Future<OnShift?> onShift(Ref ref) async {
   return ref.watch(shiftRepositoryProvider).onShift(user);
 }
 
+/// Shifts left open when a restore was caught up (story/desk-db-guards-4),
+/// for their cards on Cash; none for anyone without `viewShiftTotals`.
+@riverpod
+Future<List<OpenShift>> afterRestoreShifts(Ref ref) async {
+  final user = ref.watch(sessionProvider);
+  if (user == null || !can(user, Permission.viewShiftTotals)) return const [];
+  ref.watch(drawerChainProvider);
+  ref.watch(currentShiftProvider);
+  return ref.watch(shiftRepositoryProvider).afterRestoreShifts(user);
+}
+
 /// Whether the drawer has been counted at least once (the starting cash).
 @riverpod
 Future<bool> drawerStarted(Ref ref) =>

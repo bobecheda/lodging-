@@ -32,6 +32,11 @@ enum Permission {
   markClean,
   recordStock,
 
+  /// Clear a bed's red warning once someone has checked who is in it: the
+  /// bed was let here and in the cloud before a restore was caught up
+  /// (story/desk-db-guards-4).
+  checkRestoredBed,
+
   /// Find, register and correct guests (FD-3). Exporting guest data will be
   /// a separate permission.
   registerGuests,
@@ -185,6 +190,7 @@ const permissionMap = <Permission, Set<Role>>{
   Permission.payRefund: _desk,
   Permission.assignHousekeeping: _desk,
   Permission.markClean: _desk,
+  Permission.checkRestoredBed: _desk,
   Permission.recordStock: _desk,
   Permission.registerGuests: _desk,
   Permission.printReceipts: _desk,

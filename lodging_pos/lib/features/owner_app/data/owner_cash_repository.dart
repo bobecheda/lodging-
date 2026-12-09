@@ -72,6 +72,7 @@ class OwnerCashRepository {
     'needs_review',
     'close_note',
     'closed_by',
+    'after_restore',
   ];
 
   static const _drawerColumns = [
@@ -225,6 +226,7 @@ class OwnerCashRepository {
                       p.str('id'): ?voidedAt[('payment', p.str('id'))],
                 },
               ),
+              afterRestore: s['after_restore'] == true,
             )
           else
             ChainShift(
@@ -233,6 +235,7 @@ class OwnerCashRepository {
               userId: s.str('user_id'),
               openedAt: s.time('opened_at'),
               openingFloat: s.integer('opening_float'),
+              afterRestore: s['after_restore'] == true,
             ),
       ],
       starts: [
@@ -307,9 +310,11 @@ class OwnerCashRepository {
       by: owner,
     );
 
+    // The shift taking money; one open after a restore takes none
+    // (story/desk-db-guards-4).
     final open = [
       for (final s in shifts)
-        if (s.str('status') == 'open') s,
+        if (s.str('status') == 'open' && s['after_restore'] != true) s,
     ]..sort((a, b) => b.time('opened_at').compareTo(a.time('opened_at')));
     final openShift = open.firstOrNull;
     final openTakings = openShift == null ? null : takings(openShift.str('id'));
@@ -328,7 +333,7 @@ class OwnerCashRepository {
               shiftId: d.strOrNull('shift_id'),
             ),
           for (final s in shifts)
-            if (s.str('status') == 'closed')
+            if (s.str('status') == 'closed' && s['after_restore'] != true)
               DrawerAnchor(
                 id: s.str('id'),
                 kind: AnchorKind.close,

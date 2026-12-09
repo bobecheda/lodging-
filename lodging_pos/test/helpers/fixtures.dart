@@ -305,14 +305,22 @@ class TestEnv {
     String bedId, {
     required UserAccount by,
     int nights = 1,
-  }) async => (await checkInBeds([bedId], by: by, nights: nights)).single;
+    String? mpesaCode,
+  }) async => (await checkInBeds(
+    [bedId],
+    by: by,
+    nights: nights,
+    mpesaCode: mpesaCode,
+  )).single;
 
   /// [bedIds] let together to one guest, one payment (BR-4: a stay each);
-  /// as [checkIn]. Returns the stay ids, in [bedIds]' order.
+  /// as [checkIn]. Returns the stay ids, in [bedIds]' order. Paid in cash,
+  /// or by M-Pesa with [mpesaCode].
   Future<List<String>> checkInBeds(
     List<String> bedIds, {
     required UserAccount by,
     int nights = 1,
+    String? mpesaCode,
   }) async {
     final shifts = ShiftRepository(db, audit);
     if (await shifts.openShiftOnThisDevice() == null) await openShift(by);
@@ -349,8 +357,8 @@ class TestEnv {
             for (final g in await guests.withPhone(phone)) g.id,
           },
         ),
-        method: PaymentMethod.cash,
-        mpesaCode: null,
+        method: mpesaCode == null ? PaymentMethod.cash : PaymentMethod.paybill,
+        mpesaCode: mpesaCode,
         shown: quoteCheckIn(
           checkInAt: clock.now(),
           nights: nights,

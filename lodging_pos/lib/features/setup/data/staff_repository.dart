@@ -50,9 +50,11 @@ class StaffRepository {
   /// began, if any.
   Future<List<UserSummary>> users() async {
     final rows = await _db.select(_db.users).get();
-    final open = await (_db.select(
-      _db.shifts,
-    )..where((s) => s.status.equals('open'))).get();
+    final open =
+        await (_db.select(_db.shifts)..where(
+              (s) => s.status.equals('open') & s.afterRestore.equals(false),
+            ))
+            .get();
     final since = {for (final s in open) s.userId: s.openedAt};
     final list = [
       for (final r in rows)

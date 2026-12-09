@@ -309,6 +309,12 @@ class ReceiptView extends StatelessWidget {
                         key: const ValueKey('receipt.number'),
                         style: t.money,
                       ),
+                      if (r.firstPrinted case final first?)
+                        Text(
+                          first,
+                          key: const ValueKey('receipt.firstPrinted'),
+                          style: t.meta.copyWith(color: c.muted),
+                        ),
                     ],
                   ),
                 ),

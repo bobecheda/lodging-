@@ -57,7 +57,8 @@ Future<String> takeReceiptNumber(
 }
 
 /// [userId]'s own open shift on this device, which money must go into
-/// (BR-12); null if they have none.
+/// (BR-12); null if they have none. A shift open after a restore
+/// (story/desk-db-guards-4) takes no money.
 Future<ShiftRow?> ownOpenShift(
   AppDatabase db,
   AuditedWrites w,
@@ -66,6 +67,7 @@ Future<ShiftRow?> ownOpenShift(
     (db.select(db.shifts)..where(
           (s) =>
               s.status.equals('open') &
+              s.afterRestore.equals(false) &
               s.deviceId.equals(w.deviceId) &
               s.userId.equals(userId),
         ))

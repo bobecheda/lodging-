@@ -339,8 +339,10 @@ void main() {
       for (final t in [...SyncStore.deskTables, ...SyncStore.ownerTables])
         t: await deskRows(env, t),
     };
-    final again = await RestoredRows(env.db)
-        .apply(cloudRows(await env.db.deviceId()));
+    final again = await RestoredRows(
+      env.db,
+      env.audit,
+    ).apply(cloudRows(await env.db.deviceId()), by: env.owner!.id);
     expect(again.added.values.fold(0, (a, b) => a + b), 0);
     expect(again.updated.values.fold(0, (a, b) => a + b), 0);
     for (final t in before.keys) {
@@ -349,6 +351,8 @@ void main() {
     await close(env, engine);
   });
 
+  // Work not sent from here that clashes with the cloud is sorted out, not
+  // refused: test/core/sync/catch_up_clashes_test.dart (guards-4).
   group('refused, nothing written, still behind:', () {
     Future<void> refused(
       TestEnv env,
@@ -537,29 +541,6 @@ void main() {
         code: code,
       );
       expect(engine.status.phase, isNot(SyncPhase.behind));
-      await close(env, engine);
-    });
-
-    test('a receipt number given here and not sent, which the cloud holds '
-        'for another payment: refused (guards-4 sorts it out)', () async {
-      final (env, engine) = await behind();
-      cloud.offline = true;
-      await env.checkIn(await bed(env, 'A9'), by: await supervisorOf(env));
-      cloud.offline = false;
-      await refused(
-        env,
-        engine,
-        () => engine.catchUp(
-          by: env.owner!,
-          password: testOwner.password,
-          code: cloud.newCatchUpCode(),
-        ),
-        isA<CatchUpClash>().having(
-          (e) => e.clashes.single,
-          'clash',
-          contains('Receipt R-'),
-        ),
-      );
       await close(env, engine);
     });
   });

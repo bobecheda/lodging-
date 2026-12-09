@@ -79,8 +79,7 @@ class Shifts extends Table with SyncedColumns {
   /// older of the two. It takes no money, never moves the drawer's float,
   /// and only a supervisor closes it, always to review ("closed after
   /// restore"). Exempt from the one-open-shift index.
-  BoolColumn get afterRestore =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get afterRestore => boolean().withDefault(const Constant(false))();
 
   @override
   List<String> get customConstraints => [

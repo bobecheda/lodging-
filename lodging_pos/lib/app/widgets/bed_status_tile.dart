@@ -32,6 +32,7 @@ class BedStatusTile extends StatelessWidget {
     required this.status,
     this.semanticLabel,
     this.onTap,
+    this.warning = false,
   });
 
   /// "A" or "B".
@@ -47,6 +48,10 @@ class BedStatusTile extends StatelessWidget {
 
   /// Null: the tile isn't interactive and doesn't look it.
   final VoidCallback? onTap;
+
+  /// The bed must be checked (let twice before a restore was caught up,
+  /// story/desk-db-guards-4): a red mark, and said first.
+  final bool warning;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +120,14 @@ class BedStatusTile extends StatelessWidget {
               style: t.secondary.copyWith(color: fg),
             ),
           ),
+          if (warning) ...[
+            const SizedBox(width: Space.x6),
+            Container(
+              key: const ValueKey('bedTile.warning'),
+              decoration: BoxDecoration(color: c.white, shape: BoxShape.circle),
+              child: Icon(Icons.error_rounded, size: 20, color: c.redDark),
+            ),
+          ],
         ],
       ),
     );
@@ -124,7 +137,9 @@ class BedStatusTile extends StatelessWidget {
         : body;
     return Semantics(
       button: onTap != null,
-      label: 'Bed $label. ${status.spoken}. ${semanticLabel ?? text}',
+      label:
+          '${warning ? 'Check this bed. ' : ''}'
+          'Bed $label. ${status.spoken}. ${semanticLabel ?? text}',
       excludeSemantics: true,
       child: onTap == null
           ? tile
