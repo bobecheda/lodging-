@@ -74,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
   /// rows that must survive. New NOT NULL columns get a default or a
   /// backfill in their step. Never edit an applied migration (CLAUDE.md).
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -334,6 +334,22 @@ class AppDatabase extends _$AppDatabase {
           },
         ),
       );
+    },
+    // v13 (story/desk-db-guards-4): what a catch-up sorts out. A receipt's
+    // first number (payments, refunds), a shift open after a restore
+    // (exempt from the one-open-shift index), a bed's restore warning; all
+    // empty or false for existing rows. The refund trigger allows the one
+    // renumbering. The cloud's migration is
+    // 20261209000000_restore_clashes.sql.
+    from12To13: (m, schema) async {
+      await m.addColumn(schema.payments, schema.payments.firstReceiptNumber);
+      await m.addColumn(schema.refunds, schema.refunds.firstReceiptNumber);
+      await m.addColumn(schema.shifts, schema.shifts.afterRestore);
+      await m.addColumn(schema.beds, schema.beds.restoreWarning);
+      await m.drop(schema.shiftsOneOpenPerDevice);
+      await m.createIndex(schema.shiftsOneOpenPerDevice);
+      await m.drop(schema.refundsPaidOnce);
+      await m.createTrigger(schema.refundsPaidOnce);
     },
   );
 

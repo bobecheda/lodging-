@@ -40,7 +40,7 @@ class Guests extends Table with SyncedColumns {
 @DataClassName('ShiftRow')
 @TableIndex.sql(
   'CREATE UNIQUE INDEX shifts_one_open_per_device ON shifts (device_id) '
-  "WHERE status = 'open'",
+  "WHERE status = 'open' AND after_restore = 0",
 )
 class Shifts extends Table with SyncedColumns {
   TextColumn get userId => text().references(Users, #id)();
@@ -73,6 +73,14 @@ class Shifts extends Table with SyncedColumns {
   /// The count the opening float came from (a closed shift's id or a
   /// `drawer_events` id); null for shifts from before v10.
   TextColumn get openedFrom => text().nullable()();
+
+  // v13 (story/desk-db-guards-4).
+  /// Open in the cloud when a catch-up found another shift open here: the
+  /// older of the two. It takes no money, never moves the drawer's float,
+  /// and only a supervisor closes it, always to review ("closed after
+  /// restore"). Exempt from the one-open-shift index.
+  BoolColumn get afterRestore =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   List<String> get customConstraints => [
@@ -172,6 +180,11 @@ class Payments extends Table with SyncedColumns {
       text().nullable().customConstraint('UNIQUE COLLATE NOCASE')();
   IntColumn get printCount => integer().withDefault(const Constant(0))();
 
+  /// v13 (story/desk-db-guards-4): the number first printed on this receipt,
+  /// when a catch-up found it given to another payment in the cloud and
+  /// gave this one the next free number. Null otherwise.
+  TextColumn get firstReceiptNumber => text().nullable()();
+
   @override
   List<String> get customConstraints => [
     "CHECK ((method = 'paybill') = (mpesa_code IS NOT NULL))",
@@ -238,6 +251,9 @@ class Refunds extends Table with SyncedColumns {
   /// the desk; stored like a guest phone). Null for cash.
   TextColumn get payoutPhone => text().nullable()();
   IntColumn get printCount => integer().withDefault(const Constant(0))();
+
+  /// v13: as `payments.first_receipt_number`, for a REFUND receipt.
+  TextColumn get firstReceiptNumber => text().nullable()();
 
   @override
   List<String> get customConstraints => [

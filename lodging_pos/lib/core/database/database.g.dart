@@ -2225,6 +2225,17 @@ class $BedsTable extends Beds with TableInfo<$BedsTable, BedRow> {
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _restoreWarningMeta = const VerificationMeta(
+    'restoreWarning',
+  );
+  @override
+  late final GeneratedColumn<String> restoreWarning = GeneratedColumn<String>(
+    'restore_warning',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2236,6 +2247,7 @@ class $BedsTable extends Beds with TableInfo<$BedsTable, BedRow> {
     categoryId,
     cleanliness,
     isActive,
+    restoreWarning,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2311,6 +2323,15 @@ class $BedsTable extends Beds with TableInfo<$BedsTable, BedRow> {
         isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
       );
     }
+    if (data.containsKey('restore_warning')) {
+      context.handle(
+        _restoreWarningMeta,
+        restoreWarning.isAcceptableOrUnknown(
+          data['restore_warning']!,
+          _restoreWarningMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2360,6 +2381,10 @@ class $BedsTable extends Beds with TableInfo<$BedsTable, BedRow> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
       )!,
+      restoreWarning: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}restore_warning'],
+      ),
     );
   }
 
@@ -2380,6 +2405,11 @@ class BedRow extends DataClass implements Insertable<BedRow> {
   final String categoryId;
   final String cleanliness;
   final bool isActive;
+
+  /// v13 (story/desk-db-guards-4): a catch-up found this bed let both here
+  /// and in the cloud; one plain line saying so. The board shows it in red
+  /// until someone at the desk checks the bed (`bed.restore_checked`).
+  final String? restoreWarning;
   const BedRow({
     required this.id,
     required this.createdAt,
@@ -2390,6 +2420,7 @@ class BedRow extends DataClass implements Insertable<BedRow> {
     required this.categoryId,
     required this.cleanliness,
     required this.isActive,
+    this.restoreWarning,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2403,6 +2434,9 @@ class BedRow extends DataClass implements Insertable<BedRow> {
     map['category_id'] = Variable<String>(categoryId);
     map['cleanliness'] = Variable<String>(cleanliness);
     map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || restoreWarning != null) {
+      map['restore_warning'] = Variable<String>(restoreWarning);
+    }
     return map;
   }
 
@@ -2417,6 +2451,9 @@ class BedRow extends DataClass implements Insertable<BedRow> {
       categoryId: Value(categoryId),
       cleanliness: Value(cleanliness),
       isActive: Value(isActive),
+      restoreWarning: restoreWarning == null && nullToAbsent
+          ? const Value.absent()
+          : Value(restoreWarning),
     );
   }
 
@@ -2435,6 +2472,7 @@ class BedRow extends DataClass implements Insertable<BedRow> {
       categoryId: serializer.fromJson<String>(json['category_id']),
       cleanliness: serializer.fromJson<String>(json['cleanliness']),
       isActive: serializer.fromJson<bool>(json['is_active']),
+      restoreWarning: serializer.fromJson<String?>(json['restore_warning']),
     );
   }
   @override
@@ -2450,6 +2488,7 @@ class BedRow extends DataClass implements Insertable<BedRow> {
       'category_id': serializer.toJson<String>(categoryId),
       'cleanliness': serializer.toJson<String>(cleanliness),
       'is_active': serializer.toJson<bool>(isActive),
+      'restore_warning': serializer.toJson<String?>(restoreWarning),
     };
   }
 
@@ -2463,6 +2502,7 @@ class BedRow extends DataClass implements Insertable<BedRow> {
     String? categoryId,
     String? cleanliness,
     bool? isActive,
+    Value<String?> restoreWarning = const Value.absent(),
   }) => BedRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -2473,6 +2513,9 @@ class BedRow extends DataClass implements Insertable<BedRow> {
     categoryId: categoryId ?? this.categoryId,
     cleanliness: cleanliness ?? this.cleanliness,
     isActive: isActive ?? this.isActive,
+    restoreWarning: restoreWarning.present
+        ? restoreWarning.value
+        : this.restoreWarning,
   );
   BedRow copyWithCompanion(BedsCompanion data) {
     return BedRow(
@@ -2489,6 +2532,9 @@ class BedRow extends DataClass implements Insertable<BedRow> {
           ? data.cleanliness.value
           : this.cleanliness,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      restoreWarning: data.restoreWarning.present
+          ? data.restoreWarning.value
+          : this.restoreWarning,
     );
   }
 
@@ -2503,7 +2549,8 @@ class BedRow extends DataClass implements Insertable<BedRow> {
           ..write('label: $label, ')
           ..write('categoryId: $categoryId, ')
           ..write('cleanliness: $cleanliness, ')
-          ..write('isActive: $isActive')
+          ..write('isActive: $isActive, ')
+          ..write('restoreWarning: $restoreWarning')
           ..write(')'))
         .toString();
   }
@@ -2519,6 +2566,7 @@ class BedRow extends DataClass implements Insertable<BedRow> {
     categoryId,
     cleanliness,
     isActive,
+    restoreWarning,
   );
   @override
   bool operator ==(Object other) =>
@@ -2532,7 +2580,8 @@ class BedRow extends DataClass implements Insertable<BedRow> {
           other.label == this.label &&
           other.categoryId == this.categoryId &&
           other.cleanliness == this.cleanliness &&
-          other.isActive == this.isActive);
+          other.isActive == this.isActive &&
+          other.restoreWarning == this.restoreWarning);
 }
 
 class BedsCompanion extends UpdateCompanion<BedRow> {
@@ -2545,6 +2594,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
   final Value<String> categoryId;
   final Value<String> cleanliness;
   final Value<bool> isActive;
+  final Value<String?> restoreWarning;
   final Value<int> rowid;
   const BedsCompanion({
     this.id = const Value.absent(),
@@ -2556,6 +2606,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
     this.categoryId = const Value.absent(),
     this.cleanliness = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.restoreWarning = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BedsCompanion.insert({
@@ -2568,6 +2619,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
     required String categoryId,
     required String cleanliness,
     this.isActive = const Value.absent(),
+    this.restoreWarning = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : roomId = Value(roomId),
        label = Value(label),
@@ -2583,6 +2635,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
     Expression<String>? categoryId,
     Expression<String>? cleanliness,
     Expression<bool>? isActive,
+    Expression<String>? restoreWarning,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2595,6 +2648,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
       if (categoryId != null) 'category_id': categoryId,
       if (cleanliness != null) 'cleanliness': cleanliness,
       if (isActive != null) 'is_active': isActive,
+      if (restoreWarning != null) 'restore_warning': restoreWarning,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2609,6 +2663,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
     Value<String>? categoryId,
     Value<String>? cleanliness,
     Value<bool>? isActive,
+    Value<String?>? restoreWarning,
     Value<int>? rowid,
   }) {
     return BedsCompanion(
@@ -2621,6 +2676,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
       categoryId: categoryId ?? this.categoryId,
       cleanliness: cleanliness ?? this.cleanliness,
       isActive: isActive ?? this.isActive,
+      restoreWarning: restoreWarning ?? this.restoreWarning,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2655,6 +2711,9 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
+    if (restoreWarning.present) {
+      map['restore_warning'] = Variable<String>(restoreWarning.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2673,6 +2732,7 @@ class BedsCompanion extends UpdateCompanion<BedRow> {
           ..write('categoryId: $categoryId, ')
           ..write('cleanliness: $cleanliness, ')
           ..write('isActive: $isActive, ')
+          ..write('restoreWarning: $restoreWarning, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3855,6 +3915,21 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _afterRestoreMeta = const VerificationMeta(
+    'afterRestore',
+  );
+  @override
+  late final GeneratedColumn<bool> afterRestore = GeneratedColumn<bool>(
+    'after_restore',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("after_restore" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3875,6 +3950,7 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
     closedBy,
     needsReview,
     openedFrom,
+    afterRestore,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4016,6 +4092,15 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
         openedFrom.isAcceptableOrUnknown(data['opened_from']!, _openedFromMeta),
       );
     }
+    if (data.containsKey('after_restore')) {
+      context.handle(
+        _afterRestoreMeta,
+        afterRestore.isAcceptableOrUnknown(
+          data['after_restore']!,
+          _afterRestoreMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4097,6 +4182,10 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
         DriftSqlType.string,
         data['${effectivePrefix}opened_from'],
       ),
+      afterRestore: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}after_restore'],
+      )!,
     );
   }
 
@@ -4137,6 +4226,12 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
   /// The count the opening float came from (a closed shift's id or a
   /// `drawer_events` id); null for shifts from before v10.
   final String? openedFrom;
+
+  /// Open in the cloud when a catch-up found another shift open here: the
+  /// older of the two. It takes no money, never moves the drawer's float,
+  /// and only a supervisor closes it, always to review ("closed after
+  /// restore"). Exempt from the one-open-shift index.
+  final bool afterRestore;
   const ShiftRow({
     required this.id,
     required this.createdAt,
@@ -4156,6 +4251,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
     this.closedBy,
     required this.needsReview,
     this.openedFrom,
+    required this.afterRestore,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4196,6 +4292,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
     if (!nullToAbsent || openedFrom != null) {
       map['opened_from'] = Variable<String>(openedFrom);
     }
+    map['after_restore'] = Variable<bool>(afterRestore);
     return map;
   }
 
@@ -4237,6 +4334,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       openedFrom: openedFrom == null && nullToAbsent
           ? const Value.absent()
           : Value(openedFrom),
+      afterRestore: Value(afterRestore),
     );
   }
 
@@ -4264,6 +4362,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       closedBy: serializer.fromJson<String?>(json['closed_by']),
       needsReview: serializer.fromJson<bool>(json['needs_review']),
       openedFrom: serializer.fromJson<String?>(json['opened_from']),
+      afterRestore: serializer.fromJson<bool>(json['after_restore']),
     );
   }
   @override
@@ -4288,6 +4387,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       'closed_by': serializer.toJson<String?>(closedBy),
       'needs_review': serializer.toJson<bool>(needsReview),
       'opened_from': serializer.toJson<String?>(openedFrom),
+      'after_restore': serializer.toJson<bool>(afterRestore),
     };
   }
 
@@ -4310,6 +4410,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
     Value<String?> closedBy = const Value.absent(),
     bool? needsReview,
     Value<String?> openedFrom = const Value.absent(),
+    bool? afterRestore,
   }) => ShiftRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -4331,6 +4432,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
     closedBy: closedBy.present ? closedBy.value : this.closedBy,
     needsReview: needsReview ?? this.needsReview,
     openedFrom: openedFrom.present ? openedFrom.value : this.openedFrom,
+    afterRestore: afterRestore ?? this.afterRestore,
   );
   ShiftRow copyWithCompanion(ShiftsCompanion data) {
     return ShiftRow(
@@ -4366,6 +4468,9 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       openedFrom: data.openedFrom.present
           ? data.openedFrom.value
           : this.openedFrom,
+      afterRestore: data.afterRestore.present
+          ? data.afterRestore.value
+          : this.afterRestore,
     );
   }
 
@@ -4389,7 +4494,8 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           ..write('closeNote: $closeNote, ')
           ..write('closedBy: $closedBy, ')
           ..write('needsReview: $needsReview, ')
-          ..write('openedFrom: $openedFrom')
+          ..write('openedFrom: $openedFrom, ')
+          ..write('afterRestore: $afterRestore')
           ..write(')'))
         .toString();
   }
@@ -4414,6 +4520,7 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
     closedBy,
     needsReview,
     openedFrom,
+    afterRestore,
   );
   @override
   bool operator ==(Object other) =>
@@ -4436,7 +4543,8 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           other.closeNote == this.closeNote &&
           other.closedBy == this.closedBy &&
           other.needsReview == this.needsReview &&
-          other.openedFrom == this.openedFrom);
+          other.openedFrom == this.openedFrom &&
+          other.afterRestore == this.afterRestore);
 }
 
 class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
@@ -4458,6 +4566,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
   final Value<String?> closedBy;
   final Value<bool> needsReview;
   final Value<String?> openedFrom;
+  final Value<bool> afterRestore;
   final Value<int> rowid;
   const ShiftsCompanion({
     this.id = const Value.absent(),
@@ -4478,6 +4587,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     this.closedBy = const Value.absent(),
     this.needsReview = const Value.absent(),
     this.openedFrom = const Value.absent(),
+    this.afterRestore = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShiftsCompanion.insert({
@@ -4499,6 +4609,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     this.closedBy = const Value.absent(),
     this.needsReview = const Value.absent(),
     this.openedFrom = const Value.absent(),
+    this.afterRestore = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : userId = Value(userId),
        openedAt = Value(openedAt),
@@ -4523,6 +4634,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     Expression<String>? closedBy,
     Expression<bool>? needsReview,
     Expression<String>? openedFrom,
+    Expression<bool>? afterRestore,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4544,6 +4656,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
       if (closedBy != null) 'closed_by': closedBy,
       if (needsReview != null) 'needs_review': needsReview,
       if (openedFrom != null) 'opened_from': openedFrom,
+      if (afterRestore != null) 'after_restore': afterRestore,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4567,6 +4680,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     Value<String?>? closedBy,
     Value<bool>? needsReview,
     Value<String?>? openedFrom,
+    Value<bool>? afterRestore,
     Value<int>? rowid,
   }) {
     return ShiftsCompanion(
@@ -4588,6 +4702,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
       closedBy: closedBy ?? this.closedBy,
       needsReview: needsReview ?? this.needsReview,
       openedFrom: openedFrom ?? this.openedFrom,
+      afterRestore: afterRestore ?? this.afterRestore,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4649,6 +4764,9 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     if (openedFrom.present) {
       map['opened_from'] = Variable<String>(openedFrom.value);
     }
+    if (afterRestore.present) {
+      map['after_restore'] = Variable<bool>(afterRestore.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4676,6 +4794,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
           ..write('closedBy: $closedBy, ')
           ..write('needsReview: $needsReview, ')
           ..write('openedFrom: $openedFrom, ')
+          ..write('afterRestore: $afterRestore, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5650,6 +5769,17 @@ class $PaymentsTable extends Payments
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _firstReceiptNumberMeta =
+      const VerificationMeta('firstReceiptNumber');
+  @override
+  late final GeneratedColumn<String> firstReceiptNumber =
+      GeneratedColumn<String>(
+        'first_receipt_number',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5664,6 +5794,7 @@ class $PaymentsTable extends Payments
     method,
     mpesaCode,
     printCount,
+    firstReceiptNumber,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5761,6 +5892,15 @@ class $PaymentsTable extends Payments
         printCount.isAcceptableOrUnknown(data['print_count']!, _printCountMeta),
       );
     }
+    if (data.containsKey('first_receipt_number')) {
+      context.handle(
+        _firstReceiptNumberMeta,
+        firstReceiptNumber.isAcceptableOrUnknown(
+          data['first_receipt_number']!,
+          _firstReceiptNumberMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5818,6 +5958,10 @@ class $PaymentsTable extends Payments
         DriftSqlType.int,
         data['${effectivePrefix}print_count'],
       )!,
+      firstReceiptNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}first_receipt_number'],
+      ),
     );
   }
 
@@ -5841,6 +5985,11 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   final String method;
   final String? mpesaCode;
   final int printCount;
+
+  /// v13 (story/desk-db-guards-4): the number first printed on this receipt,
+  /// when a catch-up found it given to another payment in the cloud and
+  /// gave this one the next free number. Null otherwise.
+  final String? firstReceiptNumber;
   const PaymentRow({
     required this.id,
     required this.createdAt,
@@ -5854,6 +6003,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     required this.method,
     this.mpesaCode,
     required this.printCount,
+    this.firstReceiptNumber,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5872,6 +6022,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       map['mpesa_code'] = Variable<String>(mpesaCode);
     }
     map['print_count'] = Variable<int>(printCount);
+    if (!nullToAbsent || firstReceiptNumber != null) {
+      map['first_receipt_number'] = Variable<String>(firstReceiptNumber);
+    }
     return map;
   }
 
@@ -5891,6 +6044,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ? const Value.absent()
           : Value(mpesaCode),
       printCount: Value(printCount),
+      firstReceiptNumber: firstReceiptNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstReceiptNumber),
     );
   }
 
@@ -5912,6 +6068,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       method: serializer.fromJson<String>(json['method']),
       mpesaCode: serializer.fromJson<String?>(json['mpesa_code']),
       printCount: serializer.fromJson<int>(json['print_count']),
+      firstReceiptNumber: serializer.fromJson<String?>(
+        json['first_receipt_number'],
+      ),
     );
   }
   @override
@@ -5930,6 +6089,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       'method': serializer.toJson<String>(method),
       'mpesa_code': serializer.toJson<String?>(mpesaCode),
       'print_count': serializer.toJson<int>(printCount),
+      'first_receipt_number': serializer.toJson<String?>(firstReceiptNumber),
     };
   }
 
@@ -5946,6 +6106,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     String? method,
     Value<String?> mpesaCode = const Value.absent(),
     int? printCount,
+    Value<String?> firstReceiptNumber = const Value.absent(),
   }) => PaymentRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -5959,6 +6120,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     method: method ?? this.method,
     mpesaCode: mpesaCode.present ? mpesaCode.value : this.mpesaCode,
     printCount: printCount ?? this.printCount,
+    firstReceiptNumber: firstReceiptNumber.present
+        ? firstReceiptNumber.value
+        : this.firstReceiptNumber,
   );
   PaymentRow copyWithCompanion(PaymentsCompanion data) {
     return PaymentRow(
@@ -5982,6 +6146,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       printCount: data.printCount.present
           ? data.printCount.value
           : this.printCount,
+      firstReceiptNumber: data.firstReceiptNumber.present
+          ? data.firstReceiptNumber.value
+          : this.firstReceiptNumber,
     );
   }
 
@@ -5999,7 +6166,8 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ..write('amount: $amount, ')
           ..write('method: $method, ')
           ..write('mpesaCode: $mpesaCode, ')
-          ..write('printCount: $printCount')
+          ..write('printCount: $printCount, ')
+          ..write('firstReceiptNumber: $firstReceiptNumber')
           ..write(')'))
         .toString();
   }
@@ -6018,6 +6186,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     method,
     mpesaCode,
     printCount,
+    firstReceiptNumber,
   );
   @override
   bool operator ==(Object other) =>
@@ -6034,7 +6203,8 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           other.amount == this.amount &&
           other.method == this.method &&
           other.mpesaCode == this.mpesaCode &&
-          other.printCount == this.printCount);
+          other.printCount == this.printCount &&
+          other.firstReceiptNumber == this.firstReceiptNumber);
 }
 
 class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
@@ -6050,6 +6220,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<String> method;
   final Value<String?> mpesaCode;
   final Value<int> printCount;
+  final Value<String?> firstReceiptNumber;
   final Value<int> rowid;
   const PaymentsCompanion({
     this.id = const Value.absent(),
@@ -6064,6 +6235,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.method = const Value.absent(),
     this.mpesaCode = const Value.absent(),
     this.printCount = const Value.absent(),
+    this.firstReceiptNumber = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PaymentsCompanion.insert({
@@ -6079,6 +6251,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     required String method,
     this.mpesaCode = const Value.absent(),
     this.printCount = const Value.absent(),
+    this.firstReceiptNumber = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : receiptNumber = Value(receiptNumber),
        shiftId = Value(shiftId),
@@ -6099,6 +6272,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Expression<String>? method,
     Expression<String>? mpesaCode,
     Expression<int>? printCount,
+    Expression<String>? firstReceiptNumber,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6114,6 +6288,8 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       if (method != null) 'method': method,
       if (mpesaCode != null) 'mpesa_code': mpesaCode,
       if (printCount != null) 'print_count': printCount,
+      if (firstReceiptNumber != null)
+        'first_receipt_number': firstReceiptNumber,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6131,6 +6307,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Value<String>? method,
     Value<String?>? mpesaCode,
     Value<int>? printCount,
+    Value<String?>? firstReceiptNumber,
     Value<int>? rowid,
   }) {
     return PaymentsCompanion(
@@ -6146,6 +6323,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       method: method ?? this.method,
       mpesaCode: mpesaCode ?? this.mpesaCode,
       printCount: printCount ?? this.printCount,
+      firstReceiptNumber: firstReceiptNumber ?? this.firstReceiptNumber,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6189,6 +6367,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     if (printCount.present) {
       map['print_count'] = Variable<int>(printCount.value);
     }
+    if (firstReceiptNumber.present) {
+      map['first_receipt_number'] = Variable<String>(firstReceiptNumber.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6210,6 +6391,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
           ..write('method: $method, ')
           ..write('mpesaCode: $mpesaCode, ')
           ..write('printCount: $printCount, ')
+          ..write('firstReceiptNumber: $firstReceiptNumber, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7241,6 +7423,17 @@ class $RefundsTable extends Refunds with TableInfo<$RefundsTable, RefundRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _firstReceiptNumberMeta =
+      const VerificationMeta('firstReceiptNumber');
+  @override
+  late final GeneratedColumn<String> firstReceiptNumber =
+      GeneratedColumn<String>(
+        'first_receipt_number',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -7261,6 +7454,7 @@ class $RefundsTable extends Refunds with TableInfo<$RefundsTable, RefundRow> {
     receiptNumber,
     payoutPhone,
     printCount,
+    firstReceiptNumber,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7406,6 +7600,15 @@ class $RefundsTable extends Refunds with TableInfo<$RefundsTable, RefundRow> {
         printCount.isAcceptableOrUnknown(data['print_count']!, _printCountMeta),
       );
     }
+    if (data.containsKey('first_receipt_number')) {
+      context.handle(
+        _firstReceiptNumberMeta,
+        firstReceiptNumber.isAcceptableOrUnknown(
+          data['first_receipt_number']!,
+          _firstReceiptNumberMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -7487,6 +7690,10 @@ class $RefundsTable extends Refunds with TableInfo<$RefundsTable, RefundRow> {
         DriftSqlType.int,
         data['${effectivePrefix}print_count'],
       )!,
+      firstReceiptNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}first_receipt_number'],
+      ),
     );
   }
 
@@ -7519,6 +7726,9 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
   /// the desk; stored like a guest phone). Null for cash.
   final String? payoutPhone;
   final int printCount;
+
+  /// v13: as `payments.first_receipt_number`, for a REFUND receipt.
+  final String? firstReceiptNumber;
   const RefundRow({
     required this.id,
     required this.createdAt,
@@ -7538,6 +7748,7 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
     this.receiptNumber,
     this.payoutPhone,
     required this.printCount,
+    this.firstReceiptNumber,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7574,6 +7785,9 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
       map['payout_phone'] = Variable<String>(payoutPhone);
     }
     map['print_count'] = Variable<int>(printCount);
+    if (!nullToAbsent || firstReceiptNumber != null) {
+      map['first_receipt_number'] = Variable<String>(firstReceiptNumber);
+    }
     return map;
   }
 
@@ -7611,6 +7825,9 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
           ? const Value.absent()
           : Value(payoutPhone),
       printCount: Value(printCount),
+      firstReceiptNumber: firstReceiptNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstReceiptNumber),
     );
   }
 
@@ -7638,6 +7855,9 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
       receiptNumber: serializer.fromJson<String?>(json['receipt_number']),
       payoutPhone: serializer.fromJson<String?>(json['payout_phone']),
       printCount: serializer.fromJson<int>(json['print_count']),
+      firstReceiptNumber: serializer.fromJson<String?>(
+        json['first_receipt_number'],
+      ),
     );
   }
   @override
@@ -7662,6 +7882,7 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
       'receipt_number': serializer.toJson<String?>(receiptNumber),
       'payout_phone': serializer.toJson<String?>(payoutPhone),
       'print_count': serializer.toJson<int>(printCount),
+      'first_receipt_number': serializer.toJson<String?>(firstReceiptNumber),
     };
   }
 
@@ -7684,6 +7905,7 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
     Value<String?> receiptNumber = const Value.absent(),
     Value<String?> payoutPhone = const Value.absent(),
     int? printCount,
+    Value<String?> firstReceiptNumber = const Value.absent(),
   }) => RefundRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -7705,6 +7927,9 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
         : this.receiptNumber,
     payoutPhone: payoutPhone.present ? payoutPhone.value : this.payoutPhone,
     printCount: printCount ?? this.printCount,
+    firstReceiptNumber: firstReceiptNumber.present
+        ? firstReceiptNumber.value
+        : this.firstReceiptNumber,
   );
   RefundRow copyWithCompanion(RefundsCompanion data) {
     return RefundRow(
@@ -7738,6 +7963,9 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
       printCount: data.printCount.present
           ? data.printCount.value
           : this.printCount,
+      firstReceiptNumber: data.firstReceiptNumber.present
+          ? data.firstReceiptNumber.value
+          : this.firstReceiptNumber,
     );
   }
 
@@ -7761,7 +7989,8 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
           ..write('paidAt: $paidAt, ')
           ..write('receiptNumber: $receiptNumber, ')
           ..write('payoutPhone: $payoutPhone, ')
-          ..write('printCount: $printCount')
+          ..write('printCount: $printCount, ')
+          ..write('firstReceiptNumber: $firstReceiptNumber')
           ..write(')'))
         .toString();
   }
@@ -7786,6 +8015,7 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
     receiptNumber,
     payoutPhone,
     printCount,
+    firstReceiptNumber,
   );
   @override
   bool operator ==(Object other) =>
@@ -7808,7 +8038,8 @@ class RefundRow extends DataClass implements Insertable<RefundRow> {
           other.paidAt == this.paidAt &&
           other.receiptNumber == this.receiptNumber &&
           other.payoutPhone == this.payoutPhone &&
-          other.printCount == this.printCount);
+          other.printCount == this.printCount &&
+          other.firstReceiptNumber == this.firstReceiptNumber);
 }
 
 class RefundsCompanion extends UpdateCompanion<RefundRow> {
@@ -7830,6 +8061,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
   final Value<String?> receiptNumber;
   final Value<String?> payoutPhone;
   final Value<int> printCount;
+  final Value<String?> firstReceiptNumber;
   final Value<int> rowid;
   const RefundsCompanion({
     this.id = const Value.absent(),
@@ -7850,6 +8082,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
     this.receiptNumber = const Value.absent(),
     this.payoutPhone = const Value.absent(),
     this.printCount = const Value.absent(),
+    this.firstReceiptNumber = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RefundsCompanion.insert({
@@ -7871,6 +8104,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
     this.receiptNumber = const Value.absent(),
     this.payoutPhone = const Value.absent(),
     this.printCount = const Value.absent(),
+    this.firstReceiptNumber = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : stayId = Value(stayId),
        nights = Value(nights),
@@ -7897,6 +8131,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
     Expression<String>? receiptNumber,
     Expression<String>? payoutPhone,
     Expression<int>? printCount,
+    Expression<String>? firstReceiptNumber,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7918,6 +8153,8 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
       if (receiptNumber != null) 'receipt_number': receiptNumber,
       if (payoutPhone != null) 'payout_phone': payoutPhone,
       if (printCount != null) 'print_count': printCount,
+      if (firstReceiptNumber != null)
+        'first_receipt_number': firstReceiptNumber,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7941,6 +8178,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
     Value<String?>? receiptNumber,
     Value<String?>? payoutPhone,
     Value<int>? printCount,
+    Value<String?>? firstReceiptNumber,
     Value<int>? rowid,
   }) {
     return RefundsCompanion(
@@ -7962,6 +8200,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
       receiptNumber: receiptNumber ?? this.receiptNumber,
       payoutPhone: payoutPhone ?? this.payoutPhone,
       printCount: printCount ?? this.printCount,
+      firstReceiptNumber: firstReceiptNumber ?? this.firstReceiptNumber,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8023,6 +8262,9 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
     if (printCount.present) {
       map['print_count'] = Variable<int>(printCount.value);
     }
+    if (firstReceiptNumber.present) {
+      map['first_receipt_number'] = Variable<String>(firstReceiptNumber.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8050,6 +8292,7 @@ class RefundsCompanion extends UpdateCompanion<RefundRow> {
           ..write('receiptNumber: $receiptNumber, ')
           ..write('payoutPhone: $payoutPhone, ')
           ..write('printCount: $printCount, ')
+          ..write('firstReceiptNumber: $firstReceiptNumber, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16417,7 +16660,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'refunds_fixed_terms',
   );
   late final Trigger refundsPaidOnce = Trigger(
-    'CREATE TRIGGER refunds_paid_once BEFORE UPDATE ON refunds WHEN OLD.paid_at IS NOT NULL AND(NEW.paid_at IS NOT OLD.paid_at OR NEW.method IS NOT OLD.method OR NEW.mpesa_code IS NOT OLD.mpesa_code OR NEW.shift_id IS NOT OLD.shift_id OR NEW.paid_by IS NOT OLD.paid_by OR NEW.receipt_number IS NOT OLD.receipt_number OR NEW.payout_phone IS NOT OLD.payout_phone)BEGIN SELECT RAISE (ABORT, \'refund is already paid\');END',
+    'CREATE TRIGGER refunds_paid_once BEFORE UPDATE ON refunds WHEN OLD.paid_at IS NOT NULL AND(NEW.paid_at IS NOT OLD.paid_at OR NEW.method IS NOT OLD.method OR NEW.mpesa_code IS NOT OLD.mpesa_code OR NEW.shift_id IS NOT OLD.shift_id OR NEW.paid_by IS NOT OLD.paid_by OR(NEW.receipt_number IS NOT OLD.receipt_number AND NOT(OLD.first_receipt_number IS NULL AND NEW.first_receipt_number IS OLD.receipt_number))OR(NEW.first_receipt_number IS NOT OLD.first_receipt_number AND NEW.receipt_number IS OLD.receipt_number)OR NEW.payout_phone IS NOT OLD.payout_phone)BEGIN SELECT RAISE (ABORT, \'refund is already paid\');END',
     'refunds_paid_once',
   );
   late final Trigger refundsPaidIfApproved = Trigger(
@@ -16528,7 +16771,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final Index shiftsOneOpenPerDevice = Index(
     'shifts_one_open_per_device',
-    'CREATE UNIQUE INDEX shifts_one_open_per_device ON shifts (device_id) WHERE status = \'open\'',
+    'CREATE UNIQUE INDEX shifts_one_open_per_device ON shifts (device_id) WHERE status = \'open\' AND after_restore = 0',
   );
   late final Index staysGuest = Index(
     'stays_guest',
@@ -20696,6 +20939,7 @@ typedef $$BedsTableCreateCompanionBuilder = BedsCompanion Function({
   required String categoryId,
   required String cleanliness,
   Value<bool> isActive,
+  Value<String?> restoreWarning,
   Value<int> rowid,
 });
 typedef $$BedsTableUpdateCompanionBuilder = BedsCompanion Function({
@@ -20708,6 +20952,7 @@ typedef $$BedsTableUpdateCompanionBuilder = BedsCompanion Function({
   Value<String> categoryId,
   Value<String> cleanliness,
   Value<bool> isActive,
+  Value<String?> restoreWarning,
   Value<int> rowid,
 });
 
@@ -20830,6 +21075,11 @@ class $$BedsTableFilterComposer extends Composer<_$AppDatabase, $BedsTable> {
 
   ColumnFilters<bool> get isActive => $composableBuilder(
     column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get restoreWarning => $composableBuilder(
+    column: $table.restoreWarning,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20973,6 +21223,11 @@ class $$BedsTableOrderingComposer extends Composer<_$AppDatabase, $BedsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get restoreWarning => $composableBuilder(
+    column: $table.restoreWarning,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoomsTableOrderingComposer get roomId {
     final $$RoomsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -21051,6 +21306,11 @@ class $$BedsTableAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<String> get restoreWarning => $composableBuilder(
+    column: $table.restoreWarning,
+    builder: (column) => column,
+  );
 
   $$RoomsTableAnnotationComposer get roomId {
     final $$RoomsTableAnnotationComposer composer = $composerBuilder(
@@ -21192,6 +21452,7 @@ class $$BedsTableTableManager
                 Value<String> categoryId = const Value.absent(),
                 Value<String> cleanliness = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> restoreWarning = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BedsCompanion(
                 id: id,
@@ -21203,6 +21464,7 @@ class $$BedsTableTableManager
                 categoryId: categoryId,
                 cleanliness: cleanliness,
                 isActive: isActive,
+                restoreWarning: restoreWarning,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -21216,6 +21478,7 @@ class $$BedsTableTableManager
                 required String categoryId,
                 required String cleanliness,
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> restoreWarning = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BedsCompanion.insert(
                 id: id,
@@ -21227,6 +21490,7 @@ class $$BedsTableTableManager
                 categoryId: categoryId,
                 cleanliness: cleanliness,
                 isActive: isActive,
+                restoreWarning: restoreWarning,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22070,6 +22334,7 @@ typedef $$ShiftsTableCreateCompanionBuilder = ShiftsCompanion Function({
   Value<String?> closedBy,
   Value<bool> needsReview,
   Value<String?> openedFrom,
+  Value<bool> afterRestore,
   Value<int> rowid,
 });
 typedef $$ShiftsTableUpdateCompanionBuilder = ShiftsCompanion Function({
@@ -22091,6 +22356,7 @@ typedef $$ShiftsTableUpdateCompanionBuilder = ShiftsCompanion Function({
   Value<String?> closedBy,
   Value<bool> needsReview,
   Value<String?> openedFrom,
+  Value<bool> afterRestore,
   Value<int> rowid,
 });
 
@@ -22274,6 +22540,11 @@ class $$ShiftsTableFilterComposer
 
   ColumnFilters<String> get openedFrom => $composableBuilder(
     column: $table.openedFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get afterRestore => $composableBuilder(
+    column: $table.afterRestore,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22488,6 +22759,11 @@ class $$ShiftsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get afterRestore => $composableBuilder(
+    column: $table.afterRestore,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$UsersTableOrderingComposer get userId {
     final $$UsersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -22603,6 +22879,11 @@ class $$ShiftsTableAnnotationComposer
 
   GeneratedColumn<String> get openedFrom => $composableBuilder(
     column: $table.openedFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get afterRestore => $composableBuilder(
+    column: $table.afterRestore,
     builder: (column) => column,
   );
 
@@ -22780,6 +23061,7 @@ class $$ShiftsTableTableManager
                 Value<String?> closedBy = const Value.absent(),
                 Value<bool> needsReview = const Value.absent(),
                 Value<String?> openedFrom = const Value.absent(),
+                Value<bool> afterRestore = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShiftsCompanion(
                 id: id,
@@ -22800,6 +23082,7 @@ class $$ShiftsTableTableManager
                 closedBy: closedBy,
                 needsReview: needsReview,
                 openedFrom: openedFrom,
+                afterRestore: afterRestore,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22822,6 +23105,7 @@ class $$ShiftsTableTableManager
                 Value<String?> closedBy = const Value.absent(),
                 Value<bool> needsReview = const Value.absent(),
                 Value<String?> openedFrom = const Value.absent(),
+                Value<bool> afterRestore = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShiftsCompanion.insert(
                 id: id,
@@ -22842,6 +23126,7 @@ class $$ShiftsTableTableManager
                 closedBy: closedBy,
                 needsReview: needsReview,
                 openedFrom: openedFrom,
+                afterRestore: afterRestore,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -23955,6 +24240,7 @@ typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   required String method,
   Value<String?> mpesaCode,
   Value<int> printCount,
+  Value<String?> firstReceiptNumber,
   Value<int> rowid,
 });
 typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
@@ -23970,6 +24256,7 @@ typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<String> method,
   Value<String?> mpesaCode,
   Value<int> printCount,
+  Value<String?> firstReceiptNumber,
   Value<int> rowid,
 });
 
@@ -24086,6 +24373,11 @@ class $$PaymentsTableFilterComposer
 
   ColumnFilters<int> get printCount => $composableBuilder(
     column: $table.printCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get firstReceiptNumber => $composableBuilder(
+    column: $table.firstReceiptNumber,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24220,6 +24512,11 @@ class $$PaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get firstReceiptNumber => $composableBuilder(
+    column: $table.firstReceiptNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ShiftsTableOrderingComposer get shiftId {
     final $$ShiftsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -24309,6 +24606,11 @@ class $$PaymentsTableAnnotationComposer
 
   GeneratedColumn<int> get printCount => $composableBuilder(
     column: $table.printCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get firstReceiptNumber => $composableBuilder(
+    column: $table.firstReceiptNumber,
     builder: (column) => column,
   );
 
@@ -24428,6 +24730,7 @@ class $$PaymentsTableTableManager
                 Value<String> method = const Value.absent(),
                 Value<String?> mpesaCode = const Value.absent(),
                 Value<int> printCount = const Value.absent(),
+                Value<String?> firstReceiptNumber = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PaymentsCompanion(
                 id: id,
@@ -24442,6 +24745,7 @@ class $$PaymentsTableTableManager
                 method: method,
                 mpesaCode: mpesaCode,
                 printCount: printCount,
+                firstReceiptNumber: firstReceiptNumber,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -24458,6 +24762,7 @@ class $$PaymentsTableTableManager
                 required String method,
                 Value<String?> mpesaCode = const Value.absent(),
                 Value<int> printCount = const Value.absent(),
+                Value<String?> firstReceiptNumber = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PaymentsCompanion.insert(
                 id: id,
@@ -24472,6 +24777,7 @@ class $$PaymentsTableTableManager
                 method: method,
                 mpesaCode: mpesaCode,
                 printCount: printCount,
+                firstReceiptNumber: firstReceiptNumber,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -25260,6 +25566,7 @@ typedef $$RefundsTableCreateCompanionBuilder = RefundsCompanion Function({
   Value<String?> receiptNumber,
   Value<String?> payoutPhone,
   Value<int> printCount,
+  Value<String?> firstReceiptNumber,
   Value<int> rowid,
 });
 typedef $$RefundsTableUpdateCompanionBuilder = RefundsCompanion Function({
@@ -25281,6 +25588,7 @@ typedef $$RefundsTableUpdateCompanionBuilder = RefundsCompanion Function({
   Value<String?> receiptNumber,
   Value<String?> payoutPhone,
   Value<int> printCount,
+  Value<String?> firstReceiptNumber,
   Value<int> rowid,
 });
 
@@ -25453,6 +25761,11 @@ class $$RefundsTableFilterComposer
 
   ColumnFilters<int> get printCount => $composableBuilder(
     column: $table.printCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get firstReceiptNumber => $composableBuilder(
+    column: $table.firstReceiptNumber,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -25653,6 +25966,11 @@ class $$RefundsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get firstReceiptNumber => $composableBuilder(
+    column: $table.firstReceiptNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$StaysTableOrderingComposer get stayId {
     final $$StaysTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -25804,6 +26122,11 @@ class $$RefundsTableAnnotationComposer
 
   GeneratedColumn<int> get printCount => $composableBuilder(
     column: $table.printCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get firstReceiptNumber => $composableBuilder(
+    column: $table.firstReceiptNumber,
     builder: (column) => column,
   );
 
@@ -25977,6 +26300,7 @@ class $$RefundsTableTableManager
                 Value<String?> receiptNumber = const Value.absent(),
                 Value<String?> payoutPhone = const Value.absent(),
                 Value<int> printCount = const Value.absent(),
+                Value<String?> firstReceiptNumber = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RefundsCompanion(
                 id: id,
@@ -25997,6 +26321,7 @@ class $$RefundsTableTableManager
                 receiptNumber: receiptNumber,
                 payoutPhone: payoutPhone,
                 printCount: printCount,
+                firstReceiptNumber: firstReceiptNumber,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -26019,6 +26344,7 @@ class $$RefundsTableTableManager
                 Value<String?> receiptNumber = const Value.absent(),
                 Value<String?> payoutPhone = const Value.absent(),
                 Value<int> printCount = const Value.absent(),
+                Value<String?> firstReceiptNumber = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RefundsCompanion.insert(
                 id: id,
@@ -26039,6 +26365,7 @@ class $$RefundsTableTableManager
                 receiptNumber: receiptNumber,
                 payoutPhone: payoutPhone,
                 printCount: printCount,
+                firstReceiptNumber: firstReceiptNumber,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
