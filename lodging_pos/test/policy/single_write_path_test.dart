@@ -15,6 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// - `core/sync/pulled_rows.dart`: **the one exception for synced
 ///   tables**, rows the pull brings from the owner's side (they come with
 ///   their own audit rows and are never pushed back).
+/// - `core/sync/restored_rows.dart`: rows a catch-up brings back from the
+///   cloud (story/desk-db-guards-3): this desk's own records, already in
+///   the cloud, with their audit rows; the catch-up itself is audited.
 void main() {
   final writes = RegExp(
     r'\.into\(|\b_?db\s*\.\s*(update|delete)\(|customUpdate\(|customInsert\('
@@ -39,6 +42,7 @@ void main() {
       'lib/features/backup/data/backup_service.dart',
       'lib/core/sync/sync_store.dart',
       'lib/core/sync/pulled_rows.dart',
+      'lib/core/sync/restored_rows.dart',
     ];
     final writers = [
       for (final f in dartFiles())
@@ -50,6 +54,7 @@ void main() {
     ];
     expect(strays, isEmpty, reason: 'write through writeWithAudit instead');
     expect(writers, contains('lib/core/sync/pulled_rows.dart'));
+    expect(writers, contains('lib/core/sync/restored_rows.dart'));
   });
 
   test('sync_store.dart writes only sync_state and the outbox', () {

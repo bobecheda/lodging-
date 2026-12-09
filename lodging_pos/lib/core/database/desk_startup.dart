@@ -184,6 +184,8 @@ final class PendingRestore {
     required this.counterFloor,
     required this.previous,
     this.cloudChecked = false,
+    this.cloudNewerAt,
+    this.cloudTopReceipt,
   });
 
   factory PendingRestore.fromJson(Map<String, Object?> json) => PendingRestore(
@@ -194,11 +196,24 @@ final class PendingRestore {
       (json['previous']! as Map).cast<String, Object?>(),
     ),
     cloudChecked: json['cloud_checked'] == true,
+    cloudNewerAt: switch (json['cloud_newer_at']) {
+      final String at => DateTime.parse(at).toUtc(),
+      _ => null,
+    },
+    cloudTopReceipt: json['cloud_top_receipt'] as String?,
   );
 
   /// The cloud was checked first (a desk that has synced;
   /// story/restore-cloud-check).
   final bool cloudChecked;
+
+  /// The cloud's newest record from this desk, when it is newer than the
+  /// restored file (story/desk-db-guards-3): the file opens behind the
+  /// cloud, and the owner brings those records back. Null otherwise.
+  final DateTime? cloudNewerAt;
+
+  /// The cloud's highest receipt number from this desk, then.
+  final String? cloudTopReceipt;
 
   /// The owner's user id.
   final String acceptedBy;
@@ -216,12 +231,15 @@ final class PendingRestore {
     'counter_floor': counterFloor,
     'previous': previous.toJson(),
     'cloud_checked': cloudChecked,
+    if (cloudNewerAt case final at?)
+      'cloud_newer_at': at.toUtc().toIso8601String(),
+    'cloud_top_receipt': ?cloudTopReceipt,
   };
 }
 
 /// The operations after which the mark moves (story/desk-db-guards-2):
-/// every receipt number issued, every shift opened or closed and every
-/// drawer count.
+/// every receipt number issued, every shift opened or closed, every drawer
+/// count and every catch-up with the cloud (story/desk-db-guards-3).
 const markActions = {
   'payment.create',
   'refund.pay',
@@ -230,6 +248,7 @@ const markActions = {
   'drawer.start',
   'drawer.check',
   'drawer.collect',
+  'desk.restore_caught_up',
 };
 
 /// Whether an operation that recorded [actions] moves the mark.

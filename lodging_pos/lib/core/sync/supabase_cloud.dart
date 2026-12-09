@@ -119,6 +119,49 @@ class SupabaseCloud implements Cloud {
   });
 
   @override
+  Future<RestoredDesk> restoreDesk({
+    required String code,
+    required String ownerEmail,
+    required String ownerPassword,
+  }) async {
+    final data = await _guard(() async {
+      try {
+        final response = await _desk.functions.invoke(
+          'connect-desk',
+          body: {
+            'mode': 'restore',
+            'catch_up_code': code,
+            'owner_email': ownerEmail,
+            'owner_password': ownerPassword,
+          },
+        );
+        return (response.data as Map).cast<String, Object?>();
+      } on FunctionException catch (e) {
+        // The owner's email or password: said as a refused sign-in.
+        if (e.status == 401) return const {'signed_in': false};
+        rethrow;
+      }
+    });
+    if (data['signed_in'] == false) {
+      throw const CloudSignInRefused('Wrong email or password.');
+    }
+    if (data['problem'] case final String problem) {
+      throw CatchUpCodeRefused(
+        CatchUpCodeProblem.values.byName(problem),
+        triesLeft: (data['tries_left'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return RestoredDesk(
+      credentials: DeskCredentials(
+        email: data['device_email']! as String,
+        secret: data['device_secret']! as String,
+      ),
+      deviceId: data['device_id']! as String,
+      ownerUserId: data['owner_user_id']! as String,
+    );
+  }
+
+  @override
   Future<void> signInDesk(DeskCredentials credentials) => _guard(() async {
     await _desk.auth.signInWithPassword(
       email: credentials.email,
@@ -227,6 +270,39 @@ class SupabaseCloud implements Cloud {
       openShiftId: answer['open_shift'] as String?,
     );
   });
+
+  @override
+  Future<void> openCatchUp(String code) async {
+    final answer = await _asDesk(
+      (c) async =>
+          (await c.rpc('desk_catch_up', params: {'p_code': code}) as Map)
+              .cast<String, Object?>(),
+    );
+    if (answer['ok'] == true) return;
+    throw CatchUpCodeRefused(
+      CatchUpCodeProblem.values.byName(answer['problem']! as String),
+      triesLeft: (answer['tries_left'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> ownRows(
+    String table, {
+    String? after,
+    required int limit,
+  }) => _asDesk(
+    (c) async => [
+      for (final r in await c.rpc(
+        'desk_own_rows',
+        params: {'p_table': table, 'p_after': after, 'p_limit': limit},
+      ) as List)
+        (r as Map).cast<String, Object?>(),
+    ],
+  );
+
+  @override
+  Future<void> finishCatchUp() =>
+      _asDesk((c) async => c.rpc('desk_finish_catch_up'));
 
   @override
   Future<void> signInOwner(String email, String password) => _guard(

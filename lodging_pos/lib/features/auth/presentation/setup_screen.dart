@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/startup/catch_up.dart';
 import '../../../app/widgets/buttons.dart';
 import '../../../app/widgets/labeled_field.dart';
 import '../../../app/widgets/notes.dart';
 import '../../../app/widgets/split_gate_layout.dart';
+import '../../../core/auth/password_hasher.dart';
 import '../../../core/settings/settings_repository.dart';
+import '../../../core/support_contact.dart';
+import '../../../core/sync/sync_providers.dart';
 import '../data/user_repository.dart';
 import '../domain/setup.dart';
 import 'auth_providers.dart';
@@ -14,7 +18,9 @@ import 'auth_providers.dart';
 /// then adds the supervisor. On a database from before the owner role, the
 /// same screen asks only for the owner's account, before anyone may sign in
 /// ([SetupState.needsOwner]). Unreachable once the owner exists (see the
-/// router).
+/// router). On a new disk after the old one died, the owner instead brings
+/// this desk back from the cloud with the technician's code
+/// (story/desk-db-guards-3, [SyncEngine.restoreFromCloud]).
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
 
@@ -30,13 +36,93 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   String? _formError;
   var _busy = false;
 
+  /// Bringing a dead disk's desk back instead of setting up a new one.
+  var _restoring = false;
+  final _email = TextEditingController();
+  final _cloudPassword = TextEditingController();
+  final _code = TextEditingController();
+  String? _restoreError;
+
   @override
   void dispose() {
     for (final c in _fields.values) {
       c.dispose();
     }
+    _email.dispose();
+    _cloudPassword.dispose();
+    _code.dispose();
     super.dispose();
   }
+
+  Future<void> _restore() async {
+    final engine = ref.read(syncEngineProvider);
+    if (engine == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _restoreError = null;
+    });
+    try {
+      final report = await engine.restoreFromCloud(
+        code: _code.text.trim(),
+        ownerEmail: _email.text.trim(),
+        ownerPassword: _cloudPassword.text,
+        ownerPasswordHash: await ref
+            .read(passwordHasherProvider)
+            .hash(_cloudPassword.text),
+      );
+      ref.read(caughtUpProvider.notifier).show(report);
+      _done();
+    } on Object catch (e) {
+      clearRefusedField(e, code: _code, password: _cloudPassword);
+      if (mounted) setState(() => _restoreError = catchUpRefusedText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<Widget> _restoreForm() => [
+    LabeledField(
+      label: 'Owner’s email',
+      controller: _email,
+      fieldKey: const ValueKey('setup.restore.email'),
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.next,
+    ),
+    formGap,
+    LabeledField(
+      label: 'Owner’s password (as on the phone)',
+      controller: _cloudPassword,
+      fieldKey: const ValueKey('setup.restore.password'),
+      obscureText: true,
+      textInputAction: TextInputAction.next,
+    ),
+    formGap,
+    LabeledField(
+      label: 'Code from $supportName',
+      controller: _code,
+      fieldKey: const ValueKey('setup.restore.code'),
+      keyboardType: TextInputType.number,
+      onSubmitted: (_) => _restore(),
+    ),
+    formGap,
+    if (_restoreError != null) ...[
+      Note.error(_restoreError!, key: const ValueKey('setup.restore.error')),
+      formGap,
+    ],
+    AppButton.primary(
+      key: const ValueKey('setup.restore.submit'),
+      label: 'Bring this desk back',
+      large: true,
+      busy: _busy,
+      onPressed: _restore,
+    ),
+    formGap,
+    AppButton.secondary(
+      key: const ValueKey('setup.restore.cancel'),
+      label: 'Set up a new lodging instead',
+      onPressed: _busy ? null : () => setState(() => _restoring = false),
+    ),
+  ];
 
   SetupInput get _input => SetupInput(
     fullName: _fields[SetupField.fullName]!.text,
@@ -111,6 +197,19 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Widget build(BuildContext context) {
     final ownerOnly =
         ref.watch(setupStatusProvider).value == SetupState.needsOwner;
+    final canRestore = !ownerOnly && ref.watch(syncEngineProvider) != null;
+    if (_restoring && canRestore) {
+      return SplitGateLayout(
+        title: 'Bring this desk back from the cloud',
+        subtitle:
+            'For a desk whose disk died: everything it sent comes back from '
+            'the cloud. You need a code from $supportName; it works once, for '
+            '30 minutes. Staff come back without passwords: you give them new '
+            'ones in Staff.',
+        showVersion: true,
+        children: _restoreForm(),
+      );
+    }
     return SplitGateLayout(
       title: ownerOnly ? "Create the owner's account" : 'Set up this lodging',
       subtitle: ownerOnly
@@ -148,6 +247,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           busy: _busy,
           onPressed: _submit,
         ),
+        if (canRestore) ...[
+          formGap,
+          AppButton.secondary(
+            key: const ValueKey('setup.restore'),
+            label: 'Bring this desk back from the cloud',
+            onPressed: _busy ? null : () => setState(() => _restoring = true),
+          ),
+        ],
       ],
     );
   }

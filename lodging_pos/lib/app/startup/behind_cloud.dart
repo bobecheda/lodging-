@@ -2,6 +2,7 @@ import '../../core/app_version.dart';
 import '../../core/audit/audit_writer.dart';
 import '../../core/auth/password_hasher.dart';
 import '../../core/auth/permissions.dart';
+import '../../core/auth/user_account.dart';
 import '../../core/clock/nairobi.dart';
 import '../../core/database/database.dart';
 import '../../core/sync/desk_behind.dart';
@@ -28,8 +29,9 @@ class BehindDetailsService {
   final UserRepository _users;
   final PasswordHasher _hasher;
 
-  /// The text for the technician; throws [BehindDetailsRefused].
-  Future<String> reveal(
+  /// The text for the technician, and the owner who asked (for the next
+  /// step, bringing the records back); throws [BehindDetailsRefused].
+  Future<({String text, UserAccount owner})> reveal(
     BehindEvidence evidence, {
     required String username,
     required String password,
@@ -53,13 +55,16 @@ class BehindDetailsService {
       entityId: device,
       details: {'found_at': evidence.foundAt.toUtc().toIso8601String()},
     );
-    return behindCopyText(
-      evidence,
-      deviceId: device,
-      version: versionLine(
-        AppBuild.current,
-        schemaVersion: latestSchemaVersion,
+    return (
+      text: behindCopyText(
+        evidence,
+        deviceId: device,
+        version: versionLine(
+          AppBuild.current,
+          schemaVersion: latestSchemaVersion,
+        ),
       ),
+      owner: stored.account,
     );
   }
 }

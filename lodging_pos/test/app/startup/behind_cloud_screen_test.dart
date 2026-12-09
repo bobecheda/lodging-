@@ -161,17 +161,56 @@ void main() {
       );
       await tapKey(tester, 'behind.details');
       expect(
-        find.textContaining('records from this desk that this PC doesn’t have'),
+        find.textContaining(
+          '1 record from this desk that this PC doesn’t have',
+        ),
         findsOneWidget,
       );
       await tapKey(tester, 'behind.copy');
-      expect(copied, contains('records from this desk that this PC'));
+      expect(copied, contains('1 record from this desk that this PC'));
       expect(copied, contains(device.substring(0, 8)));
       expect(await env.auditFor('desk.behind_details'), hasLength(1));
       // Still nothing unlocks the data.
       expect(locationOf(app), Routes.behindCloud);
     },
   );
+
+  testWidgets('the owner brings the records back with the technician’s '
+      'code: a wrong code says the tries left; the right one opens sign-in, '
+      'with what came back', (tester) async {
+    cloudHasNewerRecords();
+    final app = await pumpDeskApp(tester, env);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('behind.catchUp')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('behind.username')),
+      testOwner.username,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('behind.password')),
+      testOwner.password,
+    );
+    await tapKey(tester, 'behind.details');
+    final code = cloud.newCatchUpCode();
+
+    await tester.enterText(find.byKey(const ValueKey('behind.code')), '999999');
+    await tapKey(tester, 'behind.catchUp');
+    await tester.pumpAndSettle();
+    expect(find.text('That code isn’t right. 4 tries left.'), findsOneWidget);
+    expect(locationOf(app), Routes.behindCloud);
+
+    await tester.enterText(find.byKey(const ValueKey('behind.code')), code);
+    await tapKey(tester, 'behind.catchUp');
+    await tester.pumpAndSettle();
+    expect(locationOf(app), Routes.login);
+    expect(
+      find.textContaining('The records are back from the cloud: 1 added'),
+      findsOneWidget,
+    );
+    expect(await env.auditFor('desk.restore_caught_up'), hasLength(1));
+    expect(app.read(deskBehindProvider), isNull);
+    expect(find.text(behindBannerText), findsNothing);
+  });
 
   for (final size in deskSizes) {
     testWidgets('the refusal and the banner fit at '
@@ -180,6 +219,27 @@ void main() {
       final app = await pumpDeskApp(tester, env, size: size);
       await tester.pumpAndSettle();
       expect(locationOf(app), Routes.behindCloud);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the owner’s step fits at '
+        '${size.width.toInt()}×${size.height.toInt()}', (tester) async {
+      cloudHasNewerRecords();
+      await pumpDeskApp(tester, env, size: size);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('behind.username')),
+        testOwner.username,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('behind.password')),
+        testOwner.password,
+      );
+      await tapKey(tester, 'behind.details');
+      await tester.ensureVisible(find.byKey(const ValueKey('behind.catchUp')));
+      await tapKey(tester, 'behind.catchUp');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('behind.catchUpError')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

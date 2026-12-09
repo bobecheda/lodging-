@@ -1,13 +1,22 @@
 // connect-desk: connects a desk PC to the cloud (docs/sync.md).
 //
 // POST {
-//   mode: "connect" | "reconnect",
+//   mode: "connect" | "reconnect" | "restore",
 //   install_code?: string,      // connect only: a one-time code
 //   owner_email: string,
 //   owner_password: string,     // the owner's desk password
 //   owner_user_id: string,      // the owner's users.id on the desk
 //   device_id: string           // the desk's device id
 // }
+//
+// restore (story/desk-db-guards-3, a dead disk): POST { mode: "restore",
+//   catch_up_code, owner_email, owner_password } from a fresh install that
+//   knows neither its device id nor the owner's user id. The technician's
+//   one-time code names the desk; that desk's account is re-keyed and its
+//   catch-up opened.
+//   → 200 { device_email, device_secret, device_id, owner_user_id }
+//   → 200 { problem, tries_left }          (the code: wrong, expired, used, none)
+//
 // → 200 { device_email, device_secret }   (the secret is shown only here)
 // → 4xx { error }                         (a sentence for the owner)
 //
@@ -31,6 +40,7 @@ type Body = {
   owner_password?: string;
   owner_user_id?: string;
   device_id?: string;
+  catch_up_code?: string;
 };
 
 const json = (status: number, body: unknown) =>
@@ -67,6 +77,92 @@ function logged(step: string, error: unknown): void {
   console.error(`connect-desk: ${step}:`, error);
 }
 
+/// A dead disk: a fresh install takes back the desk the code names.
+async function restore(
+  email: string,
+  password: string,
+  code: string,
+): Promise<Response> {
+  const admin = createClient(url, serviceKey, noSession);
+  const anon = createClient(url, anonKey, noSession);
+  const { data: allowed, error: limitError } = await admin.rpc(
+    "connect_attempt_allowed",
+    { p_email: email },
+  );
+  if (limitError) {
+    logged("rate limit check", limitError);
+    return json(500, { error: say.unreachable });
+  }
+  const finish = async (
+    status: number,
+    payload: Record<string, unknown>,
+    ok = status === 200,
+  ) => {
+    const { error } = await admin.rpc("record_connect_attempt", {
+      p_email: email,
+      p_ok: ok,
+    });
+    if (error) logged("recording the attempt", error);
+    return json(status, payload);
+  };
+  const refuse = (status: number, error: string) => finish(status, { error });
+  if (allowed !== true) return refuse(429, say.tooManyTries);
+
+  const { data: owner, error: ownerError } = await admin.rpc("cloud_owner");
+  if (ownerError) {
+    logged("reading the owner", ownerError);
+    return refuse(500, say.unreachable);
+  }
+  if (!owner) return refuse(409, say.neverConnected);
+  if (owner.email !== email) return refuse(401, say.wrongPassword);
+  const { data: signedIn, error: signInError } = await anon.auth
+    .signInWithPassword({ email, password });
+  if (signInError || !signedIn.user) {
+    if (signInError) logged("owner sign-in", signInError);
+    return refuse(401, say.wrongPassword);
+  }
+
+  const { data: claim, error: claimError } = await admin.rpc(
+    "claim_catch_up_code",
+    { p_code: code },
+  );
+  if (claimError || !claim) {
+    logged("claiming the catch-up code", claimError);
+    return refuse(500, say.unreachable);
+  }
+  if (claim.ok !== true) {
+    return finish(
+      200,
+      { problem: claim.problem, tries_left: claim.tries_left ?? 0 },
+      false,
+    );
+  }
+  const deviceId = claim.device_id as string;
+  const { data: deskAuthId, error: lookupError } = await admin.rpc(
+    "desk_auth_user",
+    { p_device_id: deviceId },
+  );
+  if (lookupError || !deskAuthId) {
+    logged("looking up the desk", lookupError);
+    return refuse(409, say.neverConnected);
+  }
+  const secret = newSecret();
+  const { error: rekeyError } = await admin.auth.admin.updateUserById(
+    deskAuthId,
+    { password: secret, app_metadata: { role: "desk", device_id: deviceId } },
+  );
+  if (rekeyError) {
+    logged("re-keying the desk", rekeyError);
+    return refuse(500, say.deskNotSaved);
+  }
+  return finish(200, {
+    device_email: `${deviceId}@desk.lodging.invalid`,
+    device_secret: secret,
+    device_id: deviceId,
+    owner_user_id: owner.user_id,
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only." });
   let body: Body;
@@ -80,6 +176,12 @@ Deno.serve(async (req) => {
   const password = body.owner_password ?? "";
   const ownerUserId = body.owner_user_id ?? "";
   const deviceId = body.device_id ?? "";
+  if (mode === "restore") {
+    if (!email.includes("@") || password.length === 0 || !body.catch_up_code) {
+      return json(400, { error: say.badRequest });
+    }
+    return restore(email, password, body.catch_up_code);
+  }
   if (
     (mode !== "connect" && mode !== "reconnect") ||
     !email.includes("@") || password.length === 0 || !ownerUserId ||

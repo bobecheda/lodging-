@@ -77,7 +77,7 @@ Restoring is always deliberate. A backup older than the last one taken is refuse
 
 **The rule.**
 
-1. **Never accept a restore when the cloud has anything newer from this desk.** Every desk write has an audit row (single write path), so the test is: the cloud's newest `audit_log` row with this desk's `device_id` must not be newer than the restored file's newest audit entry. The check reads the cloud with the owner's own sign-in (the owner can already read every synced table), so it needs no cloud migration. Offline, a desk that has synced can't accept a restore; it waits for the internet. Raising the receipt counter alone would not be enough: the active-stay, open-shift, guest and M-Pesa conflicts and the lost drawer ledger would remain.
+1. **Never open a restored file as it is when the cloud has anything newer from this desk** (since story/desk-db-guards-3 the newer records are brought back from the cloud; see below). Every desk write has an audit row (single write path), so the test is: the cloud's newest `audit_log` row with this desk's `device_id` must not be newer than the restored file's newest audit entry. The check reads the cloud with the owner's own sign-in (the owner can already read every synced table), so it needs no cloud migration. Offline, a desk that has synced can't accept a restore; it waits for the internet. Raising the receipt counter alone would not be enough: the active-stay, open-shift, guest and M-Pesa conflicts and the lost drawer ledger would remain.
 2. **When the cloud has nothing newer, or the desk never connected,** the owner also types the number on the last receipt printed. Before the first sale, the counter moves past the highest of: the restored file's next number and last receipt, the last backup's last receipt (from the mark), the cloud's highest number for this device, and the paper receipt. The accept is audited as `database.restore_accepted` (the restored and the previous figures, the counter before and after).
 3. **The pull cursor is left as it is.** Rule 1 guarantees nothing in the cloud refers to rows the desk lost.
 
@@ -85,13 +85,24 @@ Restoring is always deliberate. A backup older than the last one taken is refuse
 
 - **A desk that never connected** (story/desk-db-guards): the owner's password is checked against the restored file (read-only); then the paper receipt number; then the mark is reset to the restored file with the restore pending. Once the file opens, before anyone signs in, the counter is raised and `database.restore_accepted` audited.
 - **A desk that has synced** (the restored file says so, or the desk still holds its cloud key; story/restore-cloud-check): the owner's password is checked by the cloud instead, by signing in as the owner with the email the file knows (`sync_state` `owner_email`; the screen asks for it when the file doesn't). The desk reads what the cloud holds from its own `device_id` (`Cloud.deskInCloud`: the newest `audit_log` entry and the highest receipt number in `payments` and `refunds`), then signs the owner out again.
-  - Anything newer than the restored file's last audit entry refuses the restore: "The cloud has newer records from this desk …". Nothing is written; this is a support call.
+  - Anything newer than the restored file's last audit entry no longer refuses it (story/desk-db-guards-3): the restore is accepted (the counter floor still passes the cloud's highest number), and the file opens **behind the cloud** (`BehindReason.newerThanBackup`, `desk.behind_cloud` audited), even offline. The refusal screen then shows, and the owner brings those records back with the technician's code (docs/sync.md, "Catching up").
   - Otherwise the counter floor also passes the cloud's highest number for this desk, and the audit says `cloud_checked: true`.
   - Offline, a build without cloud keys, or an account that isn't the owner's: the restore waits, and nothing is written.
 
 The cloud check needs no cloud migration: the owner can already read every synced table.
 
 The automated test `test/features/backup/data/backup_service_test.dart` restores a backup this way (opens it as the app's database) and checks that the schema matches and the stays, payments, receipt counter and audit log came through.
+
+## A dead disk
+
+The main backups live on the desk's own disk, so when that disk dies the cloud is the only copy outside the PC. The procedure (story/desk-db-guards-3; docs/sync.md, "A dead disk"):
+
+1. Meanwhile the lodging uses the paper receipt book.
+2. A new disk (or PC), Windows as before, the desk app installed from the same release.
+3. The technician makes a code in the Supabase SQL editor: `select app_private.new_catch_up_code();` and reads the 6 digits to the owner (30 minutes, once, 5 tries).
+4. On the first-run screen the owner chooses **Bring this desk back from the cloud** and types their email, their password as on the phone, and the code. Everything the desk had sent comes back; the receipt counter goes past the cloud's highest number.
+5. The owner signs in, gives the supervisor a new password in Staff (everyone comes back disabled, with no password: the cloud never keeps one); the supervisor does the same for receptionists.
+6. The paper book's entries are typed in. Anything the old disk hadn't sent yet is lost: that is why the desk syncs as it works.
 
 ## Go-live checklist
 

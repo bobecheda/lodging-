@@ -4,10 +4,12 @@ import '../../../core/app_version.dart';
 import '../../../core/audit/audit_writer.dart';
 import '../../../core/auth/password_hasher.dart';
 import '../../../core/clock/clock.dart';
-import '../../../core/clock/nairobi.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/desk_meta.dart';
 import '../../../core/database/desk_startup.dart';
+import '../../../core/sync/desk_behind.dart';
+import '../../../core/sync/sync_engine.dart';
+import '../../../core/sync/sync_store.dart';
 import '../../../core/sync/cloud.dart';
 
 /// The owner's account in the restored file, read without opening it for
@@ -113,6 +115,10 @@ class RestoreAcceptance {
       );
     }
     final now = clock.now();
+    final cloudLast = inCloud?.lastAuditAt;
+    final fileLast = live.figures.lastAuditAt;
+    final cloudNewer =
+        cloudLast != null && (fileLast == null || cloudLast.isAfter(fileLast));
     final floor = [
       live.nextReceiptNumber,
       receiptSerial(live.figures.lastReceipt) + 1,
@@ -132,6 +138,8 @@ class RestoreAcceptance {
           counterFloor: floor,
           previous: refused.mark.figures,
           cloudChecked: inCloud != null,
+          cloudNewerAt: cloudNewer ? cloudLast : null,
+          cloudTopReceipt: cloudNewer ? inCloud?.lastReceipt : null,
         ),
       ),
     );
@@ -139,9 +147,10 @@ class RestoreAcceptance {
 
   /// Signs in as the owner (the password is checked by the cloud, where a
   /// change made on the phone lives), reads what the cloud holds from this
-  /// desk, signs out again. Refuses if anything there is newer than the
-  /// restored file's last audit entry: restoring would lose those records
-  /// and jam the push (docs/backup-restore.md).
+  /// desk, signs out again. Anything there newer than the restored file's
+  /// last audit entry doesn't refuse it any more (story/desk-db-guards-3):
+  /// the file opens behind the cloud, and the owner brings those records
+  /// back with the technician's code (docs/backup-restore.md).
   Future<DeskInCloud> _checkCloud(
     LiveFile live, {
     required String password,
@@ -167,18 +176,6 @@ class RestoreAcceptance {
     } finally {
       await cloud.signOutOwner();
     }
-    final cloudLast = inCloud.lastAuditAt;
-    final fileLast = live.figures.lastAuditAt;
-    if (cloudLast != null &&
-        (fileLast == null || cloudLast.isAfter(fileLast))) {
-      throw RestoreRefused(
-        'The cloud has newer records from this desk (last at '
-        '${formatDayDateTime(cloudLast)}; this backup ends at '
-        '${fileLast == null ? 'nothing' : formatDayDateTime(fileLast)}). '
-        'Using this backup would lose them and reuse receipt numbers. '
-        'Don’t use it: call support.',
-      );
-    }
     return inCloud;
   }
 }
@@ -196,6 +193,26 @@ Future<void> applyPendingRestore(
   final pending = mark.pendingRestore;
   if (pending == null) return;
   await db.transaction(() async {
+    if (pending.cloudNewerAt case final cloudLast?) {
+      final evidence = BehindEvidence(
+        reasons: const [BehindReason.newerThanBackup],
+        foundAt: pending.acceptedAt,
+        cloudLastAuditAt: cloudLast,
+        cloudTopReceipt: pending.cloudTopReceipt,
+        deskLastAuditAt: mark.figures.lastAuditAt,
+        deskLastReceipt: mark.figures.lastReceipt,
+      );
+      final store = SyncStore(db);
+      await store.setBehind(evidence);
+      await store.set(SyncStore.problem, SyncEngine.behindProblem);
+      await audit.recordEvent(
+        action: 'desk.behind_cloud',
+        userId: pending.acceptedBy,
+        entity: 'sync',
+        entityId: await db.deviceId(),
+        details: evidence.toJson(),
+      );
+    }
     final (before, after) = await raiseReceiptCounter(db, pending.counterFloor);
     await audit.recordEvent(
       action: 'database.restore_accepted',

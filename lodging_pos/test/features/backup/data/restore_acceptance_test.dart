@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lodging_pos/core/sync/desk_behind.dart';
+import 'package:lodging_pos/core/sync/sync_store.dart';
 import 'package:lodging_pos/core/app_version.dart';
 import 'package:lodging_pos/core/database/desk_meta.dart';
 import 'package:lodging_pos/core/database/desk_startup.dart';
@@ -215,28 +217,32 @@ void main() {
       expect(cloud.ownerSignedIn, isFalse, reason: 'signed out again');
     });
 
-    test('the cloud has an entry from this desk after the backup: refused, '
-        'nothing written', () async {
+    test('the cloud has an entry from this desk after the backup: accepted, '
+        'to be brought back (story/desk-db-guards-3): the file will open '
+        'behind the cloud', () async {
+      final later = t0.add(const Duration(minutes: 5));
       inCloud('audit_log', {
         'id': 'a2',
         'device_id': device,
-        'created_at': t0.add(const Duration(minutes: 5)).toIso8601String(),
+        'created_at': later.toIso8601String(),
       });
-      await expectLater(
-        acceptance.accept(
-          synced(),
-          password: 'cloud-pass',
-          lastPaperReceipt: '64',
-        ),
-        throwsA(
-          isA<RestoreRefused>().having(
-            (e) => e.message,
-            'message',
-            contains('newer'),
-          ),
-        ),
+      inCloud('payments', {
+        'id': 'p1',
+        'device_id': device,
+        'receipt_number': 'R-000070',
+      });
+      await acceptance.accept(
+        synced(),
+        password: 'cloud-pass',
+        lastPaperReceipt: '64',
       );
-      expect(marks.replaced, isEmpty);
+      final pending = marks.replaced.single.pendingRestore!;
+      expect(pending.cloudNewerAt, later);
+      expect(pending.cloudTopReceipt, 'R-000070');
+      expect(pending.counterFloor, 71);
+      final again = PendingRestore.fromJson(pending.toJson());
+      expect(again.cloudNewerAt, later);
+      expect(again.cloudTopReceipt, 'R-000070');
     });
 
     test('offline: it waits; a wrong password: refused', () async {
@@ -312,7 +318,42 @@ void main() {
         expect(audit.afterJson, contains('"counter_after":65'));
         expect(marks.replaced.single.pendingRestore, isNull);
         expect(marks.replaced.single.figures, figures());
+        expect(await SyncStore(env.db).behind(), isNull);
       },
     );
+
+    test('the cloud had newer records: the file opens behind it, audited, '
+        'so the owner brings them back (story/desk-db-guards-3)', () async {
+      await env.createFirstSupervisor(testSetup);
+      final later = t0.add(const Duration(minutes: 5));
+      final mark = HighWaterMark(
+        backupName: 'restore accepted',
+        takenAt: t0,
+        figures: figures(),
+        build: AppBuild.current.stamp,
+        pendingRestore: PendingRestore(
+          acceptedBy: env.owner!.id,
+          acceptedAt: t0,
+          counterFloor: 71,
+          previous: figures(stays: 42, receipt: 'R-000061'),
+          cloudChecked: true,
+          cloudNewerAt: later,
+          cloudTopReceipt: 'R-000070',
+        ),
+      );
+      await applyPendingRestore(
+        env.db,
+        env.audit,
+        mark,
+        marks: RecordingMarks(),
+      );
+      final behind = (await SyncStore(env.db).behind())!;
+      expect(behind.reasons, [BehindReason.newerThanBackup]);
+      expect(behind.cloudLastAuditAt, later);
+      expect(behind.cloudTopReceipt, 'R-000070');
+      expect(behind.lines().single, contains('newer than the backup'));
+      expect(await env.auditFor('desk.behind_cloud'), hasLength(1));
+      expect(await env.auditFor('database.restore_accepted'), hasLength(1));
+    });
   });
 }

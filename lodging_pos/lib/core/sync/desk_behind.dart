@@ -27,6 +27,10 @@ enum BehindReason {
 
   /// The pull brought a decision about something the file doesn't have.
   missingSubject,
+
+  /// The owner accepted an older backup while the cloud had records from
+  /// this desk newer than it (story/desk-db-guards-3).
+  newerThanBackup,
 }
 
 /// The cloud's unique rules whose refusal proves it, by constraint name
@@ -154,7 +158,8 @@ final class BehindEvidence {
   String _line(BehindReason reason) => switch (reason) {
     BehindReason.missingRecords =>
       'The cloud has $missingAuditRows'
-          '${missingAuditRows >= recentAuditLimit ? ' or more' : ''} records '
+          '${missingAuditRows >= recentAuditLimit ? ' or more' : ''} '
+          '${missingAuditRows == 1 ? 'record' : 'records'} '
           'from this desk that this PC doesn’t have (the cloud’s newest: '
           '${_when(cloudLastAuditAt)}; this PC’s newest: '
           '${_when(deskLastAuditAt)}).',
@@ -170,6 +175,11 @@ final class BehindEvidence {
       'The cloud already has an open shift from this desk.',
     BehindReason.missingSubject =>
       'The cloud has $detail, which this PC doesn’t have.',
+    BehindReason.newerThanBackup =>
+      'The cloud has records from this desk newer than the backup in use '
+          '(the cloud’s newest: ${_when(cloudLastAuditAt)}; the backup’s: '
+          '${_when(deskLastAuditAt)}; the cloud’s last receipt: '
+          '${cloudTopReceipt ?? 'none'}).',
   };
 }
 

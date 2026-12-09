@@ -380,6 +380,147 @@ class FakeCloud implements Cloud {
     );
   }
 
+  // ── Catching up (story/desk-db-guards-3) ───────────────────────────────
+
+  /// The technician's codes, newest last, as `new_catch_up_code()` makes
+  /// them in the SQL editor: one live code per desk.
+  final _codes = <_CatchUpCode>[];
+
+  /// While a catch-up is open: until when.
+  DateTime? catchUpOpenUntil;
+
+  /// How long an opened catch-up answers [ownRows].
+  static const catchUpWindow = Duration(minutes: 60);
+
+  /// Calls to [ownRows].
+  var ownRowsAsks = 0;
+
+  DateTime _now() => (serverNow ?? DateTime.now)().toUtc();
+
+  /// `select public.new_catch_up_code();`: 6 digits for the connected desk
+  /// ([deviceId], default the one connected); an older live code dies.
+  String newCatchUpCode({String? deviceId}) {
+    final device = deviceId ?? _deskDevice!;
+    for (final c in _codes) {
+      if (c.deviceId == device) c.dead = true;
+    }
+    final code = (100000 + _codes.length * 7919 % 900000).toString();
+    _codes.add(_CatchUpCode(code, device, _now()));
+    return code;
+  }
+
+  @override
+  Future<void> openCatchUp(String code) async {
+    _asDesk();
+    _claim(_deskDevice!, code);
+  }
+
+  @override
+  Future<RestoredDesk> restoreDesk({
+    required String code,
+    required String ownerEmail,
+    required String ownerPassword,
+  }) async {
+    _online();
+    if (this.ownerEmail == null ||
+        ownerEmail.trim().toLowerCase() != this.ownerEmail ||
+        ownerPassword != this.ownerPassword) {
+      throw const CloudSignInRefused('Invalid login credentials');
+    }
+    // The code names the desk: the one whose live code it is, or else the
+    // one desk with a live code (a wrong try counts there).
+    final live = [
+      for (final c in _codes)
+        if (!c.dead && (c.usedAt == null || c.code == code)) c,
+    ];
+    final device =
+        live.where((c) => c.code == code).firstOrNull?.deviceId ??
+        live.lastOrNull?.deviceId;
+    if (device == null) {
+      throw const CatchUpCodeRefused(CatchUpCodeProblem.none);
+    }
+    _claim(device, code);
+    _deskDevice = device;
+    _deskSignedIn = false;
+    return RestoredDesk(
+      credentials: _deskKey = DeskCredentials(
+        email: '$device@desk.lodging.invalid',
+        secret: 'secret-${++_keys}',
+      ),
+      deviceId: device,
+      ownerUserId: ownerUserId!,
+    );
+  }
+
+  /// `desk_catch_up`'s rules for [device]'s newest code.
+  void _claim(String device, String code) {
+    final live = _codes.lastWhere(
+      (c) => c.deviceId == device && !c.dead,
+      orElse: () => _CatchUpCode('', '', DateTime.utc(1970))..dead = true,
+    );
+    if (live.dead) {
+      throw CatchUpCodeRefused(
+        _codes.any((c) => c.deviceId == device)
+            ? CatchUpCodeProblem.used
+            : CatchUpCodeProblem.none,
+      );
+    }
+    final now = _now();
+    if (live.usedAt != null) {
+      final open = catchUpOpenUntil;
+      if (live.code == code && open != null && now.isBefore(open)) return;
+      throw const CatchUpCodeRefused(CatchUpCodeProblem.used);
+    }
+    if (now.isAfter(live.createdAt.add(catchUpCodeLife))) {
+      throw const CatchUpCodeRefused(CatchUpCodeProblem.expired);
+    }
+    if (live.code != code) {
+      live.tries++;
+      if (live.tries >= catchUpCodeTries) live.dead = true;
+      throw CatchUpCodeRefused(
+        live.dead ? CatchUpCodeProblem.used : CatchUpCodeProblem.wrong,
+        triesLeft: catchUpCodeTries - live.tries,
+      );
+    }
+    live.usedAt = now;
+    catchUpOpenUntil = now.add(catchUpWindow);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> ownRows(
+    String table, {
+    String? after,
+    required int limit,
+  }) async {
+    _asDesk();
+    ownRowsAsks++;
+    final open = catchUpOpenUntil;
+    if (open == null || _now().isAfter(open)) {
+      throw const CloudRefused('No catch-up is open for this desk.');
+    }
+    if (!_deskTables.contains(table) &&
+        !SyncStore.ownerTables.contains(table)) {
+      throw CloudRefused('No catch-up rows of $table.');
+    }
+    final key = _key(table);
+    final rows = [
+      for (final r in tables[table]?.values ?? const <Map<String, Object?>>[])
+        if ((table != 'audit_log' || r['device_id'] == _deskDevice) &&
+            (r[key]! as String).compareTo(after ?? '') > 0)
+          {
+            for (final MapEntry(:key, :value) in r.entries)
+              if (key != 'password_hash') key: value,
+          },
+    ]..sort((a, b) => (a[key]! as String).compareTo(b[key]! as String));
+    return rows.take(limit).toList();
+  }
+
+  @override
+  Future<void> finishCatchUp() async {
+    _asDesk();
+    catchUpOpenUntil = null;
+  }
+
   @override
   Future<DeskInCloud> deskInCloud(String deviceId) async {
     _online();
@@ -770,4 +911,15 @@ class FakeCloud implements Cloud {
 
   @override
   Future<void> close() async {}
+}
+
+final class _CatchUpCode {
+  _CatchUpCode(this.code, this.deviceId, this.createdAt);
+
+  final String code;
+  final String deviceId;
+  final DateTime createdAt;
+  var tries = 0;
+  DateTime? usedAt;
+  var dead = false;
 }

@@ -347,6 +347,24 @@ class AppDatabase extends _$AppDatabase {
   /// This install's device id, stamped on every synced row it writes.
   Future<String> deviceId() async =>
       _deviceId ??= (await select(device).getSingle()).deviceId;
+
+  /// A fresh install takes back a dead disk's device id [id], before it
+  /// holds any work of its own (story/desk-db-guards-3): the cloud knows
+  /// the desk's records, its receipt numbers and its account by it.
+  Future<void> adoptDeviceId(String id) async {
+    final old = await deviceId();
+    if (old == id) return;
+    await transaction(() async {
+      final mine = await select(device).getSingle();
+      await into(
+        device,
+      ).insert(DeviceCompanion.insert(deviceId: id, createdAt: mine.createdAt));
+      await (update(receiptCounter)..where((c) => c.deviceId.equals(old)))
+          .write(ReceiptCounterCompanion(deviceId: Value(id)));
+      await (delete(device)..where((d) => d.deviceId.equals(old))).go();
+    });
+    _deviceId = id;
+  }
 }
 
 /// `CASE id WHEN '<vip id>' THEN 'gold' … ELSE 'slate' END`: a category's

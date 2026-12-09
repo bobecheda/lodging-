@@ -120,6 +120,11 @@ enum Permission {
   /// screen, and copy it for the technician (story/desk-db-guards-2). It unlocks
   /// nothing.
   viewBehindEvidence,
+
+  /// Bring this desk's records back from the cloud with the technician's
+  /// one-time code, after the cloud proved its data behind or a disk died
+  /// (story/desk-db-guards-3). Owner only, with the owner's cloud password.
+  catchUpWithCloud,
 }
 
 const _ownerOnly = {Role.owner};
@@ -145,6 +150,7 @@ const permissionMap = <Permission, Set<Role>>{
   Permission.reviewSupervisorCash: _ownerOnly,
   Permission.acceptRestore: _ownerOnly,
   Permission.viewBehindEvidence: _ownerOnly,
+  Permission.catchUpWithCloud: _ownerOnly,
   Permission.acceptUnusualStart: _ownerAndSupervisor,
   // Prices and adding or closing categories (BR-2); the supervisor asks.
   Permission.editPrices: _ownerOnly,
