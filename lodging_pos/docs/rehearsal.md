@@ -25,7 +25,7 @@ git checkout main
 git pull --ff-only
 ```
 
-Check the CLI is linked to **dev** (the ● row is the dev project, ref `ptbsemrznqrggxpfbbhn`):
+Check the CLI is linked to **dev**: the ● row has the reference ID `ptbsemrznqrggxpfbbhn` (in the dashboard it is named "bobecheda's Project", organisation "UB40 LODGING"):
 
 ```bash
 npx supabase@2.121.0 projects list
@@ -51,7 +51,7 @@ npx supabase@2.121.0 functions deploy connect-desk --no-verify-jwt --use-api
 
 ## 2. Empty the dev cloud (SQL Editor, dev)
 
-**Check the project name at the top of the dashboard says dev**, then run this. It can't be undone.
+**Check the address bar shows `…/project/ptbsemrznqrggxpfbbhn/…`** (the dev project, "bobecheda's Project"), then run this. It can't be undone. The orange "main · PRODUCTION" label next to the project name is Supabase's name for every project's main database branch, not our production: that project doesn't exist until go-live.
 
 ```sql
 begin;
