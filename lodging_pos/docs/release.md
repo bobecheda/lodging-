@@ -185,12 +185,14 @@ truncate table
   public.audit_log, public.voids, public.refund_decisions,
   public.price_decisions, public.owner_password_changes, public.refunds,
   public.stay_charges, public.payments, public.stays, public.shifts,
+  public.drawer_events, public.cash_reviews,
   public.housekeeping_tasks, public.inventory_movements,
   public.inventory_items, public.expenses, public.price_requests,
   public.guests, public.beds, public.rooms, public.bed_categories,
   public.housekeepers, public.settings, public.users, public.desk_status,
   app_private.devices, app_private.install_codes, app_private.owner,
-  app_private.price_changes, app_private.connect_attempts
+  app_private.price_changes, app_private.connect_attempts,
+  app_private.catch_up_codes
   cascade;
 
 delete from auth.users where id in (select id from reset_accounts);
