@@ -1,3 +1,4 @@
+import '../../../core/category_colour_keys.dart';
 import '../../../core/settings/setting_defaults.dart';
 import '../../bed_board/domain/bed_board.dart';
 import '../../dashboard/domain/dashboard.dart';
@@ -506,6 +507,7 @@ class OwnerTodayRepository {
       'price_per_night',
       'sort_order',
       'is_active',
+      'colour',
     ], orderBy: 'sort_order'))
       c.str('id'): BedCategory(
         id: c.str('id'),
@@ -513,6 +515,8 @@ class OwnerTodayRepository {
         pricePerNight: c.integer('price_per_night'),
         sortOrder: c.integer('sort_order'),
         isActive: c['is_active']! as bool,
+        // The room cards' stripe on Beds (9b).
+        colour: c['colour'] as String? ?? defaultCategoryColour,
       ),
   };
 
@@ -669,6 +673,7 @@ class OwnerTodayRepository {
                     label: BedLabel.parse(b.str('label')),
                     categoryId: category.id,
                     categoryName: category.name,
+                    categoryColour: category.colour,
                     pricePerNight: category.pricePerNight,
                     cleanliness: Cleanliness.parse(b.str('cleanliness')),
                     stay: switch (stays[b.str('id')]) {

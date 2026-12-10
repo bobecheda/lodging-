@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/theme.dart';
-import '../../../app/widgets/notes.dart';
 import '../../../core/clock/nairobi.dart';
 import '../../../core/money/kes.dart';
 import '../../dashboard/domain/dashboard.dart';
@@ -10,8 +9,9 @@ import '../../dashboard/presentation/today_cards.dart';
 import '../data/owner_cloud.dart';
 import '../domain/owner_today.dart';
 import 'owner_providers.dart';
+import 'owner_states.dart';
 
-/// The owner's Money (Figma "04 Money"): today, this week or this month so
+/// The owner's Money (Figma "04 Money", v2 in 9b): today, this week or this month so
 /// far, net (payments − refunds paid − anything voided) against the same
 /// point before; the last 14 days; cash against M-Pesa; and the nights let
 /// by category. Every figure comes from `dashboard/domain`, the desk's own
@@ -33,21 +33,20 @@ class _OwnerMoneyState extends ConsumerState<OwnerMoneyScreen> {
     final t = LodgingType.of(context);
     final now = ref.watch(ownerClockProvider).now();
     final data = ref.watch(ownerTodayDataProvider);
-    final today = data.value?.today;
-    if (today == null) {
+    final snapshot = data.value;
+    Future<void> reload() =>
+        ref.read(ownerTodayDataProvider.notifier).refresh();
+    if (snapshot == null) {
       return data.hasError
-          ? Padding(
-              padding: const EdgeInsets.all(Space.x16),
-              child: Note.error(
-                data.error is OwnerCloudOffline
-                    ? 'No internet connection. Money shows once the phone is '
-                          'online.'
-                    : '${data.error}',
-                title: 'Money couldn’t be loaded.',
-              ),
+          ? OwnerProblem(
+              screen: 'Money',
+              keyPrefix: 'owner.money',
+              offline: data.error is OwnerCloudOffline,
+              onRetry: reload,
             )
-          : const Center(child: CircularProgressIndicator());
+          : const OwnerLoading();
     }
+    final today = snapshot.today;
     final money = periodMoney(today.moves, _period, now);
     final days = dailyNet(today.moves, now);
     final dates = periodDates(_period, now);
@@ -57,12 +56,20 @@ class _OwnerMoneyState extends ConsumerState<OwnerMoneyScreen> {
       last: dates.last,
     );
     return RefreshIndicator(
-      onRefresh: () => ref.read(ownerTodayDataProvider.notifier).refresh(),
+      onRefresh: reload,
       child: ListView(
         key: const ValueKey('owner.money'),
         padding: const EdgeInsets.all(Space.x16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          if (snapshot.offline) ...[
+            OwnerOfflineNote(
+              loadedAt: snapshot.loadedAt,
+              now: now,
+              textKey: 'owner.money.offline',
+            ),
+            const SizedBox(height: Space.x16),
+          ],
           Semantics(header: true, child: Text('Money', style: t.pageTitle)),
           const SizedBox(height: Space.x4),
           Text(
@@ -86,7 +93,13 @@ class _OwnerMoneyState extends ConsumerState<OwnerMoneyScreen> {
           const SizedBox(height: Space.x12),
           _SplitCard(money),
           const SizedBox(height: Space.x12),
-          _CategoryCard(categories),
+          _CategoryCard(
+            categories,
+            colours: {
+              for (final k in today.categories)
+                k.category.name: k.category.colour,
+            },
+          ),
         ],
       ),
     );
@@ -262,7 +275,7 @@ class _DailyCard extends StatelessWidget {
     final most = days.fold(0, (m, d) => d.net > m ? d.net : m);
     return TodayCard(
       key: const ValueKey('owner.money.daily'),
-      title: 'DAILY NET · LAST ${days.length} DAYS',
+      title: 'Daily net · last ${days.length} days',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -424,9 +437,13 @@ class _SplitCard extends StatelessWidget {
 /// "By category · nights let": nights stayed in the period, by category,
 /// at each stay's locked price.
 class _CategoryCard extends StatelessWidget {
-  const _CategoryCard(this.rows);
+  const _CategoryCard(this.rows, {required this.colours});
 
   final List<CategoryNights> rows;
+
+  /// Each category's colour key by name, for its bar; a name no category
+  /// has now (renamed since) gets marine.
+  final Map<String, String> colours;
 
   @override
   Widget build(BuildContext context) {
@@ -481,8 +498,12 @@ class _CategoryCard extends StatelessWidget {
                       widthFactor: most == 0 ? 0 : r.value / most,
                       child: Container(
                         height: Space.x6,
+                        key: ValueKey('owner.money.bar.${r.name}'),
                         decoration: BoxDecoration(
-                          color: c.marine,
+                          color: switch (colours[r.name]) {
+                            final key? => c.category(key).stripe,
+                            null => c.marine,
+                          },
                           borderRadius: BorderRadius.circular(Space.x6 / 2),
                         ),
                       ),
@@ -493,8 +514,7 @@ class _CategoryCard extends StatelessWidget {
             ),
           const SizedBox(height: Space.x8),
           Text(
-            'Value of nights stayed in this period. Net above counts money on '
-            'the day it was paid, so the two won’t match.',
+            'Nights stayed, not money paid — the two won’t match.',
             key: const ValueKey('owner.money.categoriesNote'),
             style: t.secondary.copyWith(color: c.muted),
           ),

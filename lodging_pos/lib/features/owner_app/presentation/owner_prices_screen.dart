@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/theme/theme.dart';
 import '../../../app/widgets/buttons.dart';
@@ -14,7 +15,9 @@ import '../../setup/domain/prices_settings.dart';
 import '../data/owner_cloud.dart';
 import '../data/owner_prices_repository.dart';
 import '../domain/owner_today.dart';
+import 'owner_more_pages.dart';
 import 'owner_providers.dart';
+import 'owner_states.dart';
 
 /// The owner's Prices on the phone (Figma "06 Prices"): requests waiting,
 /// each with Approve and Reject, then every category's price per night; a
@@ -123,21 +126,18 @@ class _OwnerPricesState extends ConsumerState<OwnerPricesScreen> {
     final t = LodgingType.of(context);
     final now = ref.watch(ownerClockProvider).now();
     final data = ref.watch(ownerTodayDataProvider);
-    final today = data.value?.today;
-    if (today == null) {
+    final snapshot = data.value;
+    if (snapshot == null) {
       return data.hasError
-          ? Padding(
-              padding: const EdgeInsets.all(Space.x16),
-              child: Note.error(
-                data.error is OwnerCloudOffline
-                    ? 'No internet connection. Prices show once the phone is '
-                          'online.'
-                    : '${data.error}',
-                title: 'Prices couldn’t be loaded.',
-              ),
+          ? OwnerProblem(
+              screen: 'Prices',
+              keyPrefix: 'owner.prices',
+              offline: data.error is OwnerCloudOffline,
+              onRetry: _refresh,
             )
-          : const Center(child: CircularProgressIndicator());
+          : const OwnerLoading();
     }
+    final today = snapshot.today;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -145,6 +145,14 @@ class _OwnerPricesState extends ConsumerState<OwnerPricesScreen> {
         padding: const EdgeInsets.all(Space.x16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          if (snapshot.offline) ...[
+            OwnerOfflineNote(
+              loadedAt: snapshot.loadedAt,
+              now: now,
+              textKey: 'owner.prices.offline',
+            ),
+            const SizedBox(height: Space.x16),
+          ],
           Semantics(header: true, child: Text('Prices', style: t.pageTitle)),
           const SizedBox(height: Space.x12),
           if (_done != null) ...[
@@ -170,10 +178,12 @@ class _OwnerPricesState extends ConsumerState<OwnerPricesScreen> {
             ),
             const SizedBox(height: Space.x16),
           ],
-          Text('Price per night', style: t.secondary.copyWith(color: c.muted)),
+          Semantics(
+            header: true,
+            child: Text('Price per night', style: t.sectionTitle),
+          ),
           const SizedBox(height: Space.x12),
-          Card(
-            margin: EdgeInsets.zero,
+          OwnerCardFrame(
             child: Column(
               children: [
                 for (final (i, category) in today.categories.indexed) ...[
@@ -190,9 +200,8 @@ class _OwnerPricesState extends ConsumerState<OwnerPricesScreen> {
           ),
           const SizedBox(height: Space.x12),
           Text(
-            'A new price applies to check-ins after the desk receives it, '
-            'usually within a minute. Guests already staying keep the price '
-            'they checked in at.',
+            'A new price applies to new check-ins only.',
+            key: const ValueKey('owner.prices.note'),
             style: t.secondary.copyWith(color: c.inkSoft),
           ),
         ],
@@ -216,7 +225,7 @@ class _CategoryRow extends StatelessWidget {
       key: ValueKey('owner.price.${cat.id}'),
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Sizes.target + 20),
+        constraints: const BoxConstraints(minHeight: Sizes.target + Space.x20),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Space.x16,
@@ -248,7 +257,7 @@ class _CategoryRow extends StatelessWidget {
               ),
               if (onTap != null) ...[
                 const SizedBox(width: Space.x8),
-                Icon(Icons.chevron_right_rounded, color: c.muted),
+                Icon(LucideIcons.chevronRight, size: 18, color: c.muted),
               ],
             ],
           ),
