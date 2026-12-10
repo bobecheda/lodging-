@@ -57,6 +57,47 @@ final class BedBoardRepositoryProvider
 String _$bedBoardRepositoryHash() =>
     r'b17864291eb31506e58bff316faac7caf87171a4';
 
+@ProviderFor(bedChecks)
+final bedChecksProvider = BedChecksProvider._();
+
+final class BedChecksProvider
+    extends $FunctionalProvider<BedChecks, BedChecks, BedChecks>
+    with $Provider<BedChecks> {
+  BedChecksProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'bedChecksProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$bedChecksHash();
+
+  @$internal
+  @override
+  $ProviderElement<BedChecks> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  BedChecks create(Ref ref) {
+    return bedChecks(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(BedChecks value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BedChecks>(value),
+    );
+  }
+}
+
+String _$bedChecksHash() => r'a113d6171214db14418eeba0dfb057ec958f55d1';
+
 /// Open rooms and their active beds, watched (drift `watch()`).
 
 @ProviderFor(boardRooms)

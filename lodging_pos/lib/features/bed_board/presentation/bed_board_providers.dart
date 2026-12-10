@@ -1,8 +1,10 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/audit/audit_writer.dart';
 import '../../../core/clock/clock.dart';
 import '../../../core/database/database_provider.dart';
 import '../data/bed_board_repository.dart';
+import '../data/bed_checks.dart';
 import '../domain/bed_board.dart';
 
 part 'bed_board_providers.g.dart';
@@ -10,6 +12,10 @@ part 'bed_board_providers.g.dart';
 @Riverpod(keepAlive: true)
 BedBoardRepository bedBoardRepository(Ref ref) =>
     BedBoardRepository(ref.watch(appDatabaseProvider));
+
+@Riverpod(keepAlive: true)
+BedChecks bedChecks(Ref ref) =>
+    BedChecks(ref.watch(appDatabaseProvider), ref.watch(auditWriterProvider));
 
 /// Open rooms and their active beds, watched (drift `watch()`).
 @riverpod

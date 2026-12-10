@@ -106,6 +106,8 @@ class ShiftRepository {
   final AppDatabase _db;
   final AuditWriter _audit;
 
+  /// The shift taking money on this desk; null when none. A shift open
+  /// after a restore ([afterRestoreShifts]) is not it.
   Future<OpenShift?> openShiftOnThisDevice() async {
     final deviceId = await _db.deviceId();
     final query =
@@ -113,12 +115,43 @@ class ShiftRepository {
           innerJoin(_db.users, _db.users.id.equalsExp(_db.shifts.userId)),
         ])..where(
           _db.shifts.status.equals('open') &
+              _db.shifts.afterRestore.equals(false) &
               _db.shifts.deviceId.equals(deviceId),
         );
     final row = await query.getSingleOrNull();
     if (row == null) return null;
     return _toOpenShift(row.readTable(_db.shifts), row.readTable(_db.users));
   }
+
+  /// Shifts left open when a restore was caught up, beside the one taking
+  /// money (story/desk-db-guards-4), oldest first: they take no money, and
+  /// a supervisor closes each with a count. Needs
+  /// [Permission.viewShiftTotals].
+  Future<List<OpenShift>> afterRestoreShifts(UserAccount user) async {
+    requirePermission(user, Permission.viewShiftTotals);
+    final rows =
+        await (_db.select(_db.shifts).join([
+                innerJoin(_db.users, _db.users.id.equalsExp(_db.shifts.userId)),
+              ])
+              ..where(
+                _db.shifts.status.equals('open') &
+                    _db.shifts.afterRestore.equals(true),
+              )
+              ..orderBy([OrderingTerm.asc(_db.shifts.openedAt)]))
+            .get();
+    return [
+      for (final r in rows)
+        _toOpenShift(r.readTable(_db.shifts), r.readTable(_db.users)),
+    ];
+  }
+
+  /// Closed shifts whose count the drawer starts again from: not those
+  /// closed after a restore.
+  Future<List<ShiftRow>> _anchorCloses() =>
+      (_db.select(_db.shifts)..where(
+            (s) => s.status.equals('closed') & s.afterRestore.equals(false),
+          ))
+          .get();
 
   // ── The drawer (Story B) ─────────────────────────────────────────────
 
@@ -134,9 +167,7 @@ class ShiftRepository {
         counted: d.counted,
         removed: d.removed,
       ),
-    for (final s in await (_db.select(
-      _db.shifts,
-    )..where((s) => s.status.equals('closed'))).get())
+    for (final s in await _anchorCloses())
       DrawerAnchor(
         id: s.id,
         kind: AnchorKind.close,
@@ -156,14 +187,20 @@ class ShiftRepository {
   Future<int?> expectedNow() async {
     final open = await openShiftOnThisDevice();
     if (open == null) return openingFloatFrom(await anchors())?.balance;
+    return _expectedIn(open.id, open.openingFloat);
+  }
+
+  /// What shift [shiftId]'s drawer should hold: its [float] plus its net
+  /// cash, or its last count during it plus the cash since.
+  Future<int> _expectedIn(String shiftId, int float) async {
     final mid =
         await (_db.select(_db.drawerEvents)
-              ..where((d) => d.shiftId.equals(open.id))
+              ..where((d) => d.shiftId.equals(shiftId))
               ..orderBy([(d) => OrderingTerm.desc(d.countedAt)])
               ..limit(1))
             .getSingleOrNull();
     if (mid == null) {
-      return open.openingFloat + (await takings(open.id)).cash.net;
+      return float + (await takings(shiftId)).cash.net;
     }
     return expectedAt(
       anchor: DrawerAnchor(
@@ -173,7 +210,7 @@ class ShiftRepository {
         counted: mid.counted,
         removed: mid.removed,
       ),
-      moves: await _shiftCashMoves(open.id),
+      moves: await _shiftCashMoves(shiftId),
       at: _audit.now(),
     );
   }
@@ -224,9 +261,7 @@ class ShiftRepository {
             countedBy: names[d.countedBy] ?? '',
             shiftId: d.shiftId,
           ),
-        for (final s in await (_db.select(
-          _db.shifts,
-        )..where((s) => s.status.equals('closed'))).get())
+        for (final s in await _anchorCloses())
           DrawerAnchor(
             id: s.id,
             kind: AnchorKind.close,
@@ -284,6 +319,7 @@ class ShiftRepository {
             voided: s.closedAt == null
                 ? const VoidedAfterClose(cash: 0, paybill: 0)
                 : money.voidedAfter(s.id, s.closedAt!),
+            afterRestore: s.afterRestore,
           ),
       ],
       starts: [
@@ -517,7 +553,11 @@ class ShiftRepository {
     final shift = await (_db.select(
       _db.shifts,
     )..where((s) => s.id.equals(shiftId))).getSingle();
-    if (!mayCloseShift(user, shiftUserId: shift.userId)) {
+    // Open after a restore (guards-4): a supervisor's to close, even for
+    // its own user.
+    if (shift.afterRestore) {
+      requirePermission(user, Permission.closeOtherShifts);
+    } else if (!mayCloseShift(user, shiftUserId: shift.userId)) {
       throw NotPermitted(
         shift.userId == user.id
             ? Permission.closeShift
@@ -562,7 +602,7 @@ class ShiftRepository {
       throw const ShiftCloseRefused(reasonNeededMessage);
     }
     final figures = await _figures(
-      shiftId,
+      shift,
       firstCount: shift.firstCount ?? count,
       counted: count,
     );
@@ -611,7 +651,7 @@ class ShiftRepository {
       user,
       shiftId,
       await _figures(
-        shiftId,
+        shift,
         firstCount: shift.firstCount!,
         counted: shift.countedCash!,
       ),
@@ -622,14 +662,17 @@ class ShiftRepository {
 
   /// A close's figures: expected cash from the drawer's ledger (its latest
   /// count, a check mid-shift included, plus the cash since), M-Pesa from
-  /// the shift's own takings.
+  /// the shift's own takings. A shift open after a restore: its own float
+  /// and cash.
   Future<CloseFigures> _figures(
-    String shiftId, {
+    ShiftRow shift, {
     required int firstCount,
     required int counted,
   }) async => CloseFigures(
-    expectedCash: (await expectedNow())!,
-    expectedPaybill: (await takings(shiftId)).expectedPaybill,
+    expectedCash: shift.afterRestore
+        ? await _expectedIn(shift.id, shift.openingFloat)
+        : (await expectedNow())!,
+    expectedPaybill: (await takings(shift.id)).expectedPaybill,
     firstCount: firstCount,
     counted: counted,
   );
@@ -658,7 +701,8 @@ class ShiftRepository {
           variance: Value(figures.variance),
           closeNote: Value(note),
           closedBy: Value(user.id),
-          needsReview: Value(needsReview),
+          // A shift closed after a restore always goes to review.
+          needsReview: Value(needsReview || shift.afterRestore),
         ),
       );
       return figures;

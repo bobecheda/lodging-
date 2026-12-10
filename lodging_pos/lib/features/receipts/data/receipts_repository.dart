@@ -458,6 +458,7 @@ class ReceiptsRepository {
           settingDefaults[SettingKeys.lodgingName] ??
           '',
       receiptNumber: refund.receiptNumber!,
+      firstReceiptNumber: refund.firstReceiptNumber,
       receivedAt: refund.paidAt!,
       guestName: guest.fullName,
       roomNumber: stay.roomNumber,
@@ -559,6 +560,7 @@ class ReceiptsRepository {
           settingDefaults[SettingKeys.lodgingName] ??
           '',
       receiptNumber: payment.receiptNumber,
+      firstReceiptNumber: payment.firstReceiptNumber,
       receivedAt: payment.receivedAt,
       guestName: guest.fullName,
       roomNumber: stays.first.roomNumber,

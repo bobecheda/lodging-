@@ -28,12 +28,13 @@ class CaughtUp extends _$CaughtUp {
   void show(CatchUpReport report) => state = report;
 }
 
-/// The sign-in screen's note after a catch-up.
+/// The sign-in screen's note after a catch-up: what came back, then what
+/// was sorted out (story/desk-db-guards-4), one line each.
 String caughtUpText(CatchUpReport report) {
   final added = report.added.values.fold(0, (a, b) => a + b);
   final updated = report.updated.values.fold(0, (a, b) => a + b);
   final staff = report.withoutPassword;
-  return [
+  final summary = [
     'The records are back from the cloud: $added added, $updated brought '
         'up to date.',
     if (staff > 0)
@@ -41,6 +42,14 @@ String caughtUpText(CatchUpReport report) {
           'password: the supervisor or owner gives them a new one in Staff.',
     'Type in the paper receipt book’s entries now.',
   ].join(' ');
+  if (report.fixes.isEmpty) return summary;
+  return [
+    summary,
+    '',
+    'Work on this PC that hadn’t reached the cloud was sorted out (it is '
+        'in the audit trail):',
+    for (final line in report.fixes) '• $line',
+  ].join('\n');
 }
 
 /// Why the catch-up didn't happen, for the owner; never a raw error.

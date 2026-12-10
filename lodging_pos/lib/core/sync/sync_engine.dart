@@ -379,7 +379,10 @@ class SyncEngine implements CloudWrites, OwnerPasswordCloud {
     await _cloud.signInOwner(email, password);
     try {
       await _cloud.openCatchUp(code);
-      report = await RestoredRows(_db).apply(await _catchUpRows());
+      report = await RestoredRows(
+        _db,
+        _audit,
+      ).apply(await _catchUpRows(), by: by.id);
       await _audit.recordEvent(
         action: 'desk.restore_caught_up',
         userId: by.id,
@@ -500,8 +503,9 @@ class SyncEngine implements CloudWrites, OwnerPasswordCloud {
     final CatchUpReport report;
     try {
       await _cloud.openCatchUp(code.trim());
-      report = await RestoredRows(_db).apply(
+      report = await RestoredRows(_db, _audit).apply(
         await _catchUpRows(),
+        by: desk.ownerUserId,
         fresh: true,
         owner: (id: desk.ownerUserId, passwordHash: ownerPasswordHash),
       );

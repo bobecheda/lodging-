@@ -153,6 +153,15 @@ class _BedBoardScreenState extends ConsumerState<BedBoardScreen> {
           if (statusOf(b, now: now, graceMinutes: grace) == BoardStatus.toClean)
             (r, b),
     ];
+    // Let here and in the cloud before a restore was caught up (guards-4).
+    final toCheck = [
+      for (final r in [
+        ...list,
+      ]..sort((a, b) => compareRoomNumbers(a.number, b.number)))
+        for (final b in r.beds)
+          if (b.restoreWarning != null) b,
+    ];
+    final canCheckBed = user != null && can(user, Permission.checkRestoredBed);
     final categories = <String, (String, String)>{
       for (final r in list)
         for (final b in r.beds)
@@ -189,6 +198,17 @@ class _BedBoardScreenState extends ConsumerState<BedBoardScreen> {
       slivers: [
         SliverToBoxAdapter(child: header),
         const SliverToBoxAdapter(child: SizedBox(height: Space.x16)),
+        for (final b in toCheck) ...[
+          SliverToBoxAdapter(
+            child: _CheckBedCard(
+              bed: b,
+              onChecked: canCheckBed
+                  ? () => ref.read(bedChecksProvider).checked(user, b.id)
+                  : null,
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: Space.x12)),
+        ],
         if (view.overstays.isNotEmpty || toClean.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: _NowStrip(
@@ -951,6 +971,7 @@ class _RoomCard extends StatelessWidget {
         semanticLabel:
             '${bed.categoryName}, ${formatKes(bed.pricePerNight)} a night',
         status: BedTileStatus.ready,
+        warning: bed.restoreWarning != null,
         // Only Ready beds can be let (BR-5).
         onTap: onLet == null ? null : () => onLet!(bed.id),
       ),
@@ -961,6 +982,7 @@ class _RoomCard extends StatelessWidget {
         semanticLabel:
             '${stay!.guestName}, until ${formatWeekdayTime(stay.paidUntil)}',
         status: BedTileStatus.occupied,
+        warning: bed.restoreWarning != null,
         onTap: onOpen == null ? null : () => onOpen!(stay.stayId),
       ),
       BoardStatus.overstay => BedStatusTile(
@@ -970,6 +992,7 @@ class _RoomCard extends StatelessWidget {
         semanticLabel:
             '${stay!.guestName}, paid to ${formatWeekdayTime(stay.paidUntil)}',
         status: BedTileStatus.overstay,
+        warning: bed.restoreWarning != null,
         onTap: onOpen == null ? null : () => onOpen!(stay.stayId),
       ),
       BoardStatus.toClean => BedStatusTile(
@@ -977,8 +1000,97 @@ class _RoomCard extends StatelessWidget {
         label: bed.label.code,
         text: line,
         status: BedTileStatus.toClean,
+        warning: bed.restoreWarning != null,
         onTap: onClean == null ? null : () => onClean!(bed.id),
       ),
     };
+  }
+}
+
+/// A bed let here and in the cloud before a restore was caught up
+/// (story/desk-db-guards-4): what was done, in red, until someone at the
+/// desk has checked who is in it and taps Checked.
+class _CheckBedCard extends StatefulWidget {
+  const _CheckBedCard({required this.bed, required this.onChecked});
+
+  final BoardBed bed;
+
+  /// Null: this user can't clear it (the owner).
+  final Future<void> Function()? onChecked;
+
+  @override
+  State<_CheckBedCard> createState() => _CheckBedCardState();
+}
+
+class _CheckBedCardState extends State<_CheckBedCard> {
+  bool _busy = false;
+  Object? _error;
+
+  Future<void> _checked() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onChecked!();
+    } on Exception catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LodgingColors.of(context);
+    final t = LodgingType.of(context);
+    return Semantics(
+      container: true,
+      child: Container(
+        key: ValueKey('board.check.${widget.bed.id}'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.x14,
+          vertical: Space.x12,
+        ),
+        decoration: BoxDecoration(
+          color: c.redTint,
+          borderRadius: BorderRadius.circular(Radii.control),
+          border: Border.all(color: c.redBorder),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 20, color: c.redText),
+            const SizedBox(width: Space.x10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Check this bed',
+                    style: t.bodyMedium.copyWith(color: c.redText),
+                  ),
+                  Text(
+                    widget.bed.restoreWarning!,
+                    style: t.body.copyWith(color: c.redText),
+                  ),
+                  if (_error != null)
+                    Text('$_error', style: t.meta.copyWith(color: c.redText)),
+                ],
+              ),
+            ),
+            if (widget.onChecked != null) ...[
+              const SizedBox(width: Space.x12),
+              AppButton.secondary(
+                key: ValueKey('board.checked.${widget.bed.id}'),
+                label: 'Checked',
+                busy: _busy,
+                onPressed: _busy ? null : _checked,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

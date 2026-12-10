@@ -49,6 +49,7 @@ final class BoardBed {
     required this.stay,
     this.cleaner,
     this.categoryColour = defaultCategoryColour,
+    this.restoreWarning,
   });
 
   final String id;
@@ -67,6 +68,11 @@ final class BoardBed {
   /// Who has this bed to clean (an open task, FD-9), by display name; null
   /// when nobody has it.
   final String? cleaner;
+
+  /// Let here and in the cloud before a restore was caught up
+  /// (story/desk-db-guards-4): what was done, until someone checks who is
+  /// in the bed. Null for every other bed.
+  final String? restoreWarning;
 }
 
 /// An open room and its active beds (A, B). Closed rooms and inactive beds

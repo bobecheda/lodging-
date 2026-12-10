@@ -79,6 +79,7 @@ class BedBoardRepository {
                         paidUntil: stay.paidUntil,
                       ),
                 cleaner: task == null ? null : names[task.housekeeperId],
+                restoreWarning: bed.restoreWarning,
               ),
             );
       }

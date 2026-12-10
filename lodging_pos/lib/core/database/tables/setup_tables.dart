@@ -101,6 +101,11 @@ class Beds extends Table with SyncedColumns {
       text().check(cleanliness.isIn(['clean', 'not_cleaned']))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 
+  /// v13 (story/desk-db-guards-4): a catch-up found this bed let both here
+  /// and in the cloud; one plain line saying so. The board shows it in red
+  /// until someone at the desk checks the bed (`bed.restore_checked`).
+  TextColumn get restoreWarning => text().nullable()();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {roomId, label},

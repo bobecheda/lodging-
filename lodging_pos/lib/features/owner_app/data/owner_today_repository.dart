@@ -96,7 +96,8 @@ class OwnerTodayRepository {
     final open = await _cloud.rows(
       'shifts',
       ['id', 'opening_float'],
-      where: const [Eq('status', 'open')],
+      // One open after a restore takes no money (guards-4).
+      where: const [Eq('status', 'open'), Eq('after_restore', false)],
       orderBy: 'opened_at',
       newestFirst: true,
       limit: 1,
@@ -136,7 +137,8 @@ class OwnerTodayRepository {
         for (final s in await _cloud.rows(
           'shifts',
           ['id', 'closed_at', 'counted_cash', 'closed_by'],
-          where: const [Eq('status', 'closed')],
+          // Closed after a restore: not a count the drawer starts from.
+          where: const [Eq('status', 'closed'), Eq('after_restore', false)],
           orderBy: 'closed_at',
           newestFirst: true,
           limit: 1,

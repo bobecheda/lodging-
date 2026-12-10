@@ -107,6 +107,32 @@ const _actions = <String, (String, AuditKind)>{
     'Looked at why the desk’s data is older',
     AuditKind.other,
   ),
+  'database.restore_accepted': ('Accepted a restored backup', AuditKind.other),
+  'desk.restore_caught_up': (
+    'Brought the desk’s records back from the cloud',
+    AuditKind.other,
+  ),
+  // What a catch-up sorted out (story/desk-db-guards-4).
+  'restore.receipt_renumbered': (
+    'Gave a receipt the next number after a restore',
+    AuditKind.money,
+  ),
+  'restore.shift_after_restore': (
+    'Left a shift open after a restore',
+    AuditKind.money,
+  ),
+  'restore.bed_let_twice': (
+    'Found a bed let twice after a restore',
+    AuditKind.stays,
+  ),
+  'restore.changed_both': (
+    'Kept the later of two changes after a restore',
+    AuditKind.other,
+  ),
+  'bed.restore_checked': (
+    'Checked a bed let twice after a restore',
+    AuditKind.stays,
+  ),
 };
 
 /// "Checked a guest in"; an action this app doesn't know reads as itself.

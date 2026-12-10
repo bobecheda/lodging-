@@ -144,6 +144,9 @@ CREATE TRIGGER refunds_fixed_terms BEFORE UPDATE ON refunds
     OR NEW.requested_at IS NOT OLD.requested_at
   BEGIN SELECT RAISE(ABORT, 'refund terms cannot change'); END;
 
+-- v13 (story/desk-db-guards-4): the one change a paid refund allows is a
+-- catch-up giving its payout the next free receipt number, once, keeping
+-- the number first printed in first_receipt_number.
 CREATE TRIGGER refunds_paid_once BEFORE UPDATE ON refunds
   WHEN OLD.paid_at IS NOT NULL AND (
     NEW.paid_at IS NOT OLD.paid_at
@@ -151,7 +154,11 @@ CREATE TRIGGER refunds_paid_once BEFORE UPDATE ON refunds
     OR NEW.mpesa_code IS NOT OLD.mpesa_code
     OR NEW.shift_id IS NOT OLD.shift_id
     OR NEW.paid_by IS NOT OLD.paid_by
-    OR NEW.receipt_number IS NOT OLD.receipt_number
+    OR (NEW.receipt_number IS NOT OLD.receipt_number AND NOT (
+      OLD.first_receipt_number IS NULL
+      AND NEW.first_receipt_number IS OLD.receipt_number))
+    OR (NEW.first_receipt_number IS NOT OLD.first_receipt_number
+      AND NEW.receipt_number IS OLD.receipt_number)
     OR NEW.payout_phone IS NOT OLD.payout_phone
   )
   BEGIN SELECT RAISE(ABORT, 'refund is already paid'); END;

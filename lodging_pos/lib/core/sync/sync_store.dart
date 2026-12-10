@@ -278,6 +278,63 @@ class SyncStore {
     _db.outbox,
   )..where((o) => o.sentAt.isSmallerThanValue(before))).go();
 
+  /// Queues [payloadJson] for [table]'s row [rowId], written at [at]; its
+  /// seq. For a catch-up's fixes (story/desk-db-guards-4), outside
+  /// `writeWithAudit`.
+  Future<int> enqueue(
+    String table,
+    String rowId,
+    String payloadJson,
+    DateTime at,
+  ) => _db
+      .into(_db.outbox)
+      .insert(
+        OutboxCompanion.insert(
+          targetTable: table,
+          targetRowId: rowId,
+          payloadJson: payloadJson,
+          createdAt: at,
+        ),
+      );
+
+  /// Unsent rows [seqs] now carry [payloadJson] (a catch-up changed the row
+  /// they queued).
+  Future<void> rewrite(Iterable<int> seqs, String payloadJson) =>
+      (_db.update(_db.outbox)
+            ..where((o) => o.seq.isIn(seqs) & o.sentAt.isNull()))
+          .write(OutboxCompanion(payloadJson: Value(payloadJson)));
+
+  /// Unsent rows [first] go before every other unsent row: the others move
+  /// to the end of the queue, in their order, keeping their failures and
+  /// their place aside if held.
+  Future<void> putFirst(Set<int> first) async {
+    if (first.isEmpty) return;
+    final last = first.reduce((a, b) => a > b ? a : b);
+    final held = await this.held();
+    final rest =
+        await (_db.select(_db.outbox)
+              ..where(
+                (o) =>
+                    o.sentAt.isNull() &
+                    o.seq.isNotIn(first) &
+                    o.seq.isSmallerThanValue(last),
+              )
+              ..orderBy([(o) => OrderingTerm.asc(o.seq)]))
+            .get();
+    for (final o in rest) {
+      final seq = await maxSeq() + 1;
+      await _db.customUpdate(
+        'UPDATE outbox SET seq = ? WHERE seq = ?',
+        variables: [Variable.withInt(seq), Variable.withInt(o.seq)],
+        updates: {_db.outbox},
+      );
+      if (held[o.seq] case final message?) {
+        await set(heldKey(o.seq), null);
+        await set(heldKey(seq), message);
+      }
+    }
+  }
+
   /// The outbox row as the cloud takes it.
   static CloudRow fromOutbox(OutboxRow o) => cloudRow(
     o.targetTable,

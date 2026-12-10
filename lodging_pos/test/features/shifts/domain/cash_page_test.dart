@@ -285,6 +285,48 @@ void main() {
       expect(none.detail, [('Float', 'KES 500 · no count before it')]);
     });
 
+    test('a shift closed after a restore says so, and its count is no '
+        'anchor: the next shift opened from the starting cash', () {
+      final chain = drawerChain(
+        starts: [
+          DrawerStartRecord(
+            id: 'd-0',
+            at: nov(20, 7),
+            counted: 1000,
+            by: 'Grace',
+          ),
+        ],
+        shifts: [
+          ChainShift(
+            id: 's-lost',
+            userName: 'Akinyi Wanjiru',
+            openedAt: nov(20, 8),
+            openingFloat: 1000,
+            closedAt: nov(20, 12),
+            expectedCash: 1700,
+            firstCount: 1700,
+            counted: 1700,
+            needsReview: true,
+            afterRestore: true,
+          ),
+          ChainShift(
+            id: 's-next',
+            userName: 'Mary Wanjiku',
+            openedAt: nov(20, 13),
+            openingFloat: 1000,
+          ),
+        ],
+      );
+      final closed = historyRowOf(
+        chain.singleWhere((e) => e.key == 'close.s-lost'),
+      );
+      expect(closed.title, 'Akinyi’s shift closed after the restore');
+      final next = historyRowOf(
+        chain.singleWhere((e) => e.key == 'open.s-next'),
+      );
+      expect(next.isBreak, isFalse);
+    });
+
     test('a close: the gap, and everything Shifts showed', () {
       final r = row('close.s-1');
       expect(r.kind, HistoryRowKind.closedMissed);

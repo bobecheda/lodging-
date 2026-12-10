@@ -149,13 +149,35 @@ class FakeCloud implements Cloud {
           return '${r.table}_receipt_number_key';
         }
       case 'shifts':
-        if (r.row['status'] == 'open' &&
+        // A shift open after a restore is left out (guards-4).
+        bool taking(Map<String, Object?> o) =>
+            o['status'] == 'open' && o['after_restore'] != true;
+        if (taking(r.row) &&
             others.any(
-              (o) =>
-                  o['status'] == 'open' && o['device_id'] == r.row['device_id'],
+              (o) => taking(o) && o['device_id'] == r.row['device_id'],
             )) {
           return 'shifts_one_open_per_device';
         }
+      case 'stays':
+        if (r.row['status'] == 'active' &&
+            others.any(
+              (o) => o['status'] == 'active' && o['bed_id'] == r.row['bed_id'],
+            )) {
+          return 'stays_one_active_per_bed';
+        }
+    }
+    return null;
+  }
+
+  /// The cloud's rule triggers that a push can break: a closed shift never
+  /// changes (`shifts_closed_final`).
+  String? _ruleBroken(CloudRow r) {
+    final existing = tables[r.table]?[r.row[_key(r.table)]];
+    if (existing == null) return null;
+    final newer = DateTime.parse(r.row['updated_at']! as String)
+        .isAfter(DateTime.parse(existing['updated_at']! as String));
+    if (r.table == 'shifts' && existing['status'] == 'closed' && newer) {
+      return 'a closed shift cannot be changed';
     }
     return null;
   }
@@ -210,6 +232,13 @@ class FakeCloud implements Cloud {
     // batch is all or nothing.
     final before = _snapshot();
     for (final (i, r) in rows.indexed) {
+      if (_ruleBroken(r) case final message?) {
+        _restore(before);
+        throw CloudRefused(
+          '${r.table} ${r.row[_key(r.table)]}: $message',
+          index: i,
+        );
+      }
       if (_uniqueClash(r) case final constraint?) {
         _restore(before);
         throw CloudRefused(
@@ -373,10 +402,18 @@ class FakeCloud implements Cloud {
       recentAuditIds: [for (final a in audits.take(recentAuditLimit)) a.id],
       lastAuditAt: audits.firstOrNull?.at,
       topReceipt: receipts.firstOrNull,
-      openShiftId: [
-        for (final r in mine('shifts'))
-          if (r['status'] == 'open') r['id']! as String,
-      ].firstOrNull,
+      // The one taking money first, as desk_cloud_state orders them.
+      openShiftId:
+          ([
+                    for (final r in mine('shifts'))
+                      if (r['status'] == 'open') r,
+                  ]..sort(
+                    (a, b) => (a['after_restore'] == true ? 1 : 0).compareTo(
+                      b['after_restore'] == true ? 1 : 0,
+                    ),
+                  ))
+                  .firstOrNull?['id']
+              as String?,
     );
   }
 

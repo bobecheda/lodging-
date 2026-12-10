@@ -94,10 +94,21 @@ final class Receipt {
     this.isExtension = false,
     this.refund,
     this.voided,
+    this.firstReceiptNumber,
   });
 
   final String lodgingName;
   final String receiptNumber;
+
+  /// The number it was first printed with, when a restore caught up found
+  /// the cloud had given that number to another payment
+  /// (story/desk-db-guards-4); null otherwise.
+  final String? firstReceiptNumber;
+
+  /// `First printed as R-000002`, or null.
+  String? get firstPrinted => firstReceiptNumber == null
+      ? null
+      : 'First printed as $firstReceiptNumber';
 
   /// UTC.
   final DateTime receivedAt;

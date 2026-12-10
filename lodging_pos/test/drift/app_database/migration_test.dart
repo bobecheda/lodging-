@@ -1400,8 +1400,142 @@ void main() {
     );
   });
 
+  test('migration from v12 to v13: no receipt has a first number, no shift '
+      'is open after a restore, no bed has a warning, and updated_at stays; '
+      'then a second open shift is allowed only after a restore, and a paid '
+      'refund is renumbered once, keeping its first number', () async {
+    const at = "'2026-12-09T06:00:00.000Z'";
+    final db = open(
+      NativeDatabase.memory(
+        setup: (raw) {
+          appStatements(12).forEach(raw.execute);
+          raw.execute('PRAGMA user_version = 12');
+          raw.execute(
+            'INSERT INTO users (id, created_at, updated_at, device_id, '
+            'full_name, username, password_hash, role, is_active, '
+            'must_change_password) VALUES '
+            "('u-desk', $at, $at, 'dev', 'Mary Desk', 'mary', 'x', "
+            "'receptionist', 1, 0), ('u-own', $at, $at, 'dev', 'Owner', "
+            "'owner', 'x', 'owner', 1, 0)",
+          );
+          raw.execute(
+            'INSERT INTO shifts (id, created_at, updated_at, device_id, '
+            'user_id, opened_at, opening_float, status) VALUES '
+            "('s-open', $at, $at, 'dev', 'u-desk', $at, 3000, 'open')",
+          );
+          raw.execute(
+            'INSERT INTO bed_categories (id, created_at, updated_at, '
+            'device_id, name, price_per_night, sort_order, is_active, '
+            "colour) VALUES ('${SeedIds.vip}', $at, $at, 'dev', 'VIP', 1000, "
+            "1, 1, 'gold')",
+          );
+          raw.execute(
+            'INSERT INTO rooms (id, created_at, updated_at, device_id, '
+            "room_number, is_active) VALUES ('r-1', $at, $at, 'dev', '1', 1)",
+          );
+          raw.execute(
+            'INSERT INTO beds (id, created_at, updated_at, device_id, '
+            'room_id, label, category_id, cleanliness, is_active) VALUES '
+            "('b-1', $at, $at, 'dev', 'r-1', 'A', '${SeedIds.vip}', "
+            "'clean', 1)",
+          );
+          raw.execute(
+            'INSERT INTO guests (id, created_at, updated_at, device_id, '
+            "full_name, phone) VALUES ('g-1', $at, $at, 'dev', 'Jane', "
+            "'0712345678')",
+          );
+          raw.execute(
+            'INSERT INTO stays (id, created_at, updated_at, device_id, '
+            'guest_id, bed_id, check_in_at, paid_until, checked_out_at, '
+            'status, checked_in_by, checked_out_by, room_number, bed_label) '
+            "VALUES ('st-1', $at, $at, 'dev', 'g-1', 'b-1', $at, $at, $at, "
+            "'closed', 'u-desk', 'u-desk', '1', 'A')",
+          );
+          raw.execute(
+            'INSERT INTO payments (id, created_at, updated_at, device_id, '
+            'receipt_number, shift_id, received_by, received_at, amount, '
+            "method) VALUES ('p-1', $at, $at, 'dev', 'R-000001', 's-open', "
+            "'u-desk', $at, 2000, 'cash')",
+          );
+          raw.execute(
+            'INSERT INTO refunds (id, created_at, updated_at, device_id, '
+            'stay_id, nights, price_per_night, amount, requested_by, '
+            "requested_at) VALUES ('rf-1', $at, $at, 'dev', 'st-1', 1, "
+            "1000, 1000, 'u-desk', $at)",
+          );
+          raw.execute(
+            'INSERT INTO refund_decisions (id, created_at, updated_at, '
+            'device_id, refund_id, decision, decided_by, decided_at) VALUES '
+            "('rd-1', $at, $at, 'dev', 'rf-1', 'approved', 'u-own', $at)",
+          );
+          raw.execute(
+            "UPDATE refunds SET method = 'cash', shift_id = 's-open', "
+            "paid_by = 'u-desk', paid_at = $at, receipt_number = 'R-000002', "
+            "updated_at = '2026-12-09T06:01:00.000Z' WHERE id = 'rf-1'",
+          );
+        },
+      ),
+    );
+    addTearDown(db.close);
+
+    final payment = await db.select(db.payments).getSingle();
+    expect(payment.firstReceiptNumber, equals(null));
+    expect(payment.updatedAt, DateTime.utc(2026, 12, 9, 6));
+    final shift = await db.select(db.shifts).getSingle();
+    expect(shift.afterRestore, isFalse);
+    expect(shift.updatedAt, DateTime.utc(2026, 12, 9, 6));
+    final bed = await db.select(db.beds).getSingle();
+    expect(bed.restoreWarning, equals(null));
+    expect(
+      (await db.select(db.refunds).getSingle()).firstReceiptNumber,
+      equals(null),
+    );
+
+    Future<void> openShift(String id, {required bool afterRestore}) =>
+        db.customStatement(
+          'INSERT INTO shifts (id, created_at, updated_at, device_id, '
+          'user_id, opened_at, opening_float, status, after_restore) VALUES '
+          "('$id', $at, $at, 'dev', 'u-desk', $at, 3000, 'open', "
+          '${afterRestore ? 1 : 0})',
+        );
+    await expectLater(openShift('s-2', afterRestore: false), throwsA(anything));
+    await openShift('s-3', afterRestore: true);
+
+    Future<void> renumber(String set, String at) => db.customStatement(
+      'UPDATE refunds SET $set, '
+      "updated_at = '$at' WHERE id = 'rf-1'",
+    );
+    await expectLater(
+      renumber("receipt_number = 'R-000009'", '2026-12-09T07:00:00.000Z'),
+      throwsA(anything),
+      reason: 'without keeping the first number',
+    );
+    await expectLater(
+      renumber("first_receipt_number = 'R-000002'", '2026-12-09T07:00:00.000Z'),
+      throwsA(anything),
+      reason: 'a first number with no new one',
+    );
+    await renumber(
+      "receipt_number = 'R-000009', first_receipt_number = 'R-000002'",
+      '2026-12-09T07:00:00.000Z',
+    );
+    await expectLater(
+      renumber(
+        "receipt_number = 'R-000010', first_receipt_number = 'R-000009'",
+        '2026-12-09T08:00:00.000Z',
+      ),
+      throwsA(anything),
+      reason: 'once only',
+    );
+    final refund = await db.select(db.refunds).getSingle();
+    expect(
+      (refund.receiptNumber, refund.firstReceiptNumber),
+      ('R-000009', 'R-000002'),
+    );
+  });
+
   group('upgrade safety', () {
-    for (final from in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+    for (final from in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
       test('an upgraded v$from file matches what this build creates (the '
           'startup check passes), with foreign keys back on and the rebuilt '
           'tables keeping their triggers and indexes', () async {

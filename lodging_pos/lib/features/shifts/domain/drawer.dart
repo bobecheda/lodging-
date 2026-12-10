@@ -308,10 +308,16 @@ final class ChainShift {
     this.expectedPaybill,
     this.cashTaken,
     this.voided = const VoidedAfterClose(cash: 0, paybill: 0),
+    this.afterRestore = false,
   });
 
   final String id;
   final String userName;
+
+  /// Open when a restore was caught up, beside the shift taking money
+  /// (story/desk-db-guards-4): its close is never a count the drawer starts
+  /// again from.
+  final bool afterRestore;
 
   /// The shift's user (reports group by it, PR 10b); null where unknown.
   final String? userId;
@@ -508,10 +514,15 @@ final class ShiftClosedEntry extends ChainEntry {
     this.paybill,
     this.cashTaken,
     this.voided = const VoidedAfterClose(cash: 0, paybill: 0),
+    this.afterRestore = false,
   });
 
   final String shiftId;
   final String userName;
+
+  /// Closed after a restore (guards-4): shown so, and not a count the
+  /// drawer starts again from.
+  final bool afterRestore;
 
   /// The shift's user, when known (PR 10b).
   final String? userId;
@@ -674,7 +685,7 @@ List<ChainEntry> drawerChain({
         removed: c.removed,
       ),
     for (final s in shifts)
-      if (s.closedAt != null)
+      if (s.closedAt != null && !s.afterRestore)
         DrawerAnchor(
           id: s.id,
           kind: AnchorKind.close,
@@ -720,6 +731,7 @@ List<ChainEntry> drawerChain({
           paybill: s.expectedPaybill,
           cashTaken: s.cashTaken,
           voided: s.voided,
+          afterRestore: s.afterRestore,
         ),
     ],
   ];
