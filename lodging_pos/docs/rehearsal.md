@@ -132,15 +132,21 @@ Move-Item "$env:LOCALAPPDATA\com.lodging\lodging_pos" "$env:USERPROFILE\Desktop\
 ```
 
 - [ ] Both moved, with no error (a "cannot find path" on the second only means that PC never had one).
-- [ ] The phone: uninstall the old app, then install the new one:
+- [ ] The phone (USB debugging on): `adb` isn't on PATH on this PC, so it is called by its full path. Check the phone is listed as `device` (unlock it and tap Allow if it says `unauthorized`), uninstall the old app ("Unknown package" is fine), then install the new one from `lodging_pos`:
 
   ```powershell
-  adb uninstall com.lodging.lodging_pos
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices
   ```
 
   ```powershell
-  adb install -r build\app\outputs\flutter-apk\app-release.apk
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" uninstall com.lodging.lodging_pos
   ```
+
+  ```powershell
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\app\outputs\flutter-apk\app-release.apk
+  ```
+
+  Without adb: uninstall the app in the phone's settings, copy `app-release.apk` to the phone and open it.
 
 ## 5. The runbook, against dev
 
