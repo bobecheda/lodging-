@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lodging_pos/app/theme/theme.dart';
+import 'package:lodging_pos/app/widgets/bed_status_tile.dart';
 import 'package:lodging_pos/app/widgets/buttons.dart';
 import 'package:lodging_pos/core/clock/clock.dart';
 import 'package:lodging_pos/core/clock/nairobi.dart';
+import 'package:lodging_pos/features/owner_app/presentation/owner_providers.dart';
 
 import '../../../helpers/fake_owner_cloud.dart';
 import '../../../helpers/fixtures.dart' show tapKey, enterKey;
@@ -284,8 +287,7 @@ void main() {
       expect(text(tester, 'owner.money.value.Deluxe'), 'KES 2,800');
       expect(
         text(tester, 'owner.money.categoriesNote'),
-        'Value of nights stayed in this period. Net above counts money on '
-        'the day it was paid, so the two won’t match.',
+        'Nights stayed, not money paid — the two won’t match.',
       );
     });
 
@@ -371,8 +373,8 @@ void main() {
       (tester) async {
         await open(tester);
         expect(text(tester, 'owner.beds.count.occupied'), contains('1'));
-        expect(text(tester, 'owner.beds.bed.b-5a'), 'Occupied');
-        expect(text(tester, 'owner.beds.bed.b-5b'), 'Needs cleaning');
+        expect(text(tester, 'owner.beds.bed.b-5a'), 'A Occupied');
+        expect(text(tester, 'owner.beds.bed.b-5b'), 'B To clean');
         expect(
           find.byKey(const ValueKey('owner.beds.overstays')),
           findsNothing,
@@ -392,16 +394,127 @@ void main() {
         text(tester, 'owner.beds.overstay.0'),
         'Room 5 A · paid to 07:30, now 1 h 30 min past the grace period.',
       );
-      expect(text(tester, 'owner.beds.bed.b-5a'), 'Overstay');
+      expect(text(tester, 'owner.beds.bed.b-5a'), 'A Overstay');
       expect(find.textContaining('Jane'), findsNothing);
 
       await tapKey(tester, 'owner.beds.count.toClean');
-      expect(text(tester, 'owner.beds.filter'), 'Showing Needs cleaning only.');
+      expect(text(tester, 'owner.beds.filter'), 'Showing beds to clean only.');
       expect(find.byKey(const ValueKey('owner.beds.bed.b-5a')), findsNothing);
       expect(find.byKey(const ValueKey('owner.beds.bed.b-5b')), findsOneWidget);
       await tapKey(tester, 'owner.beds.showAll');
       expect(find.byKey(const ValueKey('owner.beds.bed.b-5a')), findsOneWidget);
     });
+  });
+
+  group('v2 (9b)', () {
+    Color fill(WidgetTester tester, Finder f) =>
+        (tester.widget<Container>(f).decoration! as BoxDecoration).color!;
+
+    testWidgets('Beds: v2 tiles, the room card in its category colours, '
+        'counts in the tile colours; no "Read-only" line', (tester) async {
+      await pumpOwnerApp(tester, cloud, clock);
+      await tapKey(tester, 'owner.nav.beds');
+      const c = LodgingColors.light;
+      // Room 5's beds are both Deluxe (violet).
+      expect(text(tester, 'owner.beds.room.r-5.category'), 'Deluxe');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('owner.beds.room.r-5')),
+          matching: find.byWidgetPredicate(
+            (w) => w is ColoredBox && w.color == c.category('violet').stripe,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<BedStatusTile>(
+              find.byKey(const ValueKey('owner.beds.bed.b-5a')),
+            )
+            .status,
+        BedTileStatus.occupied,
+      );
+      expect(
+        tester
+            .widget<BedStatusTile>(
+              find.byKey(const ValueKey('owner.beds.bed.b-5b')),
+            )
+            .status,
+        BedTileStatus.toClean,
+      );
+      expect(
+        fill(
+          tester,
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('owner.beds.count.occupied')),
+                matching: find.byType(Container),
+              )
+              .first,
+        ),
+        c.marineTint,
+      );
+      expect(find.textContaining('Read-only'), findsNothing);
+    });
+
+    testWidgets('Money: "Daily net · last 14 days"; a category’s bar in '
+        'its colour', (tester) async {
+      await pumpOwnerApp(tester, cloud, clock);
+      await tapKey(tester, 'owner.nav.money');
+      expect(find.text('Daily net · last 14 days'), findsOneWidget);
+      await reveal(tester, 'owner.money.categoriesNote', 'owner.money');
+      expect(
+        fill(tester, find.byKey(const ValueKey('owner.money.bar.Deluxe'))),
+        LodgingColors.light.category('violet').stripe,
+      );
+    });
+
+    testWidgets('Prices: the one line kept', (tester) async {
+      await pumpOwnerApp(tester, cloud, clock);
+      await tapKey(tester, 'owner.nav.prices');
+      await reveal(tester, 'owner.prices.note', 'owner.prices');
+      expect(
+        text(tester, 'owner.prices.note'),
+        'A new price applies to new check-ins only.',
+      );
+    });
+
+    for (final (tab, screen) in [
+      ('money', 'Money'),
+      ('beds', 'Beds'),
+      ('prices', 'Prices'),
+    ]) {
+      testWidgets('$screen: offline after a load, "No internet. Showing '
+          'what was loaded at …"; never the raw error', (tester) async {
+        final app = await pumpOwnerApp(tester, cloud, clock);
+        await tapKey(tester, 'owner.nav.$tab');
+        cloud.offline = true;
+        clock.advance(const Duration(minutes: 3));
+        await app.read(ownerTodayDataProvider.notifier).refresh();
+        await tester.pumpAndSettle();
+        expect(
+          text(tester, 'owner.$tab.offline'),
+          'No internet. Showing what was loaded at 09:30.',
+        );
+      });
+
+      testWidgets('$screen: a load that failed says so, with Try again', (
+        tester,
+      ) async {
+        cloud.refuseWith = 'PGRST301 JWT expired at 2026-10-24';
+        await pumpOwnerApp(tester, cloud, clock);
+        await tapKey(tester, 'owner.nav.$tab');
+        expect(
+          text(tester, 'owner.$tab.problem'),
+          '$screen couldn’t be loaded.',
+        );
+        expect(find.textContaining('PGRST301'), findsNothing);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        cloud.refuseWith = null;
+        await tapKey(tester, 'owner.$tab.retry');
+        expect(find.byKey(ValueKey('owner.$tab')), findsOneWidget);
+      });
+    }
   });
 
   group('fits a phone', () {

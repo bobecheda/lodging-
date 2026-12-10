@@ -504,6 +504,7 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
       {
         'id': 'c-1',
         'name': 'Deluxe',
+        'colour': 'violet',
         'price_per_night': 700,
         'sort_order': 1,
         'is_active': true,
@@ -512,6 +513,7 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
       {
         'id': 'c-2',
         'name': 'VIP',
+        'colour': 'gold',
         'price_per_night': 1000,
         'sort_order': 0,
         'is_active': true,
@@ -520,6 +522,7 @@ void seedOwnerLodging(FakeOwnerCloud cloud, DateTime now) {
       {
         'id': 'c-3',
         'name': 'Normal',
+        'colour': 'slate',
         'price_per_night': 500,
         'sort_order': 3,
         'is_active': false,
