@@ -160,7 +160,7 @@
           0
         ],
         "name": "users_stamped_update",
-        "sql": "CREATE TRIGGER users_stamped_update BEFORE UPDATE ON users\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER users_stamped_update BEFORE UPDATE ON users\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -270,7 +270,7 @@
           2
         ],
         "name": "settings_stamped_update",
-        "sql": "CREATE TRIGGER settings_stamped_update BEFORE UPDATE ON settings\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER settings_stamped_update BEFORE UPDATE ON settings\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -431,7 +431,7 @@
           4
         ],
         "name": "bed_categories_stamped_update",
-        "sql": "CREATE TRIGGER bed_categories_stamped_update BEFORE UPDATE ON bed_categories\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER bed_categories_stamped_update BEFORE UPDATE ON bed_categories\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -549,7 +549,7 @@
           6
         ],
         "name": "rooms_stamped_update",
-        "sql": "CREATE TRIGGER rooms_stamped_update BEFORE UPDATE ON rooms\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER rooms_stamped_update BEFORE UPDATE ON rooms\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -754,7 +754,7 @@
           8
         ],
         "name": "beds_stamped_update",
-        "sql": "CREATE TRIGGER beds_stamped_update BEFORE UPDATE ON beds\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER beds_stamped_update BEFORE UPDATE ON beds\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -860,7 +860,7 @@
           10
         ],
         "name": "housekeepers_stamped_update",
-        "sql": "CREATE TRIGGER housekeepers_stamped_update BEFORE UPDATE ON housekeepers\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER housekeepers_stamped_update BEFORE UPDATE ON housekeepers\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -988,7 +988,7 @@
           12
         ],
         "name": "guests_stamped_update",
-        "sql": "CREATE TRIGGER guests_stamped_update BEFORE UPDATE ON guests\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER guests_stamped_update BEFORE UPDATE ON guests\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -1309,7 +1309,7 @@
           14
         ],
         "name": "shifts_stamped_update",
-        "sql": "CREATE TRIGGER shifts_stamped_update BEFORE UPDATE ON shifts\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER shifts_stamped_update BEFORE UPDATE ON shifts\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -1324,7 +1324,7 @@
           14
         ],
         "name": "shifts_closed_final",
-        "sql": "CREATE TRIGGER shifts_closed_final BEFORE UPDATE ON shifts\n  WHEN OLD.status = 'closed'\n  BEGIN SELECT RAISE(ABORT, 'a closed shift cannot be changed'); END;"
+        "sql": "CREATE TRIGGER shifts_closed_final BEFORE UPDATE ON shifts\r\n  WHEN OLD.status = 'closed'\r\n  BEGIN SELECT RAISE(ABORT, 'a closed shift cannot be changed'); END;"
       }
     },
     {
@@ -1595,7 +1595,7 @@
           17
         ],
         "name": "stays_stamped_update",
-        "sql": "CREATE TRIGGER stays_stamped_update BEFORE UPDATE ON stays\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER stays_stamped_update BEFORE UPDATE ON stays\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -1835,7 +1835,7 @@
           19
         ],
         "name": "payments_stamped_update",
-        "sql": "CREATE TRIGGER payments_stamped_update BEFORE UPDATE ON payments\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER payments_stamped_update BEFORE UPDATE ON payments\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -2114,7 +2114,7 @@
           21
         ],
         "name": "stay_charges_stamped_update",
-        "sql": "CREATE TRIGGER stay_charges_stamped_update BEFORE UPDATE ON stay_charges\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER stay_charges_stamped_update BEFORE UPDATE ON stay_charges\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -2473,7 +2473,7 @@
           23
         ],
         "name": "refunds_stamped_update",
-        "sql": "CREATE TRIGGER refunds_stamped_update BEFORE UPDATE ON refunds\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER refunds_stamped_update BEFORE UPDATE ON refunds\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -2713,7 +2713,7 @@
           25
         ],
         "name": "housekeeping_tasks_stamped_update",
-        "sql": "CREATE TRIGGER housekeeping_tasks_stamped_update BEFORE UPDATE ON housekeeping_tasks\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER housekeeping_tasks_stamped_update BEFORE UPDATE ON housekeeping_tasks\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -3029,7 +3029,7 @@
           28
         ],
         "name": "inventory_movements_stamped_update",
-        "sql": "CREATE TRIGGER inventory_movements_stamped_update BEFORE UPDATE ON inventory_movements\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER inventory_movements_stamped_update BEFORE UPDATE ON inventory_movements\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -3213,7 +3213,7 @@
           30
         ],
         "name": "voids_stamped_update",
-        "sql": "CREATE TRIGGER voids_stamped_update BEFORE UPDATE ON voids\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER voids_stamped_update BEFORE UPDATE ON voids\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -3388,7 +3388,7 @@
           32
         ],
         "name": "expenses_stamped_update",
-        "sql": "CREATE TRIGGER expenses_stamped_update BEFORE UPDATE ON expenses\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER expenses_stamped_update BEFORE UPDATE ON expenses\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -3403,7 +3403,7 @@
           27
         ],
         "name": "inventory_items_stamped_update",
-        "sql": "CREATE TRIGGER inventory_items_stamped_update BEFORE UPDATE ON inventory_items\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER inventory_items_stamped_update BEFORE UPDATE ON inventory_items\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -3577,7 +3577,7 @@
           35
         ],
         "name": "refund_decisions_stamped_update",
-        "sql": "CREATE TRIGGER refund_decisions_stamped_update BEFORE UPDATE ON refund_decisions\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER refund_decisions_stamped_update BEFORE UPDATE ON refund_decisions\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -3782,7 +3782,7 @@
           37
         ],
         "name": "cash_reviews_no_update",
-        "sql": "CREATE TRIGGER cash_reviews_no_update BEFORE UPDATE ON cash_reviews\n  BEGIN SELECT RAISE(ABORT, 'cash_reviews rows are never edited'); END;"
+        "sql": "CREATE TRIGGER cash_reviews_no_update BEFORE UPDATE ON cash_reviews\r\n  BEGIN SELECT RAISE(ABORT, 'cash_reviews rows are never edited'); END;"
       }
     },
     {
@@ -3797,7 +3797,7 @@
           37
         ],
         "name": "cash_reviews_no_delete",
-        "sql": "CREATE TRIGGER cash_reviews_no_delete BEFORE DELETE ON cash_reviews\n  BEGIN SELECT RAISE(ABORT, 'cash_reviews rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER cash_reviews_no_delete BEFORE DELETE ON cash_reviews\r\n  BEGIN SELECT RAISE(ABORT, 'cash_reviews rows are never deleted'); END;"
       }
     },
     {
@@ -4092,7 +4092,7 @@
           40
         ],
         "name": "drawer_events_no_update",
-        "sql": "CREATE TRIGGER drawer_events_no_update BEFORE UPDATE ON drawer_events\n  BEGIN SELECT RAISE(ABORT, 'drawer_events rows are never edited'); END;"
+        "sql": "CREATE TRIGGER drawer_events_no_update BEFORE UPDATE ON drawer_events\r\n  BEGIN SELECT RAISE(ABORT, 'drawer_events rows are never edited'); END;"
       }
     },
     {
@@ -4107,7 +4107,7 @@
           40
         ],
         "name": "drawer_events_no_delete",
-        "sql": "CREATE TRIGGER drawer_events_no_delete BEFORE DELETE ON drawer_events\n  BEGIN SELECT RAISE(ABORT, 'drawer_events rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER drawer_events_no_delete BEFORE DELETE ON drawer_events\r\n  BEGIN SELECT RAISE(ABORT, 'drawer_events rows are never deleted'); END;"
       }
     },
     {
@@ -4277,7 +4277,7 @@
           43
         ],
         "name": "audit_log_no_update",
-        "sql": "CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log\n  BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;"
+        "sql": "CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log\r\n  BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;"
       }
     },
     {
@@ -4292,7 +4292,7 @@
           17
         ],
         "name": "stays_no_delete",
-        "sql": "CREATE TRIGGER stays_no_delete BEFORE DELETE ON stays\n  BEGIN SELECT RAISE(ABORT, 'stays rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER stays_no_delete BEFORE DELETE ON stays\r\n  BEGIN SELECT RAISE(ABORT, 'stays rows are never deleted'); END;"
       }
     },
     {
@@ -4307,7 +4307,7 @@
           19
         ],
         "name": "payments_no_delete",
-        "sql": "CREATE TRIGGER payments_no_delete BEFORE DELETE ON payments\n  BEGIN SELECT RAISE(ABORT, 'payments rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER payments_no_delete BEFORE DELETE ON payments\r\n  BEGIN SELECT RAISE(ABORT, 'payments rows are never deleted'); END;"
       }
     },
     {
@@ -4322,7 +4322,7 @@
           21
         ],
         "name": "stay_charges_no_delete",
-        "sql": "CREATE TRIGGER stay_charges_no_delete BEFORE DELETE ON stay_charges\n  BEGIN SELECT RAISE(ABORT, 'stay_charges rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER stay_charges_no_delete BEFORE DELETE ON stay_charges\r\n  BEGIN SELECT RAISE(ABORT, 'stay_charges rows are never deleted'); END;"
       }
     },
     {
@@ -4337,7 +4337,7 @@
           30
         ],
         "name": "voids_no_delete",
-        "sql": "CREATE TRIGGER voids_no_delete BEFORE DELETE ON voids\n  BEGIN SELECT RAISE(ABORT, 'voids rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER voids_no_delete BEFORE DELETE ON voids\r\n  BEGIN SELECT RAISE(ABORT, 'voids rows are never deleted'); END;"
       }
     },
     {
@@ -4352,7 +4352,7 @@
           43
         ],
         "name": "audit_log_no_delete",
-        "sql": "CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log\n  BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;"
+        "sql": "CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log\r\n  BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;"
       }
     },
     {
@@ -4367,7 +4367,7 @@
           23
         ],
         "name": "refunds_no_delete",
-        "sql": "CREATE TRIGGER refunds_no_delete BEFORE DELETE ON refunds\n  BEGIN SELECT RAISE(ABORT, 'refunds rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER refunds_no_delete BEFORE DELETE ON refunds\r\n  BEGIN SELECT RAISE(ABORT, 'refunds rows are never deleted'); END;"
       }
     },
     {
@@ -4382,7 +4382,7 @@
           35
         ],
         "name": "refund_decisions_no_delete",
-        "sql": "CREATE TRIGGER refund_decisions_no_delete BEFORE DELETE ON refund_decisions\n  BEGIN SELECT RAISE(ABORT, 'refund_decisions rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER refund_decisions_no_delete BEFORE DELETE ON refund_decisions\r\n  BEGIN SELECT RAISE(ABORT, 'refund_decisions rows are never deleted'); END;"
       }
     },
     {
@@ -4397,7 +4397,7 @@
           35
         ],
         "name": "refund_decisions_no_update",
-        "sql": "CREATE TRIGGER refund_decisions_no_update BEFORE UPDATE ON refund_decisions\n  BEGIN SELECT RAISE(ABORT, 'refund_decisions rows are never edited'); END;"
+        "sql": "CREATE TRIGGER refund_decisions_no_update BEFORE UPDATE ON refund_decisions\r\n  BEGIN SELECT RAISE(ABORT, 'refund_decisions rows are never edited'); END;"
       }
     },
     {
@@ -4412,7 +4412,7 @@
           23
         ],
         "name": "refunds_requested_unpaid",
-        "sql": "CREATE TRIGGER refunds_requested_unpaid BEFORE INSERT ON refunds\n  WHEN NEW.paid_at IS NOT NULL\n  BEGIN SELECT RAISE(ABORT, 'a refund is requested before it is paid'); END;"
+        "sql": "CREATE TRIGGER refunds_requested_unpaid BEFORE INSERT ON refunds\r\n  WHEN NEW.paid_at IS NOT NULL\r\n  BEGIN SELECT RAISE(ABORT, 'a refund is requested before it is paid'); END;"
       }
     },
     {
@@ -4427,7 +4427,7 @@
           23
         ],
         "name": "refunds_fixed_terms",
-        "sql": "CREATE TRIGGER refunds_fixed_terms BEFORE UPDATE ON refunds\n  WHEN NEW.stay_id IS NOT OLD.stay_id\n    OR NEW.nights IS NOT OLD.nights\n    OR NEW.price_per_night IS NOT OLD.price_per_night\n    OR NEW.amount IS NOT OLD.amount\n    OR NEW.requested_by IS NOT OLD.requested_by\n    OR NEW.requested_at IS NOT OLD.requested_at\n  BEGIN SELECT RAISE(ABORT, 'refund terms cannot change'); END;"
+        "sql": "CREATE TRIGGER refunds_fixed_terms BEFORE UPDATE ON refunds\r\n  WHEN NEW.stay_id IS NOT OLD.stay_id\r\n    OR NEW.nights IS NOT OLD.nights\r\n    OR NEW.price_per_night IS NOT OLD.price_per_night\r\n    OR NEW.amount IS NOT OLD.amount\r\n    OR NEW.requested_by IS NOT OLD.requested_by\r\n    OR NEW.requested_at IS NOT OLD.requested_at\r\n  BEGIN SELECT RAISE(ABORT, 'refund terms cannot change'); END;"
       }
     },
     {
@@ -4442,7 +4442,7 @@
           23
         ],
         "name": "refunds_paid_once",
-        "sql": "CREATE TRIGGER refunds_paid_once BEFORE UPDATE ON refunds\n  WHEN OLD.paid_at IS NOT NULL AND (\n    NEW.paid_at IS NOT OLD.paid_at\n    OR NEW.method IS NOT OLD.method\n    OR NEW.mpesa_code IS NOT OLD.mpesa_code\n    OR NEW.shift_id IS NOT OLD.shift_id\n    OR NEW.paid_by IS NOT OLD.paid_by\n    OR (NEW.receipt_number IS NOT OLD.receipt_number AND NOT (\n      OLD.first_receipt_number IS NULL\n      AND NEW.first_receipt_number IS OLD.receipt_number))\n    OR (NEW.first_receipt_number IS NOT OLD.first_receipt_number\n      AND NEW.receipt_number IS OLD.receipt_number)\n    OR NEW.payout_phone IS NOT OLD.payout_phone\n  )\n  BEGIN SELECT RAISE(ABORT, 'refund is already paid'); END;"
+        "sql": "CREATE TRIGGER refunds_paid_once BEFORE UPDATE ON refunds\r\n  WHEN OLD.paid_at IS NOT NULL AND (\r\n    NEW.paid_at IS NOT OLD.paid_at\r\n    OR NEW.method IS NOT OLD.method\r\n    OR NEW.mpesa_code IS NOT OLD.mpesa_code\r\n    OR NEW.shift_id IS NOT OLD.shift_id\r\n    OR NEW.paid_by IS NOT OLD.paid_by\r\n    OR (NEW.receipt_number IS NOT OLD.receipt_number AND NOT (\r\n      OLD.first_receipt_number IS NULL\r\n      AND NEW.first_receipt_number IS OLD.receipt_number))\r\n    OR (NEW.first_receipt_number IS NOT OLD.first_receipt_number\r\n      AND NEW.receipt_number IS OLD.receipt_number)\r\n    OR NEW.payout_phone IS NOT OLD.payout_phone\r\n  )\r\n  BEGIN SELECT RAISE(ABORT, 'refund is already paid'); END;"
       }
     },
     {
@@ -4459,7 +4459,7 @@
           35
         ],
         "name": "refunds_paid_if_approved",
-        "sql": "CREATE TRIGGER refunds_paid_if_approved BEFORE UPDATE ON refunds\n  WHEN OLD.paid_at IS NULL AND NEW.paid_at IS NOT NULL\n    AND NOT EXISTS (\n      SELECT 1 FROM refund_decisions\n      WHERE refund_id = NEW.id AND decision = 'approved'\n    )\n  BEGIN SELECT RAISE(ABORT, 'refund is not approved'); END;"
+        "sql": "CREATE TRIGGER refunds_paid_if_approved BEFORE UPDATE ON refunds\r\n  WHEN OLD.paid_at IS NULL AND NEW.paid_at IS NOT NULL\r\n    AND NOT EXISTS (\r\n      SELECT 1 FROM refund_decisions\r\n      WHERE refund_id = NEW.id AND decision = 'approved'\r\n    )\r\n  BEGIN SELECT RAISE(ABORT, 'refund is not approved'); END;"
       }
     },
     {
@@ -4476,7 +4476,7 @@
           23
         ],
         "name": "payments_mpesa_code_unused_insert",
-        "sql": "CREATE TRIGGER payments_mpesa_code_unused_insert BEFORE INSERT ON payments\n  WHEN NEW.mpesa_code IS NOT NULL\n    AND EXISTS (SELECT 1 FROM refunds WHERE mpesa_code = NEW.mpesa_code)\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
+        "sql": "CREATE TRIGGER payments_mpesa_code_unused_insert BEFORE INSERT ON payments\r\n  WHEN NEW.mpesa_code IS NOT NULL\r\n    AND EXISTS (SELECT 1 FROM refunds WHERE mpesa_code = NEW.mpesa_code)\r\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
       }
     },
     {
@@ -4493,7 +4493,7 @@
           23
         ],
         "name": "payments_mpesa_code_unused_update",
-        "sql": "CREATE TRIGGER payments_mpesa_code_unused_update BEFORE UPDATE OF mpesa_code ON payments\n  WHEN NEW.mpesa_code IS NOT NULL\n    AND EXISTS (SELECT 1 FROM refunds WHERE mpesa_code = NEW.mpesa_code)\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
+        "sql": "CREATE TRIGGER payments_mpesa_code_unused_update BEFORE UPDATE OF mpesa_code ON payments\r\n  WHEN NEW.mpesa_code IS NOT NULL\r\n    AND EXISTS (SELECT 1 FROM refunds WHERE mpesa_code = NEW.mpesa_code)\r\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
       }
     },
     {
@@ -4510,7 +4510,7 @@
           19
         ],
         "name": "refunds_mpesa_code_unused_insert",
-        "sql": "CREATE TRIGGER refunds_mpesa_code_unused_insert BEFORE INSERT ON refunds\n  WHEN NEW.mpesa_code IS NOT NULL\n    AND EXISTS (SELECT 1 FROM payments WHERE mpesa_code = NEW.mpesa_code)\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
+        "sql": "CREATE TRIGGER refunds_mpesa_code_unused_insert BEFORE INSERT ON refunds\r\n  WHEN NEW.mpesa_code IS NOT NULL\r\n    AND EXISTS (SELECT 1 FROM payments WHERE mpesa_code = NEW.mpesa_code)\r\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
       }
     },
     {
@@ -4527,7 +4527,7 @@
           19
         ],
         "name": "refunds_mpesa_code_unused_update",
-        "sql": "CREATE TRIGGER refunds_mpesa_code_unused_update BEFORE UPDATE OF mpesa_code ON refunds\n  WHEN NEW.mpesa_code IS NOT NULL\n    AND EXISTS (SELECT 1 FROM payments WHERE mpesa_code = NEW.mpesa_code)\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
+        "sql": "CREATE TRIGGER refunds_mpesa_code_unused_update BEFORE UPDATE OF mpesa_code ON refunds\r\n  WHEN NEW.mpesa_code IS NOT NULL\r\n    AND EXISTS (SELECT 1 FROM payments WHERE mpesa_code = NEW.mpesa_code)\r\n  BEGIN SELECT RAISE(ABORT, 'M-Pesa code already used'); END;"
       }
     },
     {
@@ -4783,7 +4783,7 @@
           61
         ],
         "name": "price_requests_stamped_update",
-        "sql": "CREATE TRIGGER price_requests_stamped_update BEFORE UPDATE ON price_requests\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER price_requests_stamped_update BEFORE UPDATE ON price_requests\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -4957,7 +4957,7 @@
           63
         ],
         "name": "price_decisions_stamped_update",
-        "sql": "CREATE TRIGGER price_decisions_stamped_update BEFORE UPDATE ON price_decisions\n  WHEN NEW.updated_at IS OLD.updated_at\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
+        "sql": "CREATE TRIGGER price_decisions_stamped_update BEFORE UPDATE ON price_decisions\r\n  WHEN NEW.updated_at IS OLD.updated_at\r\n  BEGIN SELECT RAISE(ABORT, 'must be stamped by writeWithAudit'); END;"
       }
     },
     {
@@ -4972,7 +4972,7 @@
           61
         ],
         "name": "price_requests_no_delete",
-        "sql": "CREATE TRIGGER price_requests_no_delete BEFORE DELETE ON price_requests\n  BEGIN SELECT RAISE(ABORT, 'price_requests rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER price_requests_no_delete BEFORE DELETE ON price_requests\r\n  BEGIN SELECT RAISE(ABORT, 'price_requests rows are never deleted'); END;"
       }
     },
     {
@@ -4987,7 +4987,7 @@
           63
         ],
         "name": "price_decisions_no_delete",
-        "sql": "CREATE TRIGGER price_decisions_no_delete BEFORE DELETE ON price_decisions\n  BEGIN SELECT RAISE(ABORT, 'price_decisions rows are never deleted'); END;"
+        "sql": "CREATE TRIGGER price_decisions_no_delete BEFORE DELETE ON price_decisions\r\n  BEGIN SELECT RAISE(ABORT, 'price_decisions rows are never deleted'); END;"
       }
     },
     {
@@ -5002,7 +5002,7 @@
           63
         ],
         "name": "price_decisions_no_update",
-        "sql": "CREATE TRIGGER price_decisions_no_update BEFORE UPDATE ON price_decisions\n  BEGIN SELECT RAISE(ABORT, 'price_decisions rows are never edited'); END;"
+        "sql": "CREATE TRIGGER price_decisions_no_update BEFORE UPDATE ON price_decisions\r\n  BEGIN SELECT RAISE(ABORT, 'price_decisions rows are never edited'); END;"
       }
     },
     {
@@ -5017,7 +5017,7 @@
           61
         ],
         "name": "price_requests_open_on_insert",
-        "sql": "CREATE TRIGGER price_requests_open_on_insert BEFORE INSERT ON price_requests\n  WHEN NEW.withdrawn_at IS NOT NULL\n  BEGIN SELECT RAISE(ABORT, 'a price request starts open'); END;"
+        "sql": "CREATE TRIGGER price_requests_open_on_insert BEFORE INSERT ON price_requests\r\n  WHEN NEW.withdrawn_at IS NOT NULL\r\n  BEGIN SELECT RAISE(ABORT, 'a price request starts open'); END;"
       }
     },
     {
@@ -5034,7 +5034,7 @@
           63
         ],
         "name": "price_requests_one_open",
-        "sql": "CREATE TRIGGER price_requests_one_open BEFORE INSERT ON price_requests\n  WHEN EXISTS (\n    SELECT 1 FROM price_requests p\n    WHERE p.category_id = NEW.category_id AND p.withdrawn_at IS NULL\n      AND NOT EXISTS (SELECT 1 FROM price_decisions d WHERE d.request_id = p.id)\n  )\n  BEGIN SELECT RAISE(ABORT, 'the category already has an open price request'); END;"
+        "sql": "CREATE TRIGGER price_requests_one_open BEFORE INSERT ON price_requests\r\n  WHEN EXISTS (\r\n    SELECT 1 FROM price_requests p\r\n    WHERE p.category_id = NEW.category_id AND p.withdrawn_at IS NULL\r\n      AND NOT EXISTS (SELECT 1 FROM price_decisions d WHERE d.request_id = p.id)\r\n  )\r\n  BEGIN SELECT RAISE(ABORT, 'the category already has an open price request'); END;"
       }
     },
     {
@@ -5049,7 +5049,7 @@
           61
         ],
         "name": "price_requests_fixed_terms",
-        "sql": "CREATE TRIGGER price_requests_fixed_terms BEFORE UPDATE ON price_requests\n  WHEN NEW.category_id IS NOT OLD.category_id\n    OR NEW.old_price IS NOT OLD.old_price\n    OR NEW.new_price IS NOT OLD.new_price\n    OR NEW.reason IS NOT OLD.reason\n    OR NEW.requested_by IS NOT OLD.requested_by\n    OR NEW.requested_at IS NOT OLD.requested_at\n  BEGIN SELECT RAISE(ABORT, 'price request terms cannot change'); END;"
+        "sql": "CREATE TRIGGER price_requests_fixed_terms BEFORE UPDATE ON price_requests\r\n  WHEN NEW.category_id IS NOT OLD.category_id\r\n    OR NEW.old_price IS NOT OLD.old_price\r\n    OR NEW.new_price IS NOT OLD.new_price\r\n    OR NEW.reason IS NOT OLD.reason\r\n    OR NEW.requested_by IS NOT OLD.requested_by\r\n    OR NEW.requested_at IS NOT OLD.requested_at\r\n  BEGIN SELECT RAISE(ABORT, 'price request terms cannot change'); END;"
       }
     },
     {
@@ -5064,7 +5064,7 @@
           61
         ],
         "name": "price_requests_withdrawn_once",
-        "sql": "CREATE TRIGGER price_requests_withdrawn_once BEFORE UPDATE ON price_requests\n  WHEN OLD.withdrawn_at IS NOT NULL AND (\n    NEW.withdrawn_at IS NOT OLD.withdrawn_at\n    OR NEW.withdrawn_by IS NOT OLD.withdrawn_by\n    OR NEW.withdraw_reason IS NOT OLD.withdraw_reason\n  )\n  BEGIN SELECT RAISE(ABORT, 'price request is already withdrawn'); END;"
+        "sql": "CREATE TRIGGER price_requests_withdrawn_once BEFORE UPDATE ON price_requests\r\n  WHEN OLD.withdrawn_at IS NOT NULL AND (\r\n    NEW.withdrawn_at IS NOT OLD.withdrawn_at\r\n    OR NEW.withdrawn_by IS NOT OLD.withdrawn_by\r\n    OR NEW.withdraw_reason IS NOT OLD.withdraw_reason\r\n  )\r\n  BEGIN SELECT RAISE(ABORT, 'price request is already withdrawn'); END;"
       }
     },
     {
@@ -5081,7 +5081,7 @@
           63
         ],
         "name": "price_requests_withdraw_undecided",
-        "sql": "CREATE TRIGGER price_requests_withdraw_undecided BEFORE UPDATE ON price_requests\n  WHEN OLD.withdrawn_at IS NULL AND NEW.withdrawn_at IS NOT NULL\n    AND EXISTS (SELECT 1 FROM price_decisions WHERE request_id = NEW.id)\n  BEGIN SELECT RAISE(ABORT, 'price request is already decided'); END;"
+        "sql": "CREATE TRIGGER price_requests_withdraw_undecided BEFORE UPDATE ON price_requests\r\n  WHEN OLD.withdrawn_at IS NULL AND NEW.withdrawn_at IS NOT NULL\r\n    AND EXISTS (SELECT 1 FROM price_decisions WHERE request_id = NEW.id)\r\n  BEGIN SELECT RAISE(ABORT, 'price request is already decided'); END;"
       }
     },
     {
@@ -5098,7 +5098,7 @@
           61
         ],
         "name": "price_decisions_not_withdrawn",
-        "sql": "CREATE TRIGGER price_decisions_not_withdrawn BEFORE INSERT ON price_decisions\n  WHEN EXISTS (\n    SELECT 1 FROM price_requests\n    WHERE id = NEW.request_id AND withdrawn_at IS NOT NULL\n  )\n  BEGIN SELECT RAISE(ABORT, 'price request was withdrawn'); END;"
+        "sql": "CREATE TRIGGER price_decisions_not_withdrawn BEFORE INSERT ON price_decisions\r\n  WHEN EXISTS (\r\n    SELECT 1 FROM price_requests\r\n    WHERE id = NEW.request_id AND withdrawn_at IS NOT NULL\r\n  )\r\n  BEGIN SELECT RAISE(ABORT, 'price request was withdrawn'); END;"
       }
     },
     {

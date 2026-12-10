@@ -3,7 +3,7 @@
 -- (lib/core/sync/restored_rows.dart). Run by `supabase test db`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 -- ── Fixtures (as postgres) ─────────────────────────────────────────────
 
@@ -66,6 +66,17 @@ select throws_ok(
      "device_id": "dev-1", "user_id": "u-1", "opened_at":
      "2026-11-24T07:00:00Z", "opening_float": 0, "status": "open"}') $$,
   '23505', null, 'and one taking money is still the only one');
+
+-- A desk not yet on v13 (or its old outbox rows) sends no after_restore:
+-- the row keeps the flag it has, and a new one gets false.
+select tests_rc.send('shifts', '{"id": "s-lost", "created_at":
+  "2026-11-11T08:06:00Z", "updated_at": "2026-12-09T10:30:00Z",
+  "device_id": "dev-1", "user_id": "u-1", "opened_at":
+  "2026-11-11T08:06:00Z", "opening_float": 0, "status": "open"}');
+select is((select after_restore from public.shifts where id = 's-lost'),
+  true, 'a row without the flag keeps it');
+select is((select after_restore from public.shifts where id = 's-new'),
+  false, 'and a new one without it is false');
 
 select tests_rc.as_desk();
 select is(public.desk_cloud_state() ->> 'open_shift', 's-new',

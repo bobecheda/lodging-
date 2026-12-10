@@ -18,6 +18,28 @@ alter table public.refunds add column first_receipt_number text;
 alter table public.shifts add column after_restore boolean not null default false;
 alter table public.beds add column restore_warning text;
 
+-- A shift row from a desk not yet on v13 (or queued in its outbox before)
+-- has no after_restore key, and jsonb_populate_record gives NULL for it, not
+-- the default: NOT NULL would refuse it and stop the desk's queue. The
+-- shifts defaults trigger (20261110000100_cash_drawer_defaults.sql) now
+-- also keeps the flag the row already has in the cloud, or false for a new
+-- one, before the constraints are checked.
+create or replace function app_private.shifts_defaults() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.needs_review := coalesce(new.needs_review, false);
+  if new.after_restore is null then
+    if tg_op = 'UPDATE' then
+      new.after_restore := old.after_restore;
+    else
+      select s.after_restore into new.after_restore
+      from public.shifts s where s.id = new.id;
+    end if;
+  end if;
+  new.after_restore := coalesce(new.after_restore, false);
+  return new;
+end $$;
+
 drop index public.shifts_one_open_per_device;
 create unique index shifts_one_open_per_device on public.shifts (device_id)
   where status = 'open' and not after_restore;
