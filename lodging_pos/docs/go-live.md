@@ -1,4 +1,4 @@
-# Go-live runbook (UB40, 20 Nov 2026)
+# Go-live runbook (UB40; the day is set by Bobe)
 
 The steps to put lodging_pos live at UB40 on a **fresh production Supabase project**, in order, with a check after each. It builds on `docs/sync.md` (the cloud) and `docs/release.md` (builds, installs, checklists); where a step is already there, this file points to it.
 
@@ -6,12 +6,13 @@ Tick each box as you go. Don't skip a check: each one is cheap now and expensive
 
 **Who does what:** you run every cloud step (dashboard, SQL, CLI); nobody else needs a service key, and none goes into an app or a file in the repo.
 
-## 0. The freeze (Tue 17 Nov)
+## 0. The freeze (build freeze 15 Dec 2026)
 
-Voids, then the blind cash count with the supervisor's review, are built before the freeze. Tue 17 Nov is a full regression pass (both builds, network off, the smoke test below) and the tag, with no new features. Expenses, monthly reports and AD-11 come after go-live.
+Everything for go-live is merged by 15 Dec 2026: the v2 redesign (desk and phone, PRs 1–10 and 9b), the owner's reports, and the desk database guards 1–4 (a desk behind the cloud catches up; a dead disk comes back from the cloud). After that only the rehearsal is left (`docs/rehearsal.md`): the whole of this runbook, run once against the **dev** project, then the staff test. Bobe sets the go-live day; the tag and the production steps below follow the rehearsal, with no new features in between. AD-11, expenses, a Reports link on the desk and the undesigned desk screens come after go-live.
 
 - [ ] `main` is green in CI (`checks`, `cloud`, `owner-app-build`, `windows-build`).
 - [ ] Remove the dev project's link files from the repo, if not done yet (see "Pointers to the dev project" at the end).
+- [ ] The rehearsal (`docs/rehearsal.md`) passed, from a build of the commit you are about to tag.
 - [ ] Raise the version for the release: `pubspec.yaml` `version: 1.1.0+3` (the `+3` must be higher than any APK already installed on a phone). Merge it.
 - [ ] Tag the go-live commit and build only from the tag. **`v1.1-golive` replaces `v1.0-golive`**: that tag (on `944ca87`, version `1.0.0+2`, pushed 7 Nov before go-live moved) stays where it is and is never moved or built from.
 
@@ -78,9 +79,9 @@ npx supabase@2.121.0 db push
 ```
 
 - [ ] It lists and applies these, in this order, with no error:
-  `20261023000000_tables`, `20261023000100_rules`, `20261023000200_sync`, `20261024000000_hardening`, `20261025000000_pull`, `20261026000000_owner_app`, `20261027000000_change_prices`, `20261028000000_password_changes`, `20261029000000_voids`, `20261110000000_cash_drawer`, `20261110000100_cash_drawer_defaults`, `20261110000200_drawer_counts`, `20261111000000_cash_reviews`, `20261124000000_category_colours`, `20261128000000_desk_cloud_state`.
-  The desk build at the tag is schema **v12** (the blind close, the drawer's counts, the cash reviews and the room category colours).
-- [ ] Check in the SQL Editor that they're all recorded (15 rows):
+  `20261023000000_tables`, `20261023000100_rules`, `20261023000200_sync`, `20261024000000_hardening`, `20261025000000_pull`, `20261026000000_owner_app`, `20261027000000_change_prices`, `20261028000000_password_changes`, `20261029000000_voids`, `20261110000000_cash_drawer`, `20261110000100_cash_drawer_defaults`, `20261110000200_drawer_counts`, `20261111000000_cash_reviews`, `20261124000000_category_colours`, `20261128000000_desk_cloud_state`, `20261208000000_catch_up`, `20261209000000_restore_clashes`.
+  The desk build at the tag is schema **v13** (the blind close, the drawer's counts, the cash reviews, the room category colours, and what a catch-up sorts out: a renumbered receipt, a shift open after a restore, a bed's warning).
+- [ ] Check in the SQL Editor that they're all recorded (17 rows):
 
   ```sql
   select version from supabase_migrations.schema_migrations order by version;
@@ -105,7 +106,7 @@ npx supabase@2.121.0 functions deploy connect-desk --no-verify-jwt --use-api
 Dashboard → Advisors → Security Advisor → refresh.
 
 - [ ] **No** "RLS disabled in public", "Policy exists RLS disabled", "Security definer view" or "Function search path mutable" findings. Any of those: stop and tell me before going on.
-- [ ] Expected, and fine (by design: every write goes through these, each checking the caller's role): warnings that these SECURITY DEFINER functions can be called by signed-in users: `push_changes`, `import_desk_rows`, `import_owner_rows`, `finish_first_upload`, `first_upload_done`, `withdraw_price_request`, `desk_heartbeat`, `decide_refund`, `decide_price_request`, `set_prices`, `change_prices`, `pull_changes`, `record_password_change`.
+- [ ] Expected, and fine (by design: every write goes through these, each checking the caller's role): warnings that these SECURITY DEFINER functions can be called by signed-in users: `push_changes`, `import_desk_rows`, `import_owner_rows`, `finish_first_upload`, `first_upload_done`, `withdraw_price_request`, `desk_heartbeat`, `decide_refund`, `decide_price_request`, `decide_cash_review`, `set_prices`, `change_prices`, `pull_changes`, `record_password_change`, `desk_cloud_state`, `desk_own_rows`, `desk_catch_up`, `desk_finish_catch_up`, `claim_catch_up_code`.
 - [ ] No "Leaked password protection disabled" warning (it is on, step 1).
 
 Switch your PC back to the dev project afterwards, so a later `db push` for development can't land on production:
@@ -177,7 +178,7 @@ On the UB40 PC (`docs/release.md`, "First run on a new PC"):
 - [ ] VC++ 2015–2022 Redistributable (x64) installed.
 - [ ] `UB40-Desk-1.1` copied whole to `C:\UB40\Desk`; shortcut to `lodging_pos.exe` on the desktop and in Startup if wanted.
 - [ ] **Delete the copy from the USB drive** (and empty the drive's recycle bin), then unplug it. The desk is only ever started from `C:\UB40\Desk`: its first run records that folder as the install folder.
-- [ ] The sign-in footer shows the release's version and the tag's commit (e.g. "Desk 1.1.0 (build 3) · a1b2c3d · database v11"), not "dev".
+- [ ] The sign-in footer shows the release's version and the tag's commit (e.g. "Desk 1.1.0 (build 3) · a1b2c3d · database v13"), not "dev".
 - [ ] Printer installed in Windows; a test page prints.
 
 First run:
@@ -200,13 +201,13 @@ Use a test guest you will then check out; all money in this test is small and re
 |---|---|---|
 | 1 | Receptionist opens a shift: no float to type (it is the starting cash). | More → Cash: On shift shows the receptionist, the float and KES 0 taken. |
 | 2 | Check a test guest into a bed, 1 night, cash; receipt prints. | Beds: that bed **Occupied**. Collected today and Money: the amount, **Cash**. Audit trail: "Checked a guest in", "Took a payment", "Printed a receipt", on the desk. |
-| 3 | Check the guest out early (the night not used): a refund is requested. | Beds: the bed **Needs cleaning**. Today → Needs you: **Refund to approve**, the guest's name and masked phone. |
+| 3 | Check the guest out early (the night not used): a refund is requested. | Beds: the bed **To clean**. Today → Needs you: **Refund to approve**, the guest's name and masked phone. |
 | 4 | — | Open it → **Approve** (owner). |
 | 5 | Within a minute: Refunds → **To pay** shows it; pay it in cash from the open shift; the REFUND receipt prints with "Approved by" the owner. | Money: **Refunds paid**; the net goes down. |
 | 6 | Housekeeping: assign the bed, then mark it clean. | Beds: the bed **Ready**. Audit trail: "Assigned a cleaning", "Marked a bed clean". |
 | 7 | Receptionist closes the shift with a blind count: the screen never shows what's expected. Count right → "Your count is recorded". (Also try a wrong first count on a test shift: "Your count doesn't match", no amount; the recount closes it.) The supervisor's Cash shows the chain: starting cash → opened → closed. | More → Cash → History: the shift closed, "Exact" (or "KES … short/over"); a shortage also shows under Needs you, and its chevron opens it in Cash. |
 | 7b | The supervisor checks the drawer (Cash → Check the drawer): the receptionist types her own password, the supervisor counts. The screen ends on "Counted." with no figure. | Nothing new; the desk's Cash shows the check in the chain. |
-| 8 | A second test guest checked in (cash) by the receptionist; then the **supervisor** voids that stay (Voids → the receipt → Void stay…, reason "Smoke test"). The receipt shows VOID; the bed needs cleaning. | Money: the amount is gone again. Beds: the bed **Needs cleaning**. Audit trail: "Voided a record". No "Void not in the cloud" under Needs you. |
+| 8 | A second test guest checked in (cash) by the receptionist; then the **supervisor** voids it (Receipts → the receipt → **Void…** under it → Void this stay, reason "Smoke test"). The receipt shows VOID; the bed is to clean. | Money: the amount is gone again. Beds: the bed **To clean**. Audit trail: "Voided a record". No "Void not in the cloud" under Needs you. |
 | 9 | Sync pill: **"Online · synced just now"**, nothing waiting (no "void not in the cloud"). | Header: "Desk online · up to date". |
 
 - [ ] All 9 rows pass. Delete nothing: the test stays stay in the books, as every real record does (the first one has a refund, so it can't be voided; the owner can note it in the corrections book).
@@ -221,7 +222,7 @@ Use a test guest you will then check out; all money in this test is small and re
   adb uninstall com.lodging.lodging_pos
   ```
 
-- [ ] Install `lodging-owner-1.0.apk` (`adb install -r …`, or copy it to the phone and open it).
+- [ ] Install `lodging-owner-1.1.apk` (`adb install -r …`, or copy it to the phone and open it).
 - [ ] **Turn Wi-Fi off: mobile data only** for this check.
 - [ ] Sign in with the owner's email and desk password: Today loads with the smoke test's figures.
 - [ ] Swipe the app away completely, open it again: **still signed in** (this confirms the R8 rules for secure storage).
