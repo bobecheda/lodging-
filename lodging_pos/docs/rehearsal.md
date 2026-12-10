@@ -25,7 +25,7 @@ git checkout main
 git pull --ff-only
 ```
 
-Check the CLI is linked to **dev** (the ● row is the dev project, ref `ptbsemrznqrggxpfbbhn`):
+Check the CLI is linked to **dev**: the ● row has the reference ID `ptbsemrznqrggxpfbbhn` (in the dashboard it is named "bobecheda's Project", organisation "UB40 LODGING"):
 
 ```bash
 npx supabase@2.121.0 projects list
@@ -51,7 +51,7 @@ npx supabase@2.121.0 functions deploy connect-desk --no-verify-jwt --use-api
 
 ## 2. Empty the dev cloud (SQL Editor, dev)
 
-**Check the project name at the top of the dashboard says dev**, then run this. It can't be undone.
+**Check the address bar shows `…/project/ptbsemrznqrggxpfbbhn/…`** (the dev project, "bobecheda's Project"), then run this. It can't be undone. The orange "main · PRODUCTION" label next to the project name is Supabase's name for every project's main database branch, not our production: that project doesn't exist until go-live.
 
 ```sql
 begin;
@@ -132,15 +132,21 @@ Move-Item "$env:LOCALAPPDATA\com.lodging\lodging_pos" "$env:USERPROFILE\Desktop\
 ```
 
 - [ ] Both moved, with no error (a "cannot find path" on the second only means that PC never had one).
-- [ ] The phone: uninstall the old app, then install the new one:
+- [ ] The phone (USB debugging on): `adb` isn't on PATH on this PC, so it is called by its full path. Check the phone is listed as `device` (unlock it and tap Allow if it says `unauthorized`), uninstall the old app ("Unknown package" is fine), then install the new one from `lodging_pos`:
 
   ```powershell
-  adb uninstall com.lodging.lodging_pos
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices
   ```
 
   ```powershell
-  adb install -r build\app\outputs\flutter-apk\app-release.apk
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" uninstall com.lodging.lodging_pos
   ```
+
+  ```powershell
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\app\outputs\flutter-apk\app-release.apk
+  ```
+
+  Without adb: uninstall the app in the phone's settings, copy `app-release.apk` to the phone and open it.
 
 ## 5. The runbook, against dev
 
