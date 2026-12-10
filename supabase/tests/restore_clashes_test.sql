@@ -89,7 +89,7 @@ select tests_rc.send('payments', '{"id": "p-1", "created_at":
   "2026-11-24T06:52:00Z", "updated_at": "2026-12-09T10:00:00Z", "device_id":
   "dev-1", "receipt_number": "R-000053", "shift_id": "s-new", "received_by":
   "u-1", "received_at": "2026-11-24T06:52:00Z", "amount": 700, "method":
-  "cash", "first_receipt_number": "R-000051"}');
+  "cash", "print_count": 0, "first_receipt_number": "R-000051"}');
 select is(
   (select first_receipt_number from public.payments where id = 'p-1'),
   'R-000051', 'a payment keeps the number first printed');
